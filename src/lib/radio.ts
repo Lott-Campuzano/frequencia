@@ -1,0 +1,261 @@
+import type {
+  Host,
+  HostId,
+  LocalContext,
+  QueueItem,
+  RadioBlock,
+  SongWithArtist,
+  Sponsor,
+} from "./types";
+import { HOST_IDS } from "./types";
+
+const TZ = "America/Mexico_City";
+
+export function mexicoHour(now = new Date()): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TZ,
+    hour: "numeric",
+    hour12: false,
+  }).formatToParts(now);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+  return hour === 24 ? 0 : hour;
+}
+
+export function mexicoClock(now = new Date()): string {
+  return new Intl.DateTimeFormat("es-MX", {
+    timeZone: TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(now);
+}
+
+export function mexicoDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("es-MX", {
+    timeZone: TZ,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(now);
+}
+
+/** Bloque por horario. 20:00–08:00 es la noche de Xander. */
+export function hostIdForHour(hour: number): HostId {
+  if (hour >= 8 && hour < 12) return "sari";
+  if (hour >= 12 && hour < 16) return "bry";
+  if (hour >= 16 && hour < 20) return "jai";
+  return "xander";
+}
+
+const BLOCKS: Record<HostId, Omit<RadioBlock, "host">> = {
+  sari: { key: "manana", label: "Mañana Folk", starts: "08:00", ends: "12:00" },
+  bry: { key: "tarde", label: "Tarde Urbana", starts: "12:00", ends: "16:00" },
+  jai: { key: "atardecer", label: "Atardecer Rock", starts: "16:00", ends: "20:00" },
+  xander: { key: "noche", label: "Noche EDM", starts: "20:00", ends: "08:00" },
+};
+
+export function resolveBlock(hosts: Host[], now = new Date()): RadioBlock {
+  const hostId = hostIdForHour(mexicoHour(now));
+  const host = hosts.find((h) => h.id === hostId) ?? hosts[0];
+  const meta = BLOCKS[host?.id ?? "xander"];
+  return { host, ...meta };
+}
+
+export function sponsorBlockFor(block: RadioBlock): string {
+  switch (block.key) {
+    case "manana":
+      return "Mañana";
+    case "tarde":
+      return "Tarde";
+    case "atardecer":
+      return "Atardecer";
+    case "noche":
+      return "Noche";
+  }
+}
+
+export function activeSponsor(sponsors: Sponsor[], block: RadioBlock): Sponsor | null {
+  const wanted = sponsorBlockFor(block);
+  return (
+    sponsors.find((s) => s.is_active && s.block.toLowerCase() === wanted.toLowerCase()) ??
+    sponsors.find((s) => s.is_active) ??
+    null
+  );
+}
+
+/* ------------------------------- COLA ------------------------------- */
+
+function shuffle<T>(items: T[], seed: number): T[] {
+  const copy = [...items];
+  let state = seed || 1;
+  const random = () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+    return state / 4294967296;
+  };
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Tres canciones y un segmento de voz. La voz nunca va en cada canción.
+ * Se evita repetir artista en canciones consecutivas cuando es posible.
+ */
+export function buildQueue(
+  songs: SongWithArtist[],
+  hostId: HostId,
+  blocks = 3,
+  seed = Date.now(),
+): QueueItem[] {
+  const valid = songs.filter((s) => s.artist && s.artist.is_active && s.artist.bio_short);
+  const pool = valid.length >= 6 ? valid : songs.filter((s) => s.artist);
+  if (!pool.length) return [];
+
+  const items: QueueItem[] = [];
+  let cursor = 0;
+  let lastArtist = "";
+  let lastSong = "";
+  let shuffled = shuffle(pool, seed);
+
+  for (let block = 0; block < blocks; block += 1) {
+    const chosen: SongWithArtist[] = [];
+    let guard = 0;
+    while (chosen.length < 3 && guard < pool.length * 4) {
+      if (cursor >= shuffled.length) {
+        shuffled = shuffle(pool, seed + block * 97 + cursor);
+        cursor = 0;
+      }
+      const candidate = shuffled[cursor];
+      cursor += 1;
+      guard += 1;
+      if (candidate.id === lastSong) continue;
+      if (chosen.length === 0 && candidate.artist_id === lastArtist && pool.length > 3) continue;
+      if (chosen.some((c) => c.id === candidate.id)) continue;
+      if (chosen.some((c) => c.artist_id === candidate.artist_id)) continue;
+      chosen.push(candidate);
+    }
+    if (chosen.length < 3) {
+      for (const extra of pool) {
+        if (chosen.length >= 3) break;
+        if (!chosen.some((c) => c.id === extra.id)) chosen.push(extra);
+      }
+    }
+
+    for (const song of chosen) {
+      items.push({ type: "song", id: `song-${song.id}-${block}`, song });
+    }
+    const previous = chosen[chosen.length - 2] ?? chosen[0];
+    const next = chosen[chosen.length - 1];
+    items.push({
+      type: "voice",
+      id: `voice-${block}-${next.id}`,
+      hostId,
+      nextSongId: next.id,
+      previousSongId: previous.id,
+    });
+    lastArtist = next.artist_id;
+    lastSong = next.id;
+  }
+
+  return items;
+}
+
+/* ------------------------------- PROMPT ------------------------------- */
+
+const COMPASS = ["norte", "sur", "oriente", "poniente"];
+
+export type PromptInput = {
+  host: Host;
+  context: LocalContext | null;
+  previousSong: SongWithArtist;
+  nextSong: SongWithArtist;
+  sponsor: Sponsor | null;
+  block: RadioBlock;
+  minuteSeed?: number;
+};
+
+export function buildSegmentPrompt({
+  host,
+  context,
+  previousSong,
+  nextSong,
+  sponsor,
+  block,
+  minuteSeed = 0,
+}: PromptInput): string {
+  const previousArtist = previousSong.artist;
+  const nextArtist = nextSong.artist;
+  const localLines: string[] = [];
+  if (context?.weather_temp != null && context.weather_condition) {
+    localLines.push(
+      `Clima ahora: ${context.weather_temp}°C, ${context.weather_condition}. ${context.weather_tip ?? ""}`.trim(),
+    );
+  }
+  if (context?.local_news) localLines.push(`Noticia local: ${context.local_news}`);
+  if (context?.local_event) localLines.push(`Evento local: ${context.local_event}`);
+
+  const localInstruction = localLines.length
+    ? `Menciona SOLO 1 dato local (clima O noticia, nunca los dos):\n${localLines.join("\n")}`
+    : "No hay dato local verificado; no inventes clima ni noticias y no los menciones.";
+
+  const angle = COMPASS[Math.abs(minuteSeed) % COMPASS.length];
+
+  return [
+    `Eres ${host.name}, locutor de FREQUENCIA 140.1 en Nezahualcóyotl.`,
+    `PERSONALIDAD: ${host.personality_prompt}`,
+    `BLOQUE AL AIRE: ${block.label} (${block.starts}–${block.ends}).`,
+    "",
+    "CONTEXTO REAL, NO INVENTES OTRO:",
+    localLines.length ? localLines.join("\n") : "Sin datos locales verificados.",
+    `Artista que acaba de sonar: ${previousArtist?.name ?? "desconocido"}, de ${
+      previousArtist?.city ?? "la zona"
+    }, género ${previousArtist?.genre ?? previousSong.genre}. Bio real: ${
+      previousArtist?.bio_short ?? "sin bio disponible"
+    }`,
+    `Artista que viene: ${nextArtist?.name ?? "desconocido"}, de ${
+      nextArtist?.city ?? "la zona"
+    }, género ${nextArtist?.genre ?? nextSong.genre}. Canción: "${nextSong.title}". Bio real: ${
+      nextArtist?.bio_short ?? "sin bio disponible"
+    }`,
+    sponsor
+      ? `PATROCINADOR ACTIVO DEL BLOQUE: ${sponsor.name}. ${sponsor.message_text} Menciónalo de forma natural, 1 sola vez.`
+      : "Sin patrocinador activo en este bloque: no inventes marcas.",
+    "",
+    "Escribe una intervención de 20–25 segundos (entre 45 y 65 palabras).",
+    "REGLAS:",
+    "- Menciona SOLO 1 dato local (clima O noticia, no los dos).",
+    "- Menciona 1 dato real del artista que viene usando su bio real.",
+    "- Suena relajado, como hablando con un compa. Nada de tono corporativo.",
+    "- No digas 'como IA'. No uses groserías fuertes. No inventes datos de artistas.",
+    "- Mantén tu muletilla exactamente 1 vez.",
+    host.id === "sari"
+      ? "- Corrige a Xander por el desorden o por llegar tarde, con cariño."
+      : host.id === "xander"
+        ? "- Pide perdón por el desmadre, con humor y sin dramatizar."
+        : host.id === "jai"
+          ? "- Abre con 'Dato curioso:' y conéctalo con la canción."
+          : "- Abre con 'Mira, te lo digo en corto' y usa una imagen de plantas o animales.",
+    `- Varía el ángulo: ${angle}. No repitas la misma estructura de siempre.`,
+    "- Devuelve SOLO el texto hablado, sin acotaciones, sin comillas, sin emojis.",
+  ].join("\n");
+}
+
+export function segmentSystemPrompt(host: Host): string {
+  return `Eres ${host.name}, locutor sintético de FREQUENCIA, una radio musical automatizada de Nezahualcóyotl. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 20–25 segundos. Español mexicano natural, sin caricatura.`;
+}
+
+function hash(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return h;
+}
+
+export function hostRotationSeed(hostId: HostId, songId: string): number {
+  return hash(`${hostId}:${songId}`);
+}
+
+export function isHostId(value: string): value is HostId {
+  return (HOST_IDS as readonly string[]).includes(value);
+}

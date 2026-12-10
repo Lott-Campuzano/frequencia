@@ -1,18 +1,38 @@
 {
-  "name": "java-radio",
+  "name": "frequencia",
   "version": "2.0.0",
   "private": true,
-  "description": "Java Radio 140.1: radio independiente open source con música desde Google Drive, cuatro locutores y recomendaciones por hora.",
+  "description": "FREQUENCIA 140.1 — radio musical automatizada con locutores sintéticos, música local y señal 24/7.",
   "author": "Lott Campuzano (https://github.com/Lott-Campuzano)",
   "license": "MIT",
-  "homepage": "https://lott-campuzano.vercel.app/",
-  "main": "server.js",
+  "homepage": "https://github.com/Lott-Campuzano/frequencia",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "demo-audio": "node scripts/make-demo-audio.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "audio:demo": "node scripts/generate-demo-audio.mjs",
+    "reset:local": "node scripts/reset-local.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "next": "15.5.29",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "zod": "3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5",
+    "@types/react": "19.0.7",
+    "@types/react-dom": "19.0.3",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.7.3"
   },
   "engines": {
-    "node": ">=18.17"
-  }
+    "node": ">=20.9"
+  },
+  "packageManager": "pnpm@9.15.4"
 }

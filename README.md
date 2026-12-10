@@ -1,437 +1,377 @@
-# Java Radio · 140.1
+# FREQUENCIA 140.1
 
-**Radio independiente, open source y sin anuncios.** Suena en el navegador,
-toma la música de una carpeta de **Google Drive** (o de una carpeta local),
-la clasifica por género, estilo y emoción, y la recomienda según la hora del
-día. Entre canción y canción hablan **cuatro locutores** con voz propia.
+Radio musical automatizada desde Nezahualcóyotl. Cuatro locutores sintéticos,
+música de artistas locales y una intervención de voz cada tres canciones.
+Sin programas en vivo, sin locutores reales, sin relleno.
 
-Cero dependencias: Node 18+ en el servidor y HTML/CSS/JS en el cliente.
-No hay frameworks, ni build, ni base de datos.
-
-> **Open Source.** El código está publicado bajo licencia **MIT** (ver
-> [`LICENSE`](LICENSE)): puedes leerlo, modificarlo, desplegarlo y compartirlo.
-> Java Radio nació como homenaje a Java, el primer lenguaje con el que su
-> autor aprendió a programar.
->
-> **Autor:** Lott Campuzano · [GitHub](https://github.com/Lott-Campuzano) ·
-> [Portafolio](https://lott-campuzano.vercel.app/)
+- **Frontend:** Next.js 15 + React 19 + Tailwind 3.4, HTML5 Audio + Web Audio
+  para crossfade real entre pistas.
+- **Datos:** Supabase (Postgres, Storage, Edge Functions, pg_cron) o store JSON
+  local cuando no hay claves.
+- **Voz:** OpenAI GPT-4o-mini para el guion y ElevenLabs para el TTS. Si faltan
+  claves, cae a un modo demo con guiones basados en datos reales y una
+  cortinilla de estación.
+- **Despliegue:** Docker + Docker Compose detrás de Tailscale Serve. Sin puertos
+  públicos por defecto.
 
 ---
 
-## La cabina
+## Arranque rápido
 
-| Locutor | Territorio | Carácter | Color |
-|---|---|---|---|
-| **Xander** | Electrónica, pop, trap, funk | Joven, rápido, obsesionado con el bajo | Cian y coral |
-| **Sari** | Folk, balada, indie, acústico | Romántica, pausada, cercana | Ámbar y rosa |
-| **Jai** | Rock, metal, instrumental, jazz | Directo, seco, pocas palabras | Menta y ámbar |
-| **Bry** | Urbano, reggaetón, trap, hip-hop | Calle, flow, actitud | Magenta y dorado |
-
-Puedes **fijar un locutor** en la sección «La cabina» o dejar el **modo
-automático**: la hora y el género de cada pista deciden quién habla. El fondo
-de la página cambia con la paleta de ropa del locutor activo.
-
-Cada locutor tiene libretos distintos (`public/app.js` → `DJ_PROFILES`), una
-velocidad y un tono de voz diferentes, y comenta también las dedicatorias.
-
----
-
-## Cómo recomienda la música
-
-La cola no es aleatoria. El servidor clasifica cada pista y el cliente la
-ordena según la franja horaria:
-
-| Franja | Horas | Energía objetivo | Emoción prioritaria |
-|---|---|---|---|
-| Mañana | 06:00–11:59 | Alta (≈80/100) | Energética |
-| Tarde | 12:00–19:59 | Media-baja (≈46/100) | Emocional / calmada |
-| Noche | 20:00–23:59 | Media (≈62/100) | Equilibrada / energética |
-| Madrugada | 00:00–05:59 | Baja (≈24/100) | Calmada / emocional |
-
-La puntuación compara la energía de cada tema con la energía objetivo y suma
-puntos si la emoción coincide. El resultado es estable durante la sesión: la
-cola no baila en cada recarga, pero cambia al cambiar de franja. El botón de
-aleatorio desactiva la recomendación y mezcla toda la biblioteca.
-
-La franja activa aparece en la insignia **«Mañana · energía»**, **«Tarde ·
-emoción»**, etc., junto a la cola.
-
----
-
-## Arrancarla en un minuto
+Requisitos: Node 20.9+ y pnpm 9+.
 
 ```bash
-cd java-radio
-npm start
+git clone https://github.com/Lott-Campuzano/frequencia.git
+cd frequencia
+pnpm install
+cp .env.example .env.local     # Windows: copy .env.example .env.local
+pnpm audio:demo                # genera los WAV instrumentales de demo
+pnpm dev
 ```
 
-Abre <http://127.0.0.1:4321> y pulsa **Encender la radio**. No hay que instalar
-nada: el proyecto no tiene dependencias.
+Abre <http://localhost:3000>. Sin ninguna clave externa la radio ya suena: usa
+20 canciones demo (8 bases instrumentales originales), 10 artistas ficticios
+locales y 4 hosts con guiones demo.
 
-Para escucharla desde el móvil en la misma red:
+> Los WAV demo se generan localmente con `scripts/generate-demo-audio.mjs`.
+> Son loops instrumentales originales, no samples ni canciones reales.
+
+Para producción:
 
 ```bash
-HOST=0.0.0.0 npm start
-# entra desde el móvil a http://IP-DE-TU-ORDENADOR:4321
+pnpm build
+pnpm start
 ```
 
-Para probar sin Drive, genera cuatro temas instrumentales de demostración:
+---
+
+## Modos de datos
+
+| Modo | Cuándo se activa | Dónde vive la información |
+| --- | --- | --- |
+| `Local` | Falta `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY` | `.data/db.json` (se siembra solo) + `public/uploads` + `public/voice` |
+| `Supabase` | Ambas variables existen | Proyecto `llhtwmbtpuzjuzijufnl` |
+
+El modo se muestra en el reproductor y en el panel. La app **nunca** usa la
+service role en el navegador: todo pasa por Server Components y route handlers.
+
+Reset del store local:
 
 ```bash
-npm run demo-audio   # crea WAVs en musica/
-SOURCE=local npm start
+pnpm reset:local
 ```
 
 ---
 
-## Conectar Google Drive
+## Los cuatro hosts
 
-Copia `.env.example` a `.env` y elige un camino.
+| Host | Bloque | Enfoque | Voz (stability / style) | Muletilla |
+| --- | --- | --- | --- | --- |
+| `sari` | 08:00–12:00 | Folk, regional, alternativo, bedroom pop | 0.75 / 0.20 | “A ver, escucha bien” |
+| `bry` | 12:00–16:00 | Pop, urbano, rap | 0.45 / 0.60 | “Mira, te lo digo en corto” |
+| `jai` | 16:00–20:00 | Rock, metal, retro | 0.60 / 0.40 | “Dato curioso:” |
+| `xander` | 20:00–08:00 | EDM / electrónica | 0.30 / 0.70 | “Wey, neta” |
 
-### Opción 0 · carpeta pública, sin API key (la más rápida)
+Cada host tiene un `elevenlabs_voice_id` fijo. Los IDs iniciales son
+`REEMPLAZAR_VOZ_*`: mientras sigan así, el segmento se marca como **demo** y
+suena la cortinilla en lugar de una voz. Se editan en `/admin → Hosts`.
 
-1. Sube tus audios a una carpeta de Drive.
-2. Compártela: **Cualquiera con el enlace → Lector**.
-3. Pega el enlace en `.env`:
-
-```env
-DRIVE_FOLDER_ID=https://drive.google.com/drive/folders/12V93aLPixMP6QjPKCsDJ3lyvLiChxXIK?usp=share_link
-```
-
-El servidor lista la carpeta con la vista pública de Drive y sirve el audio a
-través de su proxy con soporte de `Range`. **El navegador nunca recibe el ID
-ni la URL de Drive**, solo un token firmado.
-
-> Limitación del modo público: Drive puede cambiar su HTML interno. Si el
-> listado falla, usa la Opción A o B. Además, los archivos deben ser audios
-> (mp3, m4a, flac, wav, ogg, opus, aac, webm).
-
-### Opción A · carpeta pública + API key
-
-1. En [Google Cloud Console](https://console.cloud.google.com/) crea un
-   proyecto y habilita **Google Drive API**.
-2. **Credenciales → Crear credenciales → Clave de API** y restíngela a
-   Google Drive API.
-3. Rellena:
-
-```env
-DRIVE_FOLDER_ID=1AbCdEfGh...
-GOOGLE_API_KEY=AIza...
-```
-
-La clave se queda en el servidor. El navegador no la ve.
-
-### Opción B · cuenta de servicio (carpeta privada, recomendada)
-
-1. Habilita **Google Drive API**.
-2. Crea una **cuenta de servicio** y descarga su clave JSON.
-3. Comparte la carpeta con el email de la cuenta de servicio como **Lector**.
-4. Apunta al JSON:
-
-```env
-DRIVE_FOLDER_ID=1AbCdEfGh...
-GOOGLE_SERVICE_ACCOUNT_FILE=/ruta/a/clave.json
-```
-
-También puedes pegar el JSON completo en `GOOGLE_SERVICE_ACCOUNT_JSON`.
-
-### Nombres, portadas y subcarpetas
-
-```
-Artista - Título.mp3                 → artista / título
-01 - Artista - Título.mp3            → el número se ignora
-Título.mp3                           → «Lott Campuzano» (autor del proyecto)
-Artista - Título [rock].mp3          → género manual entre corchetes
-Artista - Título.jpg                 → portada con el mismo nombre
-```
-
-- Portada: imagen con el mismo nombre que el audio, o `cover.jpg`,
-  `portada.jpg`, `front.jpg`, `folder.jpg`, `album.jpg` en la misma carpeta.
-- Subcarpetas: se leen hasta 4 niveles; el nombre de la subcarpeta de primer
-  nivel aparece como **álbum**.
-- Sin portada, la web genera una portada tipográfica con color derivado del
-  título.
-- Formatos: mp3, m4a, aac, wav, flac, ogg, opus, webm.
+La personalidad se lee de la base en cada generación, así que un cambio en
+`personality_prompt` aplica al siguiente segmento sin reiniciar nada.
 
 ---
 
-## Clasificación: género, estilo y emoción
+## Cómo funciona un bloque
 
-El servidor lee las etiquetas reales de los archivos (**ID3v2** en MP3,
-**Vorbis comments** en FLAC/OGG y **RIFF INFO** en WAV) y extrae género, estado
-de ánimo y BPM si existen. El cliente recibe:
-
-```json
-{
-  "genre": "rock",
-  "genreLabel": "Rock",
-  "style": "Rock",
-  "styleLabel": "Rock",
-  "mood": "energetic",
-  "moodLabel": "Energética",
-  "energy": 82,
-  "bpm": 128,
-  "classification": "tag"
-}
+```
+canción 1 → canción 2 → canción 3 → intervención (20–25 s) → canción 4 …
 ```
 
-Orden de prioridad:
+1. `/api/queue` arma 3 bloques (9 canciones + 3 voces) con semilla que cambia
+   cada 10 minutos. Evita repetir artista en la misma tanda.
+2. El motor prefetcha la voz del bloque mientras suena la música.
+3. Al generar el segmento se consultan datos reales: artista siguiente, ciudad,
+   género, `bio_short`, clima/noticia vigente y patrocinador del bloque.
+4. Si el artista no tiene `bio_short`, la API responde **409 MISSING_BIO** y el
+   motor salta la voz. No se inventa una biografía.
+5. El guion se convierte a voz, se sube a Storage (o `public/voice`) y se guarda
+   en `voice_segments`.
+6. El reproductor hace crossfade de ~0.9 s entre pistas y registra heartbeats
+   cada 15 s. Cada inicio de canción suma un play (con candado de 3 minutos por
+   sesión).
 
-1. Etiqueta real del archivo (`genre`, `mood`, `bpm`).
-2. Sufijo manual en el nombre: `Tema [electronica].mp3`.
-3. Palabras clave en el nombre o la carpeta.
-4. **Perfil estimado** determinista a partir del nombre del archivo.
+### Contexto local
 
-La estimación no adivina el género real: reparte la biblioteca en arquetipos
-variados para que la recomendación por hora funcione desde el primer minuto.
-En la interfaz, los chips estimados llevan borde discontinuo y un tooltip que
-lo explica. Para afinarla, añade etiquetas ID3/Vorbis o el sufijo `[genero]`.
+`update_local_context` corre cada 2 horas por `pg_cron`:
 
-Géneros reconocidos: electrónica, synthpop, pop, urbano, trap, reggaetón,
-hip-hop, R&B, rock, metal, indie, folk, balada, acústico, country, lofi,
-ambient, jazz, clásica, latino, funk e instrumental.
+- Clima: Open-Meteo para Nezahualcóyotl (19.40, -98.99).
+- Noticia: Google News RSS (Nezahualcóyotl / Ecatepec / Chimalhuacán).
+- Si un origen falla, conserva el último valor válido de ese campo.
+- Si ambos fallan, reutiliza el último contexto completo.
+- Si no hay contexto, el prompt prohíbe mencionar clima o noticias.
 
----
-
-## La voz de los locutores
-
-Java Radio usa **dos motores de voz gratuitos**, en este orden:
-
-1. **`speechSynthesis`** del navegador: local, instantáneo y sin red. Es el
-   motor principal y el que usa la mayoría de los equipos.
-2. **Respaldo del servidor** (`/api/tts`): si el navegador no tiene voces, las
-   bloquea o el sistema está mudo, el cliente pide el MP3 al servidor. El
-   servidor lo sintetiza con el endpoint público de **Google Translate TTS**,
-   que **no necesita API key ni pago**. La respuesta se cachea en memoria y
-   está limitada por IP para no abusar del servicio.
-
-Si los dos fallan, la radio sigue sonando y el comentario queda **escrito** en
-el bocadillo. Nunca se rompe la reproducción por culpa de la voz.
-
-Detalles de la implementación (`public/app.js` y `server.js`):
-
-- La frase se lanza **antes** de esperar a `audio.play()`. Si se espera
-  primero, Safari/Chrome pierden el gesto del usuario y la voz queda muda
-  aunque el texto aparezca en el bocadillo.
-- Se elige una voz en español del sistema y se reparte entre los locutores
-  con distinto `rate` y `pitch`.
-- Un `resume()` periódico evita el fallo de Chrome que deja la cola pausada.
-- Si el motor del navegador no arranca en 1,5 s, se reintenta una vez. Si
-  sigue mudo, entra el respaldo del servidor automáticamente.
-- El respaldo se reproduce por Web Audio (ya desbloqueado en el primer clic);
-  si no hay `AudioContext`, usa un `<audio>` con un blob temporal.
-- El botón **Voz del locutor** silencia solo la voz; los comentarios siguen
-  escritos y la música no se detiene.
-- La música se atenúa mientras habla el locutor y vuelve a su volumen después.
-
-> **Aviso del proveedor de respaldo.** Google Translate TTS es un endpoint
-> público **no oficial**. Puede cambiar, limitar o dejar de responder sin
-> previo aviso. Si eso pasa, Java Radio avisa y mantiene los comentarios
-> escritos; no hay claves ni facturas de por medio. Para cambiar de proveedor
-> solo hay que editar `fetchTtsChunk()` en `server.js`.
-
-### Si no se oye la voz
-
-1. Pulsa primero **Encender la radio** (el navegador exige un clic real).
-2. Comprueba que el botón de voz esté activo.
-3. Instala una voz en español en el sistema para evitar depender del respaldo:
-   - **macOS:** Ajustes → Accesibilidad → Contenido leído → Voces →
-     Gestionar voces → Español.
-   - **Windows:** Configuración → Hora e idioma → Voz → Agregar voces.
-   - **Linux:** instala `espeak-ng` o `speech-dispatcher` con voces `es`.
-4. Recarga la página después de instalar la voz: el navegador cachea la lista.
-5. Si tu red bloquea `translate.google.com`, el respaldo tampoco podrá bajar el
-   MP3. En ese caso quedan los comentarios escritos.
+En desarrollo también puedes refrescar desde `/admin → Contexto local`.
 
 ---
 
-## Qué protege el audio (y qué no)
+## Panel de administración
 
-Lo que **sí** hace el proyecto:
+`/admin` requiere `ADMIN_PASSWORD` (mínimo 8 caracteres). La sesión es una
+cookie HttpOnly firmada con HMAC (`ADMIN_SESSION_SECRET`), SameSite=Lax, y los
+intentos de login se limitan por IP.
 
-- El navegador nunca recibe el ID ni la URL de Drive: recibe un token aleatorio.
-- Cada URL de audio va firmada con HMAC y caduca a las 6 horas.
-- La firma está atada a la cookie de sesión (`HttpOnly`, `SameSite=Strict`):
-  copiar el enlace a otro navegador no sirve.
-- Se rechazan peticiones de otro origen y se limita el número de peticiones.
-- El audio se sirve `inline`, sin `Content-Disposition: attachment`, sin
-  enlaces de descarga y con `no-store`.
-- La web bloquea el menú contextual, el arrastre de audio/imágenes y los
-  atajos habituales de herramientas de desarrollo y «ver código fuente».
-- El código del servidor no se sirve nunca: solo la carpeta `public/`.
+Secciones:
 
-Lo que **no** se puede prometer:
-
-- **No existe DRM en una web abierta.** Cualquiera puede grabar con la tarjeta
-  de sonido o un proxy. Estas medidas son disuasión razonable, no una cárcel.
-- El JavaScript del cliente siempre es legible por quien se lo proponga.
-  Bloquear F12 molesta, no impide.
-- Si publicas la radio, la gente podrá oírla. Para control de acceso real,
-  añade login y sirve el audio solo a usuarios autenticados.
-
-La parte importante: **no hay una URL pública de Drive ni un endpoint de
-descarga** en la interfaz ni en el HTML.
+- **Resumen:** oyentes activos, sesiones del día, plays, retención, últimas
+  voces, ciudades.
+- **Artistas:** alta, edición, activar/desactivar, bio corta.
+- **Canciones:** subida de archivo (hasta 40 MB) o URL directa, duración
+  detectada en el navegador, edición y borrado.
+- **Hosts:** personalidad, muletilla, horario, Voice ID, stability/style y
+  botón **“Generar segmento de prueba”** por host.
+- **Patrocinios:** negocio por bloque, mensaje, activar/desactivar.
+- **Contexto local:** último contexto, refresco manual, métricas por artista.
 
 ---
 
-## Configuración (`.env`)
+## Variables de entorno
 
-| Variable | Para qué |
-|---|---|
-| `PORT` / `HOST` | Puerto y dirección. `HOST=0.0.0.0` para red local o producción. |
-| `SESSION_SECRET` | Firma sesiones y URLs de audio. Si falta, se genera uno temporal en cada arranque. |
-| `DRIVE_FOLDER_ID` | Carpeta de Drive (enlace completo o solo el ID). |
-| `GOOGLE_API_KEY` | Opción A. |
-| `GOOGLE_SERVICE_ACCOUNT_FILE` | Opción B (ruta al JSON). |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Opción B (JSON en una línea). |
-| `SOURCE` | `auto` (por defecto), `drive` o `local`. |
-| `MUSIC_DIR` | Carpeta local alternativa a `musica/`. |
-| `RADIO_ALBUM` | Álbum por defecto de los audios sueltos. |
-| `SECURE_COOKIES` | `1` si sirves la radio por HTTPS. |
+| Variable | Obligatoria | Uso |
+| --- | --- | --- |
+| `ADMIN_PASSWORD` | Sí para `/admin` | Contraseña del panel (8+ caracteres) |
+| `ADMIN_SESSION_SECRET` | Recomendada | Firma de la cookie de sesión |
+| `SUPABASE_URL` | Para modo Supabase | `https://llhtwmbtpuzjuzijufnl.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Para modo Supabase | Solo servidor. Nunca `NEXT_PUBLIC_*` |
+| `SUPABASE_VOICE_BUCKET` | No | Default `voice_segments` |
+| `SUPABASE_MUSIC_BUCKET` | No | Default `songs` |
+| `OPENAI_API_KEY` | No | Guiones con GPT-4o-mini |
+| `OPENAI_MODEL` | No | Default `gpt-4o-mini` |
+| `OPENAI_BASE_URL` | No | Default `https://api.openai.com/v1` |
+| `LOCAL_LLM_URL` | No | LM Studio, ej. `http://localhost:1234/v1` |
+| `LOCAL_LLM_MODEL` | No | Ej. `qwen3-8b` |
+| `ELEVENLABS_API_KEY` | No | TTS real |
+| `ELEVENLABS_MODEL` | No | Default `eleven_multilingual_v2` |
+| `NEXT_PUBLIC_SITE_URL` | No | Metadata, robots, sitemap |
+| `OPEN_METEO_URL`, `NEWS_RSS_URL` | No | Sobrescriben las fuentes |
 
-Genera un secreto fijo con:
+Copia `.env.example` y complétalo. En Docker el archivo se llama `.env`.
+
+---
+
+## IA local con LM Studio (opcional)
+
+1. Abre LM Studio y carga un modelo Qwen3.
+2. Inicia el servidor local en el puerto 1234.
+3. En `.env.local`:
+
+   ```env
+   LOCAL_LLM_URL=http://localhost:1234/v1
+   LOCAL_LLM_MODEL=qwen3-8b
+   ```
+
+Si `OPENAI_API_KEY` existe, se usa primero. Si falla, se intenta LM Studio.
+Si tampoco responde, se usa el generador demo local.
+
+---
+
+## Supabase
+
+Todo el detalle está en **[docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md)**.
+
+Resumen de lo que tienes que hacer tú (el proyecto ya está fijado):
+`llhtwmbtpuzjuzijufnl`):
+
+1. Copiar la **service_role key** a `SUPABASE_SERVICE_ROLE_KEY`.
+2. Ejecutar `supabase/migrations/0001_init.sql` en el SQL Editor.
+   - El acceso SQL automático falló con `28P01` (password de `postgres`), por
+     eso el esquema no se aplicó desde aquí. Si el editor también falla,
+     restablece la contraseña de la base primero.
+3. Guardar `project_url` y `service_role_key` en Vault para el cron.
+4. Desplegar las 4 edge functions con `--no-verify-jwt`.
+5. Configurar `OPENAI_API_KEY` y `ELEVENLABS_API_KEY` como secretos de las
+   funciones.
+6. Poner los Voice IDs reales de los 4 hosts en `/admin`.
+
+Funciones incluidas:
+
+| Función | Auth | Qué hace |
+| --- | --- | --- |
+| `update_local_context` | Bearer service role | Clima + RSS con fallback |
+| `generate_host_segment` | Bearer service role | Guion + TTS + Storage + DB |
+| `get_now_playing` | Pública | Bloque, canción actual, patrocinador |
+| `get_queue` | Pública | 3 bloques (9 canciones + 3 voces) |
+
+La app Next.js no depende de estas funciones para funcionar: tiene su propia
+capa (`src/lib/segment.ts`, `src/lib/local-context.ts`). Las funciones existen
+para automatizar todo dentro de Supabase si más adelante quieres apagar el
+servidor Node para la generación.
+
+---
+
+## Música
+
+- **Demo:** `public/audio/*.wav`, generados con `pnpm audio:demo`.
+- **Producción recomendada:** Cloudflare R2 con dominio propio. Pasos en
+  **[docs/CLOUDFLARE-MUSICA.md](docs/CLOUDFLARE-MUSICA.md)**.
+- **Alternativa:** bucket `songs` de Supabase Storage, subiendo desde `/admin`.
+
+Ventaja de R2: egress gratis y CDN de Cloudflare. La app solo guarda la URL
+pública en `songs.file_url`.
+
+---
+
+## Docker + Tailscale Serve
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+cp .env.example .env
+# edita .env con ADMIN_PASSWORD, Supabase, OpenAI, ElevenLabs…
+docker compose up -d --build
+docker compose logs -f
 ```
+
+El contenedor escucha solo en `127.0.0.1:3000`. Para publicarlo dentro de tu
+tailnet:
+
+```bash
+tailscale serve --bg --https=443 http://127.0.0.1:3000
+tailscale serve status
+```
+
+En versiones recientes de Tailscale también funciona:
+
+```bash
+tailscale serve --bg 3000
+```
+
+No uses `tailscale funnel` salvo que quieras exponer la radio a internet.
+Tailscale Serve da HTTPS válido dentro de la tailnet, lo que ayuda al
+reproducción en segundo plano en móvil (Media Session + `playsInline`).
+No hay puertos abiertos en el router.
+
+Persistencia en Docker:
+
+- `frequencia-data` → `.data` (modo local)
+- `frequencia-uploads` → `public/uploads`
+- `frequencia-voice` → `public/voice`
+
+Con Supabase configurado, la base y los audios viven en Supabase.
 
 ---
 
-## Desplegarla
+## API
 
-El proyecto necesita un proceso Node vivo: catálogo en memoria, sesiones y
-streaming de audio con `Range`. **Render, Railway, Fly.io o un VPS** son la
-opción recomendada. Las funciones serverless (Vercel/Netlify) pueden servir la
-web y la API, pero tienen límites de duración y tamaño de respuesta que cortan
-canciones largas y no conservan bien las sesiones en memoria.
+| Ruta | Método | Uso |
+| --- | --- | --- |
+| `/api/queue` | GET | Cola de 3 bloques con semilla de 10 min |
+| `/api/now-playing` | GET | Bloque, canción actual, contexto |
+| `/api/segment` | POST | Genera guion + voz (`hostId`, `nextSongId`) |
+| `/api/heartbeat` | POST | Sesión, play, pausa |
+| `/api/artists` | GET | Artistas con plays y retención |
+| `/api/admin/login` | POST | Login con contraseña |
+| `/api/admin/logout` | POST | Cierra sesión |
+| `/api/admin/data` | GET | Todo el panel |
+| `/api/admin/artists` | POST | Crear artista |
+| `/api/admin/artists/[id]` | PATCH/DELETE | Editar / borrar |
+| `/api/admin/songs` | POST | Crear canción |
+| `/api/admin/songs/[id]` | PATCH/DELETE | Editar / borrar |
+| `/api/admin/upload` | POST | Subir audio (multipart) |
+| `/api/admin/hosts/[id]` | PATCH | Personalidad / voz / horario |
+| `/api/admin/sponsors` | POST | Crear patrocinador |
+| `/api/admin/sponsors/[id]` | PATCH/DELETE | Editar / borrar |
+| `/api/admin/context` | GET/POST | Leer / refrescar contexto |
+| `/api/admin/segment` | POST | Segmento de prueba por host |
 
-### El `.env` no se sube (y está bien)
-
-`.env` está en `.gitignore` a propósito: contiene configuración y secretos.
-En producción **no se sube el archivo**; se configuran las mismas variables en
-el panel de la plataforma. Si faltan, el servidor arranca en modo local, la
-carpeta `musica/` del repo está vacía y la radio se queda sin pistas.
-
-### Vercel (si ya está desplegada allí)
-
-1. Proyecto → **Settings → Environment Variables**.
-2. Añade en **Production** (y en Preview si quieres):
-   - `DRIVE_FOLDER_ID` = `12V93aLPixMP6QjPKCsDJ3lyvLiChxXIK`
-   - `SOURCE` = `drive`
-   - `SESSION_SECRET` = el valor de `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
-   - `SECURE_COOKIES` = `1`
-   - No fijes `HOST=127.0.0.1` ni `PORT=4321`: Vercel los gestiona.
-3. **Redeploy**: los cambios de entorno no se aplican al deployment anterior.
-4. Comprueba `https://TU-DOMINIO/api/status`: debe devolver
-   `"mode":"drive"`, `"driveConfigured":true` y `"tracks":58`.
-
-Si el listado aparece pero el audio se corta, muévela a Render: Vercel no es
-una CDN de audio y limita las respuestas de las funciones.
-
-### Render (recomendado)
-
-El repo incluye [`render.yaml`](render.yaml). Crea un **Blueprint** en Render,
-conéctalo al repositorio y rellena `DRIVE_FOLDER_ID` cuando lo pida. El
-Blueprint ya configura `SOURCE=drive`, `HOST=0.0.0.0`, `SECURE_COOKIES=1` y un
-`SESSION_SECRET` aleatorio.
-
-### Variables mínimas
-
-| Variable | Valor |
-|---|---|
-| `DRIVE_FOLDER_ID` | ID o enlace de la carpeta pública |
-| `SOURCE` | `drive` (o `local`) |
-| `SESSION_SECRET` | 64 caracteres aleatorios |
-| `SECURE_COOKIES` | `1` si sirves por HTTPS |
-| `HOST` | `0.0.0.0` en Render/Railway/VPS |
-
-Cada oyente consume ancho de banda del servidor: Drive no es una CDN. Para
-mucha audiencia, pon una caché/CDN delante o sirve desde object storage.
-
-**Derechos:** sube solo música que puedas emitir. Drive es el almacén, no una
-licencia.
+Todas las rutas de admin validan cookie y mismo origen. Las mutaciones usan
+Zod para validar cuerpos.
 
 ---
 
 ## Estructura
 
 ```
-java-radio/
-├── server.js                 # servidor, proxy de Drive, sesiones y clasificación
-├── package.json
-├── .env.example
-├── LICENSE                   # MIT
-├── musica/                   # modo local (audios ignorados por git)
-│   └── LEEME.txt
-├── scripts/
-│   └── make-demo-audio.js    # genera 4 temas de prueba en WAV
-└── public/
-    ├── index.html            # estructura y retratos SVG de los locutores
-    ├── styles.css            # estilos y fondo dinámico por locutor
-    ├── app.js                # reproductor, locutores, voz, cola y dedicatorias
-    └── favicon.svg           # taza de café
+src/
+  app/                 páginas y route handlers
+  components/          UI del reproductor, artistas y admin
+  hooks/               motor de audio con crossfade
+  lib/                 datos, prompts, IA, auth, storage
+supabase/
+  migrations/          esquema + RLS + storage + pg_cron
+  functions/           edge functions Deno
+scripts/               audio demo y reset local
+docs/                  Supabase y Cloudflare paso a paso
 ```
 
-### Cambiar a los locutores o sus frases
+---
 
-Todo está en `public/app.js`:
+## Criterios de aceptación
 
-- `DJ_PROFILES`: nombre, rol, paleta, géneros afines, emociones, horas,
-  velocidad/tono de voz y libretos.
-- `SLOTS`: energía y emociones objetivo de cada franja horaria.
-- `chooseDjForTrack()`: decide el locutor automático.
-- `recommendationScore()`: ordena la cola.
-
-Los libretos aceptan `{next}`, `{artist}`, `{prev}` y `{hora}`. Cada locutor
-elige una frase distinta cada vez y evita repetir la última.
-
-### Diagnóstico
-
-- `GET /api/status` — modo, pistas, avisos, estado de Drive y `ttsFallback`.
-- `GET /api/health` — latido del servidor.
-- `GET /api/tts?text=…&lang=es` — voz de respaldo en MP3 (solo mismo origen).
-
-`/api/status` y `/api/health` nunca devuelven claves ni IDs completos.
+| Criterio | Estado |
+| --- | --- |
+| `pnpm install && pnpm dev` arranca sin claves | ✅ |
+| Suena música y entra voz cada 3 canciones | ✅ (voz demo sin ElevenLabs) |
+| El host cambia según el horario | ✅ |
+| Editar personalidad aplica al siguiente segmento | ✅ (se lee de DB en cada llamada) |
+| Falta de `bio_short` bloquea el segmento | ✅ (409 MISSING_BIO, se salta la voz) |
+| Fallo de clima/RSS reutiliza el último contexto | ✅ |
+| Cuatro voces distintas | ⚠️ requiere IDs reales de ElevenLabs por host |
+| Reproducción en segundo plano en móvil | ✅ con HTTPS (Tailscale Serve) |
+| Sin datos de artistas inventados | ✅ artistas ficticios locales marcados como demo |
+| Sin TTS del navegador ni shows en vivo | ✅ |
 
 ---
 
-## Problemas frecuentes
+## Seguridad
 
-| Síntoma | Qué mirar |
-|---|---|
-| «No pude cargar la selección» | Abre `/api/status`. Si `driveConfigured` es `false`, falta `DRIVE_FOLDER_ID`. |
-| Drive responde 403 | La carpeta no está compartida como «Cualquiera con el enlace» o la API key no tiene Drive API activa. |
-| Drive responde 404 | ID de carpeta incorrecto o el archivo se movió. |
-| El listado público devuelve 0 pistas | Drive cambió su HTML o la carpeta no es pública. Usa API key o cuenta de servicio. |
-| Un tema de más de 100 MB falla | Drive devuelve una página de aviso en vez del audio. Comprime el archivo. |
-| No suena nada al pulsar play | El navegador exige un clic real. Pulsa el botón. |
-| El locutor escribe pero no habla | Pulsa **Encender la radio** (gesto real) y revisa el botón de voz. Si el navegador no tiene voces, el respaldo `/api/tts` habla por él. Ver «Si no se oye la voz». |
-| Todos los temas salen «estimado» | No tienen etiquetas ID3/Vorbis. Añade `[genero]` al nombre o etiqueta los archivos. |
-| El puerto está ocupado | `PORT=4322 npm start`. |
-| Se ven mal las fuentes | Sin Google Fonts se usan las del sistema; la radio sigue funcionando. |
+- Service role solo en servidor. Nunca en `NEXT_PUBLIC_*`.
+- Cookie de admin HttpOnly, SameSite=Lax, Secure en producción, firmada con HMAC.
+- Rate limit de login en memoria (8 intentos / 10 min / IP).
+- Validación Zod en todas las mutaciones; límite de 200 KB por JSON.
+- Uploads: extensión permitida, máximo 40 MB, nombre aleatorio.
+- CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy y Permissions-Policy
+  en producción.
+- RLS activo; escrituras solo por service role.
+- `/admin` y `/api/*` fuera de robots.
 
 ---
 
-## Contribuir
+## Scripts
 
-Java Radio es un proyecto abierto. Si encuentras un fallo o quieres añadir un
-locutor, un género o una mejora:
+| Comando | Qué hace |
+| --- | --- |
+| `pnpm dev` | Next en desarrollo |
+| `pnpm build` | Build de producción |
+| `pnpm start` | Sirve el build |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm audio:demo` | Genera los WAV demo (`--force` regenera) |
+| `pnpm reset:local` | Borra `.data`, uploads y voces locales |
 
-1. Haz un fork.
-2. Crea una rama (`git checkout -b mi-mejora`).
-3. Mantén el estilo: cero dependencias, comentarios directos y español en la
-   interfaz.
-4. Abre un pull request explicando qué cambia y por qué.
+---
 
-No hace falta pedir permiso para experimentar: el código es tuyo también.
+## Problemas comunes
+
+**“Falta ADMIN_PASSWORD” en `/admin`.** Configura la variable y reinicia; el
+panel se deshabilita a propósito si no hay contraseña.
+
+**La etiqueta dice `Local` aunque puse Supabase.** Falta una de las dos
+variables, hay espacios, o no reiniciaste el server.
+
+**No suena la voz real.** El Voice ID sigue en `REEMPLAZAR_*`, falta
+`ELEVENLABS_API_KEY`, o la cuenta no tiene crédito. El guion igual se genera y
+se muestra en pantalla.
+
+**El segmento se salta.** El artista no tiene `bio_short`. Completa la bio en
+`/admin → Artistas`; es intencional para no inventar datos.
+
+**El cron no actualiza el clima.** Faltan los secretos de Vault o la función no
+está desplegada. Revisa `cron.job_run_details`.
+
+**No se reproducen los WAV demo.** Ejecuta `pnpm audio:demo`; los archivos no se
+versionan si el repo se clonó sin ellos.
 
 ---
 
 ## Licencia
 
-MIT © 2026 Lott Campuzano. Consulta [`LICENSE`](LICENSE).
+MIT. Ver [LICENSE](LICENSE).
 
-- GitHub: <https://github.com/Lott-Campuzano>
-- Portafolio: <https://lott-campuzano.vercel.app/>
-
-Hecho para sonar de fondo, con la luz baja y una taza de café cerca.
+Hecho en Neza. 19.40° N, 98.99° O. 140.1 MHz imaginarios.

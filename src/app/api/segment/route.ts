@@ -1,0 +1,31 @@
+import { bad, json, readJson } from "@/lib/api";
+import { generateSegment, MissingBioError } from "@/lib/segment";
+import { segmentSchema, zodMessage } from "@/lib/schemas";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  let body: unknown;
+  try {
+    body = await readJson(request);
+  } catch {
+    return bad("JSON inválido.");
+  }
+
+  const parsed = segmentSchema.safeParse(body);
+  if (!parsed.success) return bad(zodMessage(parsed.error));
+
+  try {
+    const segment = await generateSegment(parsed.data);
+    return json(segment);
+  } catch (error) {
+    if (error instanceof MissingBioError) {
+      return json(
+        { error: error.message, code: "MISSING_BIO", artist: error.artistName },
+        409,
+      );
+    }
+    const message = error instanceof Error ? error.message : "No se pudo generar el segmento.";
+    return bad(message, 500);
+  }
+}

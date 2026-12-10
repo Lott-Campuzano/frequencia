@@ -1,0 +1,225 @@
+# Configurar Supabase para FREQUENCIA
+
+Proyecto obligatorio: **`llhtwmbtpuzjuzijufnl`**
+Región: `us-east-2` · URL: `https://llhtwmbtpuzjuzijufnl.supabase.co`
+
+La app funciona sin Supabase (store local en `.data/db.json`), pero la versión
+"de verdad" —con cron, Storage, Edge Functions y métricas compartidas— vive en
+este proyecto. Nada de esto toca otro proyecto.
+
+> **Estado detectado durante la implementación:** el acceso SQL por MCP/psql
+> falló con `FATAL: 28P01: password authentication failed for user "postgres"`.
+> Por eso el esquema **no se aplicó automáticamente**. Tienes que hacer uno de
+> estos dos:
+>
+> 1. Restablecer la contraseña de la base (Dashboard → Project Settings →
+>    Database → Reset database password) y volver a intentar con psql/CLI, o
+> 2. Pegar `supabase/migrations/0001_init.sql` en el **SQL Editor** del
+>    dashboard y ejecutarlo (es idempotente).
+>
+> Mientras eso no pase, la app corre en modo local y lo indica en la interfaz
+> con la etiqueta `Local`.
+
+---
+
+## 1. Lo que solo tú puedes hacer en el dashboard
+
+1. Entra a <https://supabase.com/dashboard/project/llhtwmbtpuzjuzijufnl>.
+2. **Project Settings → API**:
+   - Copia la **service_role / secret key**. Va en `SUPABASE_SERVICE_ROLE_KEY`
+     del `.env` del servidor. **Nunca** la pongas en una variable `NEXT_PUBLIC_*`
+     ni la subas al repo.
+   - La publishable/anon key no la necesita esta app: todas las lecturas pasan
+     por route handlers del servidor.
+3. **Project Settings → Database**: si el SQL Editor también falla, restablece
+   la contraseña de `postgres`.
+4. **SQL Editor**: pega y ejecuta el contenido completo de
+   `supabase/migrations/0001_init.sql`.
+
+El script crea:
+
+| Tabla | Para qué |
+| --- | --- |
+| `hosts` | Los 4 locutores, su personalidad y Voice ID |
+| `artists` | Artistas locales (bio obligatoria para sonar con voz) |
+| `songs` | Catálogo, URL del audio y contador de plays |
+| `local_context` | Clima + noticia local verificados (histórico) |
+| `listening_sessions` | Heartbeats de oyentes (privado) |
+| `artist_stats` | Agregados de plays, oyentes y retención |
+| `voice_segments` | Guiones y audios generados (privado) |
+| `sponsors` | Patrocinios por bloque |
+
+También crea los buckets públicos `songs` y `voice_segments`, la función
+`increment_song_plays(uuid)` y los jobs de `pg_cron`.
+
+---
+
+## 2. Secretos de Vault para el cron
+
+`0001_init.sql` programa `update_local_context` cada 2 horas usando `pg_net`.
+Antes (o después) de ejecutarlo, guarda estos dos secretos en Vault:
+
+```sql
+select vault.create_secret(
+  'https://llhtwmbtpuzjuzijufnl.supabase.co',
+  'project_url',
+  'URL del proyecto para pg_cron'
+);
+
+select vault.create_secret(
+  '<TU_SERVICE_ROLE_KEY>',
+  'service_role_key',
+  'Service role para llamar edge functions desde cron'
+);
+```
+
+Si los secretos no existen, el job igual se ejecuta pero recibe 401; no rompe
+nada. Puedes verificarlo con:
+
+```sql
+select jobid, jobname, schedule, active from cron.job;
+select status, return_message, start_time
+from cron.job_run_details
+order by start_time desc
+limit 10;
+```
+
+---
+
+## 3. Desplegar las Edge Functions
+
+Requisitos: [Supabase CLI](https://supabase.com/docs/guides/cli) y login.
+
+```bash
+supabase login
+supabase link --project-ref llhtwmbtpuzjuzijufnl
+
+# Funciones públicas de lectura
+supabase functions deploy get_now_playing --no-verify-jwt
+supabase functions deploy get_queue --no-verify-jwt
+
+# Funciones que escriben: validan el Bearer service_role dentro del código
+supabase functions deploy update_local_context --no-verify-jwt
+supabase functions deploy generate_host_segment --no-verify-jwt
+```
+
+`--no-verify-jwt` desactiva la verificación automática de Supabase para que
+funcione tanto con JWT clásico como con las nuevas secret keys. Las funciones
+de escritura **igual** exigen `Authorization: Bearer <SERVICE_ROLE_KEY>` en su
+primera línea; sin eso responden 401.
+
+Configura los secretos de las funciones:
+
+```bash
+supabase secrets set \
+  OPENAI_API_KEY=sk-... \
+  OPENAI_MODEL=gpt-4o-mini \
+  ELEVENLABS_API_KEY=... \
+  ELEVENLABS_MODEL=eleven_multilingual_v2
+
+# Opcionales
+supabase secrets set OPEN_METEO_URL=... NEWS_RSS_URL=...
+```
+
+`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase
+automáticamente en cada función.
+
+### Probar a mano
+
+```bash
+curl -s https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/get_now_playing
+
+curl -s "https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/get_queue?host=jai"
+
+curl -s -X POST \
+  -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"hostId":"sari"}' \
+  https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/update_local_context
+```
+
+`generate_host_segment` devuelve **409** con `code: "MISSING_BIO"` si el
+artista elegido no tiene `bio_short`. Eso es intencional: es mejor no generar
+voz que inventar una biografía.
+
+---
+
+## 4. Conectar la app Next.js
+
+En `.env.local` (o `.env` para Docker):
+
+```env
+SUPABASE_URL=https://llhtwmbtpuzjuzijufnl.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=eyJ...   # o sb_secret_...
+SUPABASE_VOICE_BUCKET=voice_segments
+SUPABASE_MUSIC_BUCKET=songs
+```
+
+Reinicia `pnpm dev`. La etiqueta del reproductor y del admin debe cambiar de
+`Local` a `Supabase`. Si sigue en `Local`, revisa que ambas variables existan
+y que no tengan espacios ni comillas.
+
+La app **no** habla con Supabase desde el navegador. Todo pasa por:
+
+- Server Components (`/`, `/artistas`) → `src/lib/repo.ts`
+- Route handlers (`/api/*`)
+- `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor
+
+---
+
+## 5. Music hosting (recomendado: Cloudflare R2)
+
+Supabase Storage gratuito incluye 1 GB; con canciones se llena rápido y cada
+descarga consume egress. R2 no cobra egress y se puede servir con tu dominio.
+Los pasos completos están en [`CLOUDFLARE-MUSICA.md`](./CLOUDFLARE-MUSICA.md).
+
+Resumen:
+
+1. Crea el bucket `frequencia-music` en R2.
+2. Conéctalo a un dominio propio (`music.tudominio.com`).
+3. Sube los MP3 conservando el nombre.
+4. En `/admin → Canciones`, pega la URL pública en **O URL directa del audio**,
+   por ejemplo `https://music.tudominio.com/kanto-reyes-prestada.mp3`.
+
+Las voces de ElevenLabs sí se quedan en Supabase Storage
+(`voice_segments`), porque las escribe la función del servidor.
+
+---
+
+## 6. Seguridad y RLS
+
+- RLS activo en todas las tablas.
+- `artists`, `songs`, `hosts`, `sponsors`, `local_context` y `artist_stats`
+  tienen lectura pública (son datos de la radio).
+- `listening_sessions` y `voice_segments` **no** tienen políticas para `anon`:
+  solo `service_role` entra.
+- No hay políticas de escritura para `anon`. Las mutaciones pasan por el panel
+  con cookie HMAC o por las edge functions con service role.
+- `increment_song_plays` es `security definer` pero solo `service_role` puede
+  ejecutarla.
+
+Checklist rápido en el SQL Editor:
+
+```sql
+select tablename, rowsecurity
+from pg_tables
+where schemaname = 'public'
+order by tablename;
+
+select bucket_id, name, public
+from storage.buckets
+order by bucket_id;
+```
+
+---
+
+## 7. Problemas conocidos
+
+| Síntoma | Causa | Solución |
+| --- | --- | --- |
+| `28P01 password authentication failed` | Contraseña de Postgres cambiada/desconocida | Reset en Project Settings → Database o ejecutar el SQL en el dashboard |
+| La app dice `Local` con variables puestas | Falta una de las dos variables o hay espacios | Revisa `.env.local` y reinicia el server |
+| `get_queue` responde 401 | Deploy sin `--no-verify-jwt` y llave nueva | Redeploy con el flag |
+| `generate_host_segment` responde 401 | No enviaste el Bearer service_role | Usa el header completo |
+| El cron no actualiza contexto | Faltan secretos en Vault | Ejecuta los `vault.create_secret` |
+| Error al insertar contexto | `source` fuera del check | Usa `open-meteo+rss`, `cache` o `mock` |

@@ -1,0 +1,32 @@
+services:
+  frequencia:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: frequencia
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    # Solo accesible desde la máquina anfitriona. Tailscale Serve publica la
+    # señal dentro de la tailnet, sin abrir puertos en el router.
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - frequencia-data:/app/.data
+      - frequencia-uploads:/app/public/uploads
+      - frequencia-voice:/app/public/voice
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/now-playing"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  frequencia-data:
+  frequencia-uploads:
+  frequencia-voice:

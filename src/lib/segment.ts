@@ -1,0 +1,100 @@
+import { randomUUID } from "node:crypto";
+import { getHost, getLatestContext, insertSegment, listHosts, listSongs, listSponsors } from "./repo";
+import { activeSponsor, buildQueue, resolveBlock, hostRotationSeed } from "./radio";
+import { generateScript, synthesizeVoice } from "./ai";
+import type { HostId, SegmentResult, SongWithArtist } from "./types";
+
+export class MissingBioError extends Error {
+  code = "MISSING_BIO";
+  constructor(public artistName: string) {
+    super(`Falta bio_short del artista "${artistName}". No se genera el segmento para no inventar datos.`);
+    this.name = "MissingBioError";
+  }
+}
+
+function pickFallbackSong(songs: SongWithArtist[], hostId: HostId, seed: number): SongWithArtist {
+  const usable = songs.filter((s) => s.artist && s.artist.bio_short);
+  const pool = usable.length ? usable : songs.filter((s) => s.artist);
+  return pool[Math.abs(seed) % pool.length];
+}
+
+export async function generateSegment(options: {
+  hostId?: HostId;
+  nextSongId?: string;
+  previousSongId?: string;
+}): Promise<SegmentResult> {
+  const [hosts, songs, context, sponsors] = await Promise.all([
+    listHosts(),
+    listSongs(true),
+    getLatestContext(),
+    listSponsors(),
+  ]);
+
+  if (!hosts.length) throw new Error("No hay hosts configurados.");
+  if (!songs.length) throw new Error("No hay canciones cargadas.");
+
+  const block = resolveBlock(hosts);
+  const explicitHost = options.hostId ? await getHost(options.hostId) : null;
+  const host = explicitHost ?? block.host;
+  const blockForHost = explicitHost ? resolveBlock(hosts) : block;
+  const sponsor = activeSponsor(sponsors, blockForHost);
+
+  const seed = hostRotationSeed(host.id, options.nextSongId ?? "x");
+  const withArtist = songs.filter((s) => s.artist);
+  const nextSong =
+    withArtist.find((s) => s.id === options.nextSongId) ??
+    pickFallbackSong(withArtist, host.id, seed);
+  const previousSong =
+    withArtist.find((s) => s.id === options.previousSongId) ??
+    withArtist.find((s) => s.id !== nextSong.id && s.artist_id !== nextSong.artist_id) ??
+    withArtist.find((s) => s.id !== nextSong.id) ??
+    nextSong;
+
+  if (!nextSong.artist?.bio_short?.trim()) {
+    throw new MissingBioError(nextSong.artist?.name ?? "desconocido");
+  }
+
+  const input = {
+    host,
+    context,
+    previousSong,
+    nextSong,
+    sponsor,
+    block: blockForHost,
+    minuteSeed: new Date().getMinutes(),
+  };
+
+  const script = await generateScript(input);
+  if (!script.text) throw new Error("El generador de guion devolvió texto vacío.");
+
+  const tts = await synthesizeVoice(script.text, host);
+
+  const segment = {
+    id: randomUUID(),
+    host_id: host.id,
+    text_generated: script.text,
+    audio_url: tts.audioUrl,
+    artist_id: nextSong.artist_id,
+    local_context_id: context?.id ?? null,
+    created_at: new Date().toISOString(),
+    mode: (script.mode === "live" && tts.mode === "live" ? "live" : "demo") as "live" | "demo",
+  };
+
+  await insertSegment(segment);
+
+  return {
+    id: segment.id,
+    host: host.id,
+    hostName: host.name,
+    text: script.text,
+    audioUrl: segment.audio_url,
+    mode: segment.mode,
+    sponsor: sponsor?.name ?? null,
+  };
+}
+
+/** Cola de ejemplo para el panel de administración. */
+export async function previewQueue(hostId: HostId) {
+  const songs = await listSongs(true);
+  return buildQueue(songs, hostId, 1);
+}

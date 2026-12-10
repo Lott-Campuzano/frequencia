@@ -1,0 +1,291 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #0b0a09;
+  --paper: #f5f0e6;
+  --surface: #14110f;
+  --surface-2: #1d1916;
+  --line: #352f28;
+  --muted: #a89c8d;
+  --signal: #ff4d12;
+  --acid: #d9ff3d;
+  --live: #ff3b30;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: var(--acid);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--acid);
+  outline-offset: 3px;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--ink);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border: 2px solid var(--ink);
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-shell px-4 sm:px-6 lg:px-8;
+  }
+
+  .label {
+    @apply font-mono text-[10px] uppercase tracking-[0.22em] text-muted;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 0.9;
+    text-transform: uppercase;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-mono text-[11px] uppercase tracking-[0.18em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--paper);
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--paper);
+    background: var(--surface-2);
+  }
+
+  .btn-signal {
+    background: var(--signal);
+    border-color: var(--signal);
+    color: #150703;
+  }
+  .btn-signal:hover:not(:disabled) {
+    background: #ff6a35;
+    border-color: #ff6a35;
+    color: #150703;
+  }
+
+  .btn-acid {
+    background: var(--acid);
+    border-color: var(--acid);
+    color: var(--ink);
+  }
+  .btn-acid:hover:not(:disabled) {
+    background: #e6ff70;
+    border-color: #e6ff70;
+    color: var(--ink);
+  }
+
+  .btn-ghost {
+    background: transparent;
+  }
+
+  .field {
+    @apply w-full border bg-transparent px-3 py-2.5 font-sans text-sm text-paper outline-none transition-colors;
+    border-color: var(--line);
+  }
+  .field:focus {
+    border-color: var(--acid);
+  }
+  .field::placeholder {
+    color: #6f665b;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    background: var(--surface);
+  }
+
+  .hard-card {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 4px 4px 0 0 #000;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.16em];
+    border-color: var(--line);
+  }
+
+  .live-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+    background: var(--live);
+    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.55);
+    animation: pulseLive 1.6s ease-in-out infinite;
+  }
+
+  .grain-line {
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent 6px,
+      rgba(245, 240, 230, 0.06) 6px,
+      rgba(245, 240, 230, 0.06) 7px
+    );
+  }
+
+  .art-tile {
+    position: relative;
+    overflow: hidden;
+    background:
+      repeating-radial-gradient(
+        circle at 28% 32%,
+        rgba(245, 240, 230, 0.13) 0,
+        rgba(245, 240, 230, 0.13) 1px,
+        transparent 1px,
+        transparent 9px
+      ),
+      var(--surface-2);
+  }
+
+  .art-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(160deg, transparent 40%, rgba(0, 0, 0, 0.55));
+    pointer-events: none;
+  }
+
+  .dial {
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--line) 0,
+      var(--line) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+  }
+
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    animation: marquee 38s linear infinite;
+  }
+  .marquee-track:hover {
+    animation-play-state: paused;
+  }
+
+  .wave-bar {
+    display: block;
+    width: 3px;
+    height: 22px;
+    background: var(--acid);
+    transform-origin: bottom;
+    animation: bar 900ms ease-in-out infinite;
+  }
+
+  .input-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 3px;
+    background: var(--line);
+    cursor: pointer;
+  }
+  .input-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 14px;
+    width: 14px;
+    border-radius: 999px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+  }
+  .input-range::-moz-range-thumb {
+    height: 14px;
+    width: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    background: var(--paper);
+  }
+
+  .admin-table {
+    @apply w-full border-collapse text-left text-sm;
+  }
+  .admin-table th {
+    @apply border-b px-3 py-2 font-mono text-[10px] font-normal uppercase tracking-[0.16em] text-muted;
+    border-color: var(--line);
+  }
+  .admin-table td {
+    @apply border-b px-3 py-3 align-top;
+    border-color: var(--line);
+  }
+
+  .tab-btn {
+    @apply border-b-2 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  .tab-btn[data-active="true"] {
+    border-color: var(--acid);
+    color: var(--paper);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .text-pretty {
+    text-wrap: pretty;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .marquee-track {
+    animation: none !important;
+  }
+}
