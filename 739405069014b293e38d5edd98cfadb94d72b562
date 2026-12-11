@@ -1,0 +1,7 @@
+Extensión de v2.3.0 — Motor de temas reales por locutor (host_topics)
+
+- Perfiles completos alineados a historias del TESVG y bocetos originales de libreta para los 4 locutores (Xander, Sari, Jai, Bry).
+- Fuentes reales gratuitas sin API key: Google News RSS, Reddit JSON público, Fandom MediaWiki API, Jikan (anime para Jai y Sari), iNaturalist (flora/fauna Edomex para Bry), Wikipedia ES, Open-Meteo por coordenadas del pueblo y OpenStreetMap Overpass (más conector opcional GOOGLE_MAPS_API_KEY).
+- Separación SOLID en host-topics-core.ts (lógica pura y rotación sin repetir) + host-topics.ts (fetchers y persistencia Supabase/local).
+- Migración 0007_host_topics.sql aplicada en Supabase con RLS, pg_cron y semillas iniciales para los 4 locutores.
+- Endpoint GET/POST /api/admin/topics y 6/6 pruebas unitarias aprobadas.
