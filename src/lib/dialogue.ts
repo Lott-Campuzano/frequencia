@@ -12,6 +12,7 @@ import {
   locutorsFor,
 } from "./locutors";
 import { activeSponsor, resolveBlock, resolveBlockForHost, hostRotationSeed } from "./radio";
+import { formatHostTopicForPrompt, getNextTopicForHost } from "./host-topics";
 import {
   getLatestContext,
   listHosts,
@@ -345,6 +346,22 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
 
   const listenerMessage = mode === "rutina_libre" ? await nextPendingMessage() : null;
 
+  const LOCUTOR_TO_HOST: Record<DialogueLocutorId, HostId> = {
+    locutor_1: "xander",
+    locutor_2: "sari",
+    locutor_3: "jai",
+    locutor_4: "bry",
+  };
+  const activeHostIds = [...new Set(locutorIds.map((id) => LOCUTOR_TO_HOST[id]))];
+  const topicLines = (
+    await Promise.all(
+      activeHostIds.map(async (hid) => {
+        const topic = await getNextTopicForHost(hid).catch(() => null);
+        return `[${hid.toUpperCase()}]\n${formatHostTopicForPrompt(topic, hid)}`;
+      }),
+    )
+  ).join("\n\n");
+
   const promptInput: DialoguePromptInput = {
     mode,
     locutors:
@@ -359,6 +376,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     sponsor: activeSponsor(sponsors, block),
     block,
     topic: options.topic,
+    hostTopicsContext: topicLines,
     listenerMessage: listenerMessage
       ? { name: listenerMessage.name, message: listenerMessage.message }
       : null,

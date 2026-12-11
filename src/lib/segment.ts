@@ -10,6 +10,7 @@ import {
   updateMessageStatus,
 } from "./repo";
 import { activeSponsor, buildQueue, resolveBlock, resolveBlockForHost, hostRotationSeed } from "./radio";
+import { formatHostTopicForPrompt, getNextTopicForHost } from "./host-topics";
 import { generateScript, synthesizeVoice } from "./ai";
 import type { HostId, SegmentResult, SongWithArtist } from "./types";
 
@@ -64,6 +65,8 @@ export async function generateSegment(options: {
     throw new MissingBioError(nextSong.artist?.name ?? "desconocido");
   }
 
+  const hostTopic = await getNextTopicForHost(host.id).catch(() => null);
+
   const input = {
     host,
     context,
@@ -75,6 +78,7 @@ export async function generateSegment(options: {
     listenerMessage: listenerMessage
       ? { name: listenerMessage.name, message: listenerMessage.message }
       : null,
+    hostTopicPrompt: formatHostTopicForPrompt(hostTopic, host.id),
   };
 
   const script = await generateScript(input);

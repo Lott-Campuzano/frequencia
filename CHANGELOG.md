@@ -16,6 +16,15 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
   - Diseñadores gráficos, diseñadores de interfaz (UI/UX), moderadores, artistas nuevos, mantenedores del proyecto, desarrolladores Frontend y Backend, equipo legal de derechos de autor, patrocinadores, usuarios beta, ingeniería de audio/sonido y curación musical/comunidad.
 - Formulario interactivo conectado a `POST /api/submissions` → `public.submissions` (`kind = 'talent'`), con preselección de rol y moderación en `/admin`.
 - Migración [`0006_talent_submissions.sql`](supabase/migrations/0006_talent_submissions.sql) aplicada en Supabase (`llhtwmbtpuzjuzijufnl`).
+
+### Motor de temas reales por identidad, origen y vida cotidiana (`host_topics`)
+- Nuevo módulo [`src/lib/host-topics.ts`](src/lib/host-topics.ts) conectado tanto a intervenciones individuales ([`src/lib/segment.ts`](src/lib/segment.ts)) como a diálogos entre locutores ([`src/lib/dialogue.ts`](src/lib/dialogue.ts)) y al refresco de contexto ([`src/lib/local-context.ts`](src/lib/local-context.ts)).
+- Fuentes reales gratuitas alineadas a los intereses y bocetos de los 4 locutores:
+  - **Xander** (*San José Chalmita, Zumpahuacán*): Arch/Kali/Gentoo, ciberseguridad, neofuturismo, cyberpunk, cyber sigilism, Nothing/CMF, Moondrop/Koss y ThinkPad (Google News, Reddit, Cyberpunk Fandom, Wikipedia ES, Open-Meteo, OpenStreetMap/Google Maps).
+  - **Sari** (*Colonia Ixtapita, Ixtapan de la Sal*): deportes de contacto, café de especialidad, lado otaku, vintage, expresionismo y KPI/Ingeniería Industrial (Google News, Reddit, Jikan anime, Anime Fandom, Wikipedia ES, Open-Meteo, OpenStreetMap/Google Maps).
+  - **Jai** (*San José Tenería, Tenancingo*): animación 2D/tradicional, cine, videojuegos, anime, serigrafía, audiófilo, rock y ESP32/MicroPython/robots sumo (Google News, Reddit, Jikan anime, Kaiju No. 8 & Videojuegos Fandom, Wikipedia ES, Open-Meteo, OpenStreetMap/Google Maps).
+  - **Bry** (*Zacanguillo, Coatepec Harinas*): botánica/plantas/animales, graffiti/muralismo floral, arte digital, Debian/Pop!_OS/CachyOS/Ubuntu Studio y rap/urbano (Google News, Reddit, iNaturalist Edomex, Hip-Hop Fandom, Wikipedia ES, Open-Meteo, OpenStreetMap/Google Maps).
+- Tabla `public.host_topics` con RLS y limpieza `pg_cron` ([`0007_host_topics.sql`](supabase/migrations/0007_host_topics.sql)), rotación sin repetir (`selectLeastUsedTopic`), conector opcional `GOOGLE_MAPS_API_KEY` y endpoint de administración [`/api/admin/topics`](src/app/api/admin/topics/route.ts).
 - Adopción oficial de nombres en clave de **Kaiju No. 8** únicamente para versiones mayores (`v1.0.0 "Kafka Hibino"`, `v2.0.0 "Mina Ashiro"` y futuras `v3.0.0+`).
 
 ---

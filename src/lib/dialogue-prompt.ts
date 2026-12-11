@@ -97,6 +97,7 @@ export type DialoguePromptInput = {
   sponsor: Sponsor | null;
   block: RadioBlock;
   topic?: string;
+  hostTopicsContext?: string | null;
   listenerMessage?: { name: string | null; message: string } | null;
   minuteSeed?: number;
 };
@@ -143,7 +144,7 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
         ]
       : [
           "MODO: rutina_libre (45 a 90 segundos, 6 a 14 turnos).",
-          "Plática de amigos: anécdotas inventadas de ellos, cómo se conocieron, citas, torpezas o chistes internos. No hablen de datos de artistas más allá del contexto.",
+          "Plática de amigos: pueden agarrar el tema real de intereses/origen del locutor (anime, videojuegos, cine, Linux, café, deportes, botánica o cómo es vivir en su pueblo) o anécdotas cotidianas del TESVG. No inventen noticias ni datos falsos.",
           "Cierren con un remate o una risa y una entrada natural a la canción que viene.",
         ];
 
@@ -164,8 +165,11 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
     "LOCUTORES DISPONIBLES",
     ...input.locutors.map(locutorLine),
     "",
-    `BLOQUE: ${input.block.label} (${input.block.starts}–${input.block.ends}).`,
+    `HORARIO: ${input.block.starts}–${input.block.ends}.`,
     `TEMA SEMILLA: ${topic}.`,
+    ...(input.hostTopicsContext
+      ? ["", "TEMAS REALES DE IDENTIDAD Y ORIGEN (úsalos para que la plática sea actual y auténtica):", input.hostTopicsContext]
+      : []),
     "",
     "CONTEXTO VERIFICADO (no inventes otro)",
     `Canción que acaba de sonar: ${artistLine(input.previousSong)}`,
@@ -174,7 +178,7 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
       ? `Dato local disponible (máximo uno): ${localLines.join(" | ")}`
       : "Sin clima, noticia ni evento verificados: no los menciones.",
     input.mode === "rutina_libre" && input.sponsor
-      ? `Patrocinador del bloque: ${input.sponsor.name}. ${escapePromptText(
+      ? `Patrocinador del horario: ${input.sponsor.name}. ${escapePromptText(
           input.sponsor.message_text,
           240,
         )} Menciónalo una sola vez, sin sonar a anuncio.`

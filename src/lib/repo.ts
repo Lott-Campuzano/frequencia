@@ -8,6 +8,7 @@ import type {
   ArtistStat,
   Host,
   HostId,
+  HostTopic,
   ListeningSession,
   ListenerMessage,
   LocalContext,
@@ -698,4 +699,97 @@ export async function incrementPlays(songId: string): Promise<void> {
         return client.from("songs").update({ plays_count: current + 1 }).eq("id", songId);
       });
   }
+}
+
+/* --------------------- TEMAS REALES POR LOCUTOR ---------------------- */
+
+export async function listHostTopics(hostId?: HostId, limit = 60): Promise<HostTopic[]> {
+  const client = sb();
+  if (!client) {
+    return readDB((db) => {
+      const list = db.host_topics ?? [];
+      const filtered = hostId ? list.filter((t) => t.host_id === hostId) : list;
+      return [...filtered]
+        .sort((a, b) => new Date(b.fetched_at).getTime() - new Date(a.fetched_at).getTime())
+        .slice(0, limit);
+    });
+  }
+
+  let query = client
+    .from("host_topics")
+    .select("*")
+    .order("used_count", { ascending: true })
+    .order("fetched_at", { ascending: false })
+    .limit(limit);
+  if (hostId) query = query.eq("host_id", hostId);
+  const { data, error } = await query;
+  if (error) return [];
+  return (data ?? []) as HostTopic[];
+}
+
+export async function upsertHostTopics(
+  items: Omit<HostTopic, "id" | "used_count" | "last_used_at">[],
+): Promise<void> {
+  if (!items.length) return;
+  const client = sb();
+  if (!client) {
+    await mutateDB((db) => {
+      const existing = db.host_topics ?? [];
+      for (const item of items) {
+        const idx = existing.findIndex(
+          (t) => t.host_id === item.host_id && t.title_key === item.title_key,
+        );
+        if (idx >= 0) {
+          existing[idx] = {
+            ...existing[idx],
+            summary: item.summary,
+            url: item.url,
+            fetched_at: item.fetched_at,
+          };
+        } else {
+          existing.push({
+            id: randomUUID(),
+            used_count: 0,
+            last_used_at: null,
+            ...item,
+          });
+        }
+      }
+      db.host_topics = existing.slice(-300);
+    });
+    return;
+  }
+
+  const { error } = await client
+    .from("host_topics")
+    .upsert(items, { onConflict: "host_id,title_key", ignoreDuplicates: false });
+  if (error) {
+    console.error("No se pudieron guardar host_topics:", error.message);
+  }
+}
+
+export async function markHostTopicUsed(id: string): Promise<void> {
+  const client = sb();
+  const now = new Date().toISOString();
+  if (!client) {
+    await mutateDB((db) => {
+      const found = (db.host_topics ?? []).find((t) => t.id === id);
+      if (found) {
+        found.used_count += 1;
+        found.last_used_at = now;
+      }
+    });
+    return;
+  }
+
+  const { data } = await client
+    .from("host_topics")
+    .select("used_count")
+    .eq("id", id)
+    .single();
+  const nextCount = ((data as { used_count?: number } | null)?.used_count ?? 0) + 1;
+  await client
+    .from("host_topics")
+    .update({ used_count: nextCount, last_used_at: now })
+    .eq("id", id);
 }

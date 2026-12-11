@@ -5,6 +5,7 @@ import type {
   Artist,
   ArtistStat,
   Host,
+  HostTopic,
   ListenerMessage,
   ListeningSession,
   LocalContext,
@@ -33,6 +34,7 @@ export type LocalDB = {
   admin_audit: AdminAudit[];
   submissions: Submission[];
   messages: ListenerMessage[];
+  host_topics: HostTopic[];
 };
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -51,6 +53,7 @@ function seedDB(): LocalDB {
     admin_audit: [],
     submissions: [],
     messages: [],
+    host_topics: [],
   };
 }
 
@@ -96,6 +99,7 @@ function normalize(db: LocalDB): LocalDB {
     admin_audit: db.admin_audit ?? [],
     submissions: db.submissions ?? [],
     messages: db.messages ?? [],
+    host_topics: db.host_topics ?? [],
   };
 }
 
