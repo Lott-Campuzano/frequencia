@@ -66,16 +66,16 @@ await test("Horarios asignan al locutor correcto", () => {
   assert(radio.hostIdForHour(3) === "xander", "03:00 debe ser xander");
 });
 
-await test("resolveBlockForHost devuelve bloque y patrocinador del locutor elegido", () => {
+await test("resolveBlockForHost devuelve horario (sin nombre de bloque) y patrocinador del locutor elegido", () => {
   const sariBlock = radio.resolveBlockForHost(SEED_HOSTS, "sari");
-  assert(sariBlock.label === "Mañana Folk", `bloque inesperado: ${sariBlock.label}`);
+  assert(sariBlock.label === "08:00 – 12:00", `horario inesperado: ${sariBlock.label}`);
   assert(
     radio.activeSponsor(SEED_SPONSORS, sariBlock)?.name === "Panadería La Espiga",
     "patrocinador de mañana incorrecto",
   );
 
   const jaiBlock = radio.resolveBlockForHost(SEED_HOSTS, "jai");
-  assert(jaiBlock.label === "Atardecer Rock", `bloque inesperado: ${jaiBlock.label}`);
+  assert(jaiBlock.label === "16:00 – 20:00", `horario inesperado: ${jaiBlock.label}`);
   assert(
     radio.activeSponsor(SEED_SPONSORS, jaiBlock)?.name === "Taller El Pistón",
     "patrocinador de atardecer incorrecto",

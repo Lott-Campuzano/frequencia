@@ -49,10 +49,10 @@ export function hostIdForHour(hour: number): HostId {
 }
 
 const BLOCKS: Record<HostId, Omit<RadioBlock, "host">> = {
-  sari: { key: "manana", label: "Mañana Folk", starts: "08:00", ends: "12:00" },
-  bry: { key: "tarde", label: "Tarde Urbana", starts: "12:00", ends: "16:00" },
-  jai: { key: "atardecer", label: "Atardecer Rock", starts: "16:00", ends: "20:00" },
-  xander: { key: "noche", label: "Noche EDM", starts: "20:00", ends: "08:00" },
+  sari: { key: "manana", label: "08:00 – 12:00", starts: "08:00", ends: "12:00" },
+  bry: { key: "tarde", label: "12:00 – 16:00", starts: "12:00", ends: "16:00" },
+  jai: { key: "atardecer", label: "16:00 – 20:00", starts: "16:00", ends: "20:00" },
+  xander: { key: "noche", label: "20:00 – 08:00", starts: "20:00", ends: "08:00" },
 };
 
 export function resolveBlock(hosts: Host[], now = new Date()): RadioBlock {

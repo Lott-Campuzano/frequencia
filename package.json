@@ -1,8 +1,8 @@
 {
   "name": "frequencia",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "private": true,
-  "description": "FREQUENCIA 140.1 — radio musical automatizada con locutores sintéticos, música local y señal 24/7.",
+  "description": "La Freqüencia — radio musical en línea automatizada hecha por Lott Campuzano.",
   "author": "Lott Campuzano (https://github.com/Lott-Campuzano)",
   "license": "MIT",
   "homepage": "https://github.com/Lott-Campuzano/frequencia",

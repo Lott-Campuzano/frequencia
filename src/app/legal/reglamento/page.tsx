@@ -26,7 +26,7 @@ export default function ReglamentoPage() {
         <li>La Frequencia es una estación automatizada: no tiene programas en vivo ni locutores humanos.</li>
         <li>La programación se arma por bloques de tres canciones y una intervención de voz sintética.</li>
         <li>El servicio se ofrece “tal como está”. No garantizamos disponibilidad ininterrumpida, ausencia de errores ni permanencia de una canción en la rotación.</li>
-        <li>La frecuencia 140.1 es un recurso narrativo; no existe una concesión de radio en la banda real.</li>
+        <li>La Freqüencia es una estación en línea experimental hecha por Lott Campuzano; los personajes y su historia son ficticios.</li>
       </ul>
 
       <h2>3. Participación de artistas</h2>

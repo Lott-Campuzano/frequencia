@@ -1,8 +1,24 @@
 # Historial de cambios (Changelog)
 
-Registro público de todo lo que se ha construido y corregido en **La Frequencia 140.1**, desde la primera prueba hasta la versión actual. Además de este archivo, cada commit relevante incluye notas detalladas mediante `git notes` (`git log --show-notes`).
+Registro público de todo lo que se ha construido y corregido en **La Freqüencia**, proyecto hecho por **Lott Campuzano** (los personajes y la historia son ficticios). Además de este archivo, cada commit relevante incluye notas detalladas mediante `git notes` (`git log --show-notes`).
 
-> **Créditos de desarrollo:** este código fue hecho por **Lott Campuzano**, con **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
+> **Créditos de desarrollo:** este código fue hecho por **Lott Campuzano**, con ayuda de **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
+
+---
+
+## [2.2.0] — 2026-12-11
+
+### Diseño simplificado, tipografía y color por locutor
+- Se limpió la interfaz para hacerla más directa y ligera (sin textura de placa, sin etiquetas técnicas decorativas, sin `140.1` y sin el ícono de radio).
+- Se eliminaron los nombres de bloques: ahora cada turno muestra únicamente el horario del locutor.
+- Nueva tipografía: **Times New Roman** para titulares y **Inter / Helvetica** para el texto normal.
+- **Color de acento dinámico por locutor** en toda la web (`data-host` en `<html>`), tanto en modo claro como en modo oscuro:
+  - **Sari:** rojo carmesí
+  - **Bry:** verde botánico
+  - **Jai:** azul cobalto
+  - **Xander:** vino tinto
+- Se actualizaron los retratos cuadrados en la lista de locutores debajo del reproductor (incluyendo [`public/hosts/xander-avatar.jpg`](public/hosts/xander-avatar.jpg)) para que los cuatro aparezcan como retratos consistentes.
+- Se reescribió [`README.md`](README.md) aclarando autoría de Lott Campuzano, carácter ficticio de los personajes/historia, funcionamiento, cómo se hizo y tabla de versionado.
 
 ---
 

@@ -1,142 +1,96 @@
-# La Freqüencia 140.1
+# La Freqüencia
 
-Radio universitaria hecha por **4 ingenieros del Tecnológico de Estudios Superiores de Villa Guerrero (TESVG)** desde casa de Jai en **San José Tenería, Tenancingo de Degollado, Estado de México**. Cuatro locutores por horario, una intervención de voz cada tres canciones y pura música local.
+Una radio en línea hecha por **Lott Campuzano**.  
+Los personajes, los locutores y la historia del sitio son **ficticios**.
 
-Es un proyecto comunitario y de **código abierto (MIT)**: cualquiera puede leer el código, aprender cómo está hecho, abrir un Pull Request o levantar su propia estación.
-
----
-
-## Vista previa (tema dinámico día / noche)
-
-La interfaz está pensada como hardware real y manual técnico (sin rollo de startup) y cambia sola según la hora del día (**claro de 07:00 a 18:59**, **oscuro de 19:00 a 06:59**), con botón manual en la barra superior.
-
-| Modo día (tema claro) | Modo noche (tema oscuro) |
-| --- | --- |
-| ![Vista previa modo día](docs/assets/preview-dia.png) | ![Vista previa modo noche](docs/assets/preview-noche.png) |
-
-### Qué trae la portada
-- **Reproductor estilo iPod / hardware** justo debajo de la barra superior:
-  - **Izquierda:** nombre de la canción, artista/ciudad, espectrograma en vivo (Web Audio `AnalyserNode`), barra de progreso interactiva y controles.
-  - **Derecha:** carátula de la canción (si no tiene imagen, se genera una automáticamente) o la **fotografía del locutor** cuando está hablando al aire.
-- **Siguientes (izquierda):** lista de las próximas rolas; puedes hacer clic en cualquiera para ponerla al momento.
-- **Locutores (derecha):** lista de los 4 locutores (`Sarahí`, `Bryan`, `Jairo`, `Alexander`) para cambiar de turno y armar un mix nuevo con su estilo.
-- **Dedicatorias y bloque activo:** formulario rápido para mandar saludos a la cabina (guardados en Supabase) junto con el clima local y el patrocinador del horario.
+> **Créditos:** este proyecto fue hecho por **Lott Campuzano**, con ayuda de **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
 
 ---
 
-## Arranque rápido en local
+## De qué va el proyecto
 
-Necesitas **Node.js 20.9+** y **pnpm 9+**.
+La Freqüencia es una estación de radio musical automatizada que corre 100% en línea, sin cabinas físicas ni programas en vivo. La idea es simple: que la música suene todo el día y que, cada tres canciones, entre una intervención corta de alguno de los cuatro locutores ficticios (**Sari**, **Bry**, **Jai** o **Xander**).
+
+Qué tiene la aplicación:
+
+- **Reproductor estilo iPod:** a la izquierda muestra la canción que suena, un espectrograma en tiempo real (Web Audio API), la barra de progreso y los controles; a la derecha muestra la carátula de la canción (o una carátula generada automáticamente si no trae imagen) y la fotografía del locutor cuando está hablando.
+- **Lista de canciones y locutores:** debajo del reproductor puedes elegir la siguiente canción directamente o cambiar de locutor al vuelo.
+- **Color de acento por locutor:** toda la web cambia su color de resalte según el locutor elegido (Sari: rojo carmesí, Bry: verde botánico, Jai: azul cobalto, Xander: vino).
+- **Tema claro y oscuro automático:** cambia según la hora del día (claro de día, oscuro de noche) y también se puede alternar a mano desde la barra superior.
+- **Formularios conectados a Supabase:** buzón de dedicatorias en portada, envío de proyectos musicales (`/participa`), solicitudes de patrocinio (`/patrocinios`) y panel de administración (`/admin`) para gestionar artistas, canciones, carátulas, fotos de locutores y patrocinios.
+- **Sin datos inventados:** si un artista no tiene biografía corta (`bio_short`), el sistema no inventa texto y salta la intervención de voz.
+
+---
+
+## Cómo se hizo
+
+El proyecto nació como un experimento personal para aprender a armar una aplicación web completa de principio a fin y fue creciendo versión tras versión:
+
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript y Tailwind CSS. Tipografía con **Times New Roman** para titulares e **Inter / Helvetica** para el texto normal.
+- **Audio:** dos elementos `<audio>` conectados mediante **Web Audio API** para crossfade entre pistas y un `AnalyserNode` que dibuja el espectrograma en tiempo real.
+- **Base de datos y almacenamiento:** **Supabase** (PostgreSQL con Row Level Security en todas las tablas, Storage para audio/imágenes y Edge Functions con `pg_cron`). Si no hay llaves configuradas, arranca automáticamente en modo demo local usando `.data/db.json` y audios WAV generados en build.
+- **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (compatible con Qwen3 en `http://localhost:1234/v1`) para escribir guiones cortos usando datos reales, más **ElevenLabs** para sintetizar una voz fija por locutor.
+- **Contexto local:** clima real desde Open-Meteo (sin API key) y titulares desde Google News RSS.
+- **Despliegue:** listo para **Vercel** (`vercel.json`) y para **Docker / Docker Compose** detrás de **Tailscale Serve / Funnel**.
+
+Puedes leer los detalles técnicos completos en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
+---
+
+## Cómo correrlo en local
+
+### 1. Modo demo (sin llaves ni servicios externos)
 
 ```bash
-git clone https://github.com/Lott-Campuzano/frequencia.git
-cd frequencia
 pnpm install
-cp .env.example .env.local
-pnpm audio:demo      # genera los WAV instrumentales de prueba
+pnpm audio:demo
 pnpm dev
 ```
 
-Abre <http://localhost:3000>. **Funciona sin configurar ninguna API key**: si no hay credenciales de Supabase, OpenAI o ElevenLabs, arranca automáticamente en modo demo local (`.data/db.json`) para que puedas desarrollar y probar todo sin costo.
+Abre `http://localhost:3000`. La estación funciona con el catálogo de prueba en `.data/db.json` y audios locales.
 
----
+### 2. Con Supabase y claves reales
 
-## Stack y cómo está conectado
+Copia [`.env.example`](.env.example) a `.env.local` (o cárgalas en tu proyecto de Vercel) y llena:
 
-| Capa | Tecnología | Para qué |
-| --- | --- | --- |
-| **Frontend + API** | Next.js 15, React 19, Tailwind CSS | Páginas públicas, panel `/admin` y route handlers |
-| **Audio** | HTML5 `<audio>` + Web Audio API | Crossfade entre pistas, espectrograma FFT y Media Session móvil |
-| **Base de datos y Storage** | Supabase (`llhtwmbtpuzjuzijufnl`) | 11 tablas con RLS, buckets `songs`, `voice_segments` y `media`, `pg_cron` |
-| **Música en producción** | Cloudflare R2 (recomendado) o Supabase Storage | URLs directas guardadas en `songs.file_url` |
-| **Guiones y voz** | OpenAI (`gpt-4o-mini`) / LM Studio + ElevenLabs | Intervenciones cada 3 canciones usando solo datos reales de la DB |
-| **Clima y noticias** | Open-Meteo + Google News RSS | Gratuitos y sin API key; si fallan reutilizan el último valor válido |
-| **Despliegue** | Vercel o Docker + Tailscale Serve | `vercel.json` incluido para Vercel; `Dockerfile` + `docker-compose.yml` para self-hosting |
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (y opcionalmente `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
+- `ADMIN_PASSWORD` y `SESSION_SECRET` para entrar a `/admin`
+- `OPENAI_API_KEY` (o `LOCAL_LLM_URL` + `LOCAL_LLM_MODEL` si usas LM Studio)
+- `ELEVENLABS_API_KEY` para voces reales
 
----
+Las migraciones SQL están ordenadas en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0005_covers_and_photos.sql`).
 
-## Los cuatro ingenieros (TESVG)
-
-Se conocieron en la **Semana del Ingeniero** del Tecnológico de Estudios Superiores de Villa Guerrero (la historia completa y los bocetos originales de libreta viven en `/historia`).
-
-| Locutor | Carrera | Origen | Horario | Géneros | Frase |
-| --- | --- | --- | --- | --- | --- |
-| **Sarahí (Sari)** | Ingeniería Industrial | Colonia Ixtapita, Ixtapan de la Sal | 08:00 – 12:00 | Folk, Regional, Bedroom Pop | *"A ver, si nos cooperamos de a 10 pesos, nos alcanza para café para todos."* |
-| **Bryan (Bry)** | Ingeniería en Innovación Agrícola | Zacanguillo, Coatepec Harinas | 12:00 – 16:00 | Pop, Urbano, Rap | *"Si tu rola no es real, se va a morir como mi primer cactus."* |
-| **Jairo (Jai)** | Ingeniería Electrónica | San José Tenería, Tenancingo de Degollado | 16:00 – 20:00 | Rock, Metal, Retro | *"No es que no te quiera hablar, es que mi cerebro está compilando."* |
-| **Alexander (Xander)** | Ingeniería en Sistemas | San José Chalmita, Zumpahuacán | 20:00 – 00:00 | EDM, Electrónica, Glitch | *"Wey, ya casi hackeo el WiFi... me falta ver un tutorial."* |
-
-Los cuatro son personajes de ficción con personalidad editable desde `/admin → Locutores`, donde también puedes subir su fotografía y asignar su `Voice ID` de ElevenLabs.
-
----
-
-## Formularios conectados a Supabase
-
-Todos los formularios validan datos en servidor con Zod, aplican rate limit por IP, verifican mismo origen (CSRF) y usan honeypot contra bots:
-
-| Formulario | Ruta | API | Tabla en Supabase |
-| --- | --- | --- | --- |
-| Dedicatorias / saludos | `/` | `POST /api/messages` | `public.messages` |
-| Manda tu música (artistas) | `/participa` | `POST /api/submissions` | `public.submissions` (`kind='artist'`) |
-| Patrocina un bloque | `/patrocinios` | `POST /api/submissions` | `public.submissions` (`kind='sponsor'`) |
-| Panel de administración | `/admin` | `/api/admin/*` | `artists`, `songs`, `hosts`, `sponsors`, `local_context`, `admin_audit` |
-
-También queda listo un conector opcional de navegador en [`src/lib/supabase-browser.ts`](src/lib/supabase-browser.ts) (`NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY`) para futuras lecturas públicas o suscripciones Realtime.
-
----
-
-## Despliegue
-
-### Opción 1: Vercel (más rápida)
-El repositorio incluye [`vercel.json`](vercel.json) fijando `"framework": "nextjs"`. Solo agrega tus variables de entorno en **Project → Settings → Environment Variables** y haz deploy. Detalle paso a paso en [`docs/DESPLIEGUE-VERCEL.md`](docs/DESPLIEGUE-VERCEL.md).
-
-### Opción 2: Docker + Tailscale Serve (sin abrir puertos públicos)
+### 3. Con Docker y Tailscale
 
 ```bash
-cp .env.example .env   # opcional: sin .env arranca en modo demo local
-docker compose up -d --build
-docker compose logs -f
+docker compose up --build -d
 ```
 
-El contenedor escucha solo en `127.0.0.1:3000` (el `Dockerfile` genera los audios demo al construir para que suene de inmediato). Para exponerlo de forma segura:
+El contenedor escucha solo en `127.0.0.1:3000` para no abrir puertos públicos por defecto. Para exponerlo:
 
 ```bash
-# Privado dentro de tu red Tailscale
+# Acceso privado dentro de tu red Tailscale
 tailscale serve --bg 3000
 
-# Solo si quieres abrir la radio a internet con HTTPS automático
+# Acceso público (solo si quieres abrir la radio a internet)
 tailscale funnel 3000
 ```
 
 ---
 
-## Pruebas (unitarias, seguridad y simulación de tráfico)
+## Versionado y trazabilidad
 
-```bash
-# Pruebas unitarias de horarios, cola 3+1, bloque por locutor y rate limit (sin dependencias)
-pnpm test:unit
+El proyecto sigue versionado semántico (`MAJOR.MINOR.PATCH`) con etiquetas de Git, registro público en [`CHANGELOG.md`](CHANGELOG.md) y notas detalladas por commit usando **`git notes`**.
 
-# Con el servidor corriendo (pnpm build && pnpm start):
-pnpm test:security   # cabeceras HTTP, auth 401, CSRF 403, Zod, honeypot y no fuga de secretos
-pnpm test:load       # simulador concurrente de oyentes en Node (p50/p95/p99 y req/s)
-```
+| Versión | Fecha | Resumen |
+| --- | --- | --- |
+| **`v2.2.0`** | 2026-12-11 | Limpieza visual estilo proyecto escolar/fin de grado: se elimina `140.1`, el ícono de radio y los nombres de bloques; tipografía Times New Roman + Inter/Helvetica; retratos cuadrados en la lista de locutores; color de acento global dinámico por locutor; reescritura de documentación. |
+| **`v2.1.0`** | 2026-12-11 | Corrección de despliegue en Vercel (`vercel.json`), reproductor estilo iPod con espectrograma en vivo, tema claro/oscuro automático, migraciones en Supabase con endurecimiento RLS, fotos/bocetos de personajes, Docker actualizado y scripts de pruebas. |
+| **`v2.0.1`** | 2026-12-09 | Diálogos entre locutores, buzón de dedicatorias (`messages`), honeypot en formularios y páginas legales. |
+| **`v2.0.0`** | 2026-12-09 | Reescritura completa a Next.js 15 + React 19 + Supabase + Web Audio API + panel `/admin`. |
+| **`v1.0.0`** | 2026-11-22 | Primer prototipo en Node.js (`server.js`) con HTML/CSS/JS estático y música desde Drive. |
 
-Para simular tráfico real de usuarios de forma avanzada con herramientas **gratuitas y open source**, incluimos [`scripts/k6-traffic.js`](scripts/k6-traffic.js) para **[Grafana k6](https://grafana.com/oss/k6/)** (`k6 run -e BASE_URL=http://127.0.0.1:3000 scripts/k6-traffic.js`). Otras buenas alternativas 100% open source son **Locust** (Python) y **OHA / Vegeta** (Go/Rust).
-
----
-
-## Documentación y trazabilidad
-
-- [`CHANGELOG.md`](CHANGELOG.md) — historial completo de cambios desde v1 (`java-radio`) hasta hoy.
-- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — cómo se conectan frontend, Web Audio, API y Supabase.
-- [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md) — esquema, RLS, migraciones `0001`–`0005`, Vault y Edge Functions.
-- [`docs/DESPLIEGUE-VERCEL.md`](docs/DESPLIEGUE-VERCEL.md) — variables de entorno y checklist de despliegue.
-- [`docs/CLOUDFLARE-MUSICA.md`](docs/CLOUDFLARE-MUSICA.md) — cómo subir tu música a Cloudflare R2 sin pagar egress.
-- [`docs/LOCUTORES-IA.md`](docs/LOCUTORES-IA.md) — configuración de OpenAI, LM Studio y ElevenLabs.
-- [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md) y [`docs/LEGAL-MANTENIMIENTO.md`](docs/LEGAL-MANTENIMIENTO.md).
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`SECURITY.md`](SECURITY.md).
-
-También llevamos trazabilidad técnica por commit con **`git notes`** (nativo de Git):
+Para ver las notas públicas de cada commit (`git notes`):
 
 ```bash
 git fetch origin refs/notes/*:refs/notes/*
@@ -145,12 +99,17 @@ git log --show-notes -n 10
 
 ---
 
-## Quiénes colaboraron
+## Pruebas y documentación
 
-Este código fue hecho en colaboración por **Lott Campuzano**, con **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
+```bash
+pnpm test:unit       # Pruebas unitarias de cola, horarios, patrocinadores y rate limit
+pnpm test:security   # Auditoría básica de cabeceras, RLS y endpoints
+pnpm test:load       # Simulación simple de tráfico concurrente (también existe scripts/k6-traffic.js)
+```
 
----
+- [`CHANGELOG.md`](CHANGELOG.md) — historial detallado por versión.
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — estructura de carpetas, rutas API y esquema SQL.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — cómo colaborar en el repositorio.
+- [`SECURITY.md`](SECURITY.md) — política de seguridad y reporte de fallos.
 
-## Licencia
-
-MIT. Ver [`LICENSE`](LICENSE). La música pertenece a sus respectivos autores.
+Licencia [MIT](LICENSE).

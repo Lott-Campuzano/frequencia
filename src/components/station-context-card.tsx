@@ -36,21 +36,21 @@ export function StationContextCard() {
         </section>
       ) : null}
 
-      <section aria-label="Patrocinador del bloque" className="panel p-4">
+      <section aria-label="Patrocinio" className="panel p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted">
-            {block ? `Bloque ${block.label}` : "Patrocinio"}
+            {block ? `Horario ${block.starts} – ${block.ends}` : "Patrocinio"}
           </span>
           <Link href="/patrocinios" className="text-xs text-signal hover:underline">
             Anúnciate aquí
           </Link>
         </div>
-        <p className="mt-1.5 text-sm font-semibold text-paper">
+        <p className="mt-1.5 text-sm font-medium text-paper">
           {sponsor?.name ?? "Espacio abierto para negocio local"}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted">
           {sponsor?.message_text ??
-            "Los patrocinios por bloque ayudan a mantener la señal al aire."}
+            "Los patrocinios por horario ayudan a mantener la señal al aire."}
         </p>
       </section>
     </div>
