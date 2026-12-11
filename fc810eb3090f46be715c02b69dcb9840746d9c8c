@@ -1,0 +1,6 @@
+Release v2.3.0 — Página /anuncios + convención Kaiju No. 8 para versiones mayores
+
+Cambios:
+- Nueva página /anuncios (src/app/anuncios/page.tsx + src/components/talent-board.tsx) con convocatoria abierta y transparente sin presupuesto (12 perfiles: diseño gráfico, UI/UX, frontend, backend, mantenimiento, audio, moderadores, artistas nuevos, curación, equipo legal, patrocinadores y usuarios beta).
+- Formulario conectado a POST /api/submissions -> public.submissions (kind = 'talent'), con migración 0006_talent_submissions.sql aplicada en Supabase y soporte en /admin.
+- Convención oficial de nombres Kaiju No. 8 únicamente para versiones mayores (v1.0.0 Kafka Hibino, v2.0.0 Mina Ashiro, v3.0.0+ reservadas).
