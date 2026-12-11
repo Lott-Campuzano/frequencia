@@ -1,0 +1,4 @@
+Fotografías reales añadidas a public/hosts/:
+- Verticales (576x1024) en /historia con biografía de Sarahí (Sari), Bryan (Bry), Jairo (Jai) y Alexander (Xander).
+- Cuadradas (*-square.jpg) para el reproductor cuando hablan y la lista de locutores (Xander 1024x1024 original; Sarahí, Bryan y Jairo recortadas en cuadrado desde sus retratos reales hasta recibir sus fotos cuadradas en cabina si hay).
+- Sincronizado photo_url en seed.ts, 0005_covers_and_photos.sql y tabla public.hosts en Supabase.
