@@ -1,7 +1,14 @@
 "use client";
 
 import { useRadio } from "./player-provider";
-import type { HostSummary } from "@/lib/types";
+import type { HostId, HostSummary } from "@/lib/types";
+
+const FULL_NAMES: Record<HostId, string> = {
+  sari: "Sarahí (Sari)",
+  bry: "Bryan (Bry)",
+  jai: "Jairo (Jai)",
+  xander: "Alexander (Xander)",
+};
 
 /**
  * Lista de locutores (columna derecha debajo del reproductor).
@@ -25,7 +32,7 @@ export function HostList({ fallbackHosts }: { fallbackHosts: HostSummary[] }) {
         {list.map((host) => {
           const isCurrent = host.id === activeHost?.id;
           const isSwitching = switchingHost === host.id;
-          const photo = host.photo_url || `/hosts/${host.id}.svg`;
+          const photo = host.photo_url || `/hosts/${host.id}-square.jpg`;
 
           return (
             <li key={host.id}>
@@ -42,13 +49,15 @@ export function HostList({ fallbackHosts }: { fallbackHosts: HostSummary[] }) {
               >
                 <img
                   src={photo}
-                  alt={`Foto de ${host.name}`}
+                  alt={`Fotografía de ${FULL_NAMES[host.id] ?? host.name}`}
                   className="h-12 w-12 shrink-0 rounded-lg border border-line object-cover"
                 />
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-paper">{host.name}</span>
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <span className="font-semibold text-paper">
+                      {FULL_NAMES[host.id] ?? host.name}
+                    </span>
                     <span className="font-mono text-[11px] text-muted">{host.block_hours}</span>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-muted">{host.genre_focus}</p>

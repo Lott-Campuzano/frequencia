@@ -21,6 +21,7 @@ export const SEED_HOSTS: Host[] = [
     voice_settings: { stability: 0.3, style_exaggeration: 0.7 },
     catchphrase: "Wey, neta",
     block_hours: "20:00 - 00:00",
+    photo_url: "/hosts/xander-square.jpg",
   },
   {
     id: "sari",
@@ -32,6 +33,7 @@ export const SEED_HOSTS: Host[] = [
     voice_settings: { stability: 0.75, style_exaggeration: 0.2 },
     catchphrase: "A ver, escucha bien",
     block_hours: "08:00 - 12:00",
+    photo_url: "/hosts/sari-square.jpg",
   },
   {
     id: "jai",
@@ -43,6 +45,7 @@ export const SEED_HOSTS: Host[] = [
     voice_settings: { stability: 0.6, style_exaggeration: 0.4 },
     catchphrase: "Dato curioso:",
     block_hours: "16:00 - 20:00",
+    photo_url: "/hosts/jai-square.jpg",
   },
   {
     id: "bry",
@@ -54,6 +57,7 @@ export const SEED_HOSTS: Host[] = [
     voice_settings: { stability: 0.45, style_exaggeration: 0.6 },
     catchphrase: "Mira, te lo digo en corto",
     block_hours: "12:00 - 16:00",
+    photo_url: "/hosts/bry-square.jpg",
   },
 ];
 

@@ -22,7 +22,7 @@ function formatTime(seconds: number): string {
 
 function hostPhotoSrc(hostId: string | undefined, photoUrl?: string | null): string {
   if (photoUrl) return photoUrl;
-  return `/hosts/${hostId || "xander"}.svg`;
+  return `/hosts/${hostId || "xander"}-square.jpg`;
 }
 
 /**
@@ -230,7 +230,7 @@ export function IpodPlayer() {
               {isVoice ? (
                 <>
                   <img
-                    src={imgError ? `/hosts/${host?.id || "xander"}.svg` : hostPhoto}
+                    src={imgError ? `/hosts/${host?.id || "xander"}-square.jpg` : hostPhoto}
                     alt={`Foto de ${host?.name ?? "locutor"}`}
                     onError={() => setImgError(true)}
                     className="h-full w-full object-cover"

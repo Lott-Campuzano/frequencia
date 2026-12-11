@@ -25,7 +25,7 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
   const photoRef = useRef<HTMLInputElement | null>(null);
 
   const demoVoice = form.elevenlabs_voice_id.startsWith("REEMPLAZAR");
-  const previewSrc = form.photo_url.trim() || `/hosts/${host.id}.svg`;
+  const previewSrc = form.photo_url.trim() || `/hosts/${host.id}-square.jpg`;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();

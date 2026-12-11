@@ -43,3 +43,8 @@ create policy "lectura pública media" on storage.objects
 -- sobre funciones nuevas en public. Revocamos ejecución explícitamente.
 revoke all on function public.refresh_artist_stats() from public, anon, authenticated;
 grant execute on function public.refresh_artist_stats() to service_role;
+
+-- Asigna las carátulas cuadradas por defecto a los 4 locutores si aún no tienen foto.
+update public.hosts
+   set photo_url = '/hosts/' || id || '-square.jpg'
+ where photo_url is null;
