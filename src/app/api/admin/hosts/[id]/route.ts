@@ -1,4 +1,5 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
+import { logAudit } from "@/lib/audit";
 import { isHostId } from "@/lib/radio";
 import { updateHost } from "@/lib/repo";
 import { hostPatchSchema, zodMessage } from "@/lib/schemas";
@@ -20,5 +21,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const parsed = hostPatchSchema.safeParse(body);
   if (!parsed.success) return bad(zodMessage(parsed.error));
 
-  return json(await updateHost(id, parsed.data));
+  const updated = await updateHost(id, parsed.data);
+  await logAudit(request, "update", "host", id, updated.name);
+  return json(updated);
 }

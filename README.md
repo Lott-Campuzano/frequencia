@@ -1,18 +1,22 @@
-# FREQUENCIA 140.1
+# La Frequencia (La Freq)
 
-Radio musical automatizada desde Nezahualcóyotl. Cuatro locutores sintéticos,
-música de artistas locales y una intervención de voz cada tres canciones.
-Sin programas en vivo, sin locutores reales, sin relleno.
+Radio musical automatizada desde **San José Tenería, Tenancingo, Estado de
+México**. Cuatro locutores sintéticos, su propio mixtape y una intervención de
+voz cada tres canciones. Sin programas en vivo, sin locutores reales y sin
+relleno: la idea es que la música de la escena local tenga dónde sonar.
 
-- **Frontend:** Next.js 15 + React 19 + Tailwind 3.4, HTML5 Audio + Web Audio
-  para crossfade real entre pistas.
-- **Datos:** Supabase (Postgres, Storage, Edge Functions, pg_cron) o store JSON
-  local cuando no hay claves.
-- **Voz:** OpenAI GPT-4o-mini para el guion y ElevenLabs para el TTS. Si faltan
-  claves, cae a un modo demo con guiones basados en datos reales y una
-  cortinilla de estación.
-- **Despliegue:** Docker + Docker Compose detrás de Tailscale Serve. Sin puertos
-  públicos por defecto.
+- **Sitio:** Next.js 15 + React 19 + Tailwind 3.4.
+- **Audio:** HTML5 Audio + Web Audio para crossfade entre pistas y sesiones en
+  segundo plano en móvil.
+- **Datos:** Supabase (Postgres, Storage, Edge Functions, pg_cron) o un store
+  JSON local cuando no hay claves.
+- **Voz:** OpenAI para el guion y ElevenLabs para el TTS. Sin claves, la radio
+  corre en modo demo con guiones basados en datos reales y una cortinilla.
+- **Despliegue:** Vercel (recomendado para el sitio) o Docker detrás de
+  Tailscale Serve.
+
+La Frequencia es un **proyecto de código abierto bajo licencia MIT**. Puedes
+clonarlo, adaptarlo a tu comunidad y levantar tu propia estación.
 
 ---
 
@@ -30,11 +34,12 @@ pnpm dev
 ```
 
 Abre <http://localhost:3000>. Sin ninguna clave externa la radio ya suena: usa
-20 canciones demo (8 bases instrumentales originales), 10 artistas ficticios
-locales y 4 hosts con guiones demo.
+canciones demo, artistas ficticios marcados como demo y cuatro locutores con
+guiones de ejemplo.
 
 > Los WAV demo se generan localmente con `scripts/generate-demo-audio.mjs`.
-> Son loops instrumentales originales, no samples ni canciones reales.
+> Son loops instrumentales originales, no samples ni canciones reales. Están en
+> `.gitignore` para no inflar el repositorio.
 
 Para producción:
 
@@ -42,6 +47,28 @@ Para producción:
 pnpm build
 pnpm start
 ```
+
+---
+
+## Páginas públicas
+
+| Ruta | Qué es |
+| --- | --- |
+| `/` | Reproductor en vivo, bloque actual, selector de locutor, mixtape y dedicatorias |
+| `/artistas` | Directorio de artistas con plays y retención estimada |
+| `/historia` | Cómo nació la estación, los cuatro locutores y el aviso de ficción |
+| `/participa` | Formulario para artistas que quieren entrar a la rotación |
+| `/patrocinios` | Formulario para negocios que quieren patrocinar un bloque |
+| `/legal` | Índice de documentos legales |
+| `/legal/codigo-de-conducta` | Reglas de convivencia y proceso de reportes |
+| `/legal/reglamento` | Participación, licencia de difusión, patrocinios y límites |
+| `/legal/aviso-de-privacidad` | Datos, finalidades, encargados y conservación |
+| `/legal/arco` | Procedimiento y plantilla para ejercer derechos ARCO+ |
+
+La historia de los locutores es **ficción declarada**. Los datos de artistas y
+canciones que suenan sí vienen del catálogo real. Los documentos legales son una
+base de trabajo y deben revisarse con una persona abogada antes de considerarse
+definitivos (ver [`docs/LEGAL-MANTENIMIENTO.md`](docs/LEGAL-MANTENIMIENTO.md)).
 
 ---
 
@@ -63,21 +90,33 @@ pnpm reset:local
 
 ---
 
-## Los cuatro hosts
+## Los cuatro locutores
 
-| Host | Bloque | Enfoque | Voz (stability / style) | Muletilla |
+| Locutor | Bloque | Enfoque | Voz (stability / style) | Muletilla |
 | --- | --- | --- | --- | --- |
 | `sari` | 08:00–12:00 | Folk, regional, alternativo, bedroom pop | 0.75 / 0.20 | “A ver, escucha bien” |
 | `bry` | 12:00–16:00 | Pop, urbano, rap | 0.45 / 0.60 | “Mira, te lo digo en corto” |
 | `jai` | 16:00–20:00 | Rock, metal, retro | 0.60 / 0.40 | “Dato curioso:” |
 | `xander` | 20:00–08:00 | EDM / electrónica | 0.30 / 0.70 | “Wey, neta” |
 
-Cada host tiene un `elevenlabs_voice_id` fijo. Los IDs iniciales son
+Cada locutor tiene un `elevenlabs_voice_id` fijo. Los IDs iniciales son
 `REEMPLAZAR_VOZ_*`: mientras sigan así, el segmento se marca como **demo** y
-suena la cortinilla en lugar de una voz. Se editan en `/admin → Hosts`.
+suena la cortinilla en lugar de una voz. Se editan en `/admin → Locutores`.
 
 La personalidad se lee de la base en cada generación, así que un cambio en
 `personality_prompt` aplica al siguiente segmento sin reiniciar nada.
+
+### Diálogo de dos voces
+
+Además del segmento de un solo host, la estación puede generar una plática entre
+dos locutores (Xander + Sari por defecto) con guion de OpenAI y un MP3 por turno
+de ElevenLabs. Hay dos modos: `rutina_libre` (45–90 s entre bloques) e
+`interrupcion_cambio` (12–25 s cuando el oyente cambia de locutor). Los clips se
+pegan con pausas o traslapes para que las interrupciones suenen reales.
+
+Si el diálogo no está configurado, el reproductor usa `/api/segment` sin romper
+la radio. Todo el detalle está en
+**[docs/LOCUTORES-IA.md](docs/LOCUTORES-IA.md)**.
 
 ---
 
@@ -87,9 +126,11 @@ La personalidad se lee de la base en cada generación, así que un cambio en
 canción 1 → canción 2 → canción 3 → intervención (20–25 s) → canción 4 …
 ```
 
-1. `/api/queue` arma 3 bloques (9 canciones + 3 voces) con semilla que cambia
-   cada 10 minutos. Evita repetir artista en la misma tanda.
-2. El motor prefetcha la voz del bloque mientras suena la música.
+1. `/api/queue` arma 3 bloques (9 canciones + 3 voces) con una semilla que
+   cambia cada 10 minutos y evita repetir artista en la misma tanda.
+2. El motor prefetcha la voz del bloque mientras suena la música. Primero intenta
+   el diálogo de dos locutores; si no hay claves o falla, usa el segmento de un
+   host.
 3. Al generar el segmento se consultan datos reales: artista siguiente, ciudad,
    género, `bio_short`, clima/noticia vigente y patrocinador del bloque.
 4. Si el artista no tiene `bio_short`, la API responde **409 MISSING_BIO** y el
@@ -97,15 +138,15 @@ canción 1 → canción 2 → canción 3 → intervención (20–25 s) → canci
 5. El guion se convierte a voz, se sube a Storage (o `public/voice`) y se guarda
    en `voice_segments`.
 6. El reproductor hace crossfade de ~0.9 s entre pistas y registra heartbeats
-   cada 15 s. Cada inicio de canción suma un play (con candado de 3 minutos por
-   sesión).
+   cada 15 s. Cada inicio de canción suma un play con candado de 3 minutos por
+   sesión.
 
 ### Contexto local
 
 `update_local_context` corre cada 2 horas por `pg_cron`:
 
-- Clima: Open-Meteo para Nezahualcóyotl (19.40, -98.99).
-- Noticia: Google News RSS (Nezahualcóyotl / Ecatepec / Chimalhuacán).
+- Clima: Open-Meteo para San José Tenería / Tenancingo (`18.96, -99.59`).
+- Noticia: Google News RSS de Tenancingo, San José Tenería y Edomex.
 - Si un origen falla, conserva el último valor válido de ese campo.
 - Si ambos fallan, reutiliza el último contexto completo.
 - Si no hay contexto, el prompt prohíbe mencionar clima o noticias.
@@ -118,19 +159,71 @@ En desarrollo también puedes refrescar desde `/admin → Contexto local`.
 
 `/admin` requiere `ADMIN_PASSWORD` (mínimo 8 caracteres). La sesión es una
 cookie HttpOnly firmada con HMAC (`ADMIN_SESSION_SECRET`), SameSite=Lax, y los
-intentos de login se limitan por IP.
+intentos de login se limitan por IP. En producción la cookie usa el prefijo
+`__Host-` y `Secure`.
 
 Secciones:
 
-- **Resumen:** oyentes activos, sesiones del día, plays, retención, últimas
-  voces, ciudades.
+- **Resumen:** oyentes activos, sesiones del día, plays, retención, recálculo de
+  métricas, actividad del panel y últimas voces.
+- **Solicitudes:** mensajes de artistas y patrocinios con estado (nueva, en
+  revisión, aceptada, rechazada) y borrado.
+- **Dedicatorias:** mensajes de oyentes; el siguiente pendiente se intenta leer
+  en el corte de voz. Estados, filtros y borrado.
 - **Artistas:** alta, edición, activar/desactivar, bio corta.
 - **Canciones:** subida de archivo (hasta 40 MB) o URL directa, duración
   detectada en el navegador, edición y borrado.
-- **Hosts:** personalidad, muletilla, horario, Voice ID, stability/style y
-  botón **“Generar segmento de prueba”** por host.
+- **Locutores:** personalidad, muletilla, horario, Voice ID, stability/style y
+  botón **“Generar segmento de prueba”** por locutor.
+- **Locutores IA:** estado de OpenAI/ElevenLabs, Voice IDs efectivos y prueba de
+  diálogo en ambos modos, con turnos, pausas y clips.
 - **Patrocinios:** negocio por bloque, mensaje, activar/desactivar.
 - **Contexto local:** último contexto, refresco manual, métricas por artista.
+
+---
+
+## Formularios de artistas y patrocinios
+
+`/participa` y `/patrocinios` comparten el componente
+`src/components/submission-form.tsx` y el endpoint `POST /api/submissions`.
+
+- Valida con Zod: nombre, correo, mensaje, consentimiento y ciudad cuando aplica.
+- Tiene un campo honeypot invisible (`website`) para bots.
+- Limita a 5 envíos cada 15 minutos por IP.
+- Guarda **siempre** en Supabase (tabla `submissions`) o en `.data/db.json`.
+- Envía un correo de aviso con Resend si `RESEND_API_KEY` y
+  `SUBMISSIONS_EMAIL` están configurados. Si no, la solicitud queda en el panel
+  y el formulario igual responde bien.
+- Nunca publica automáticamente los datos: el equipo los revisa en `/admin`.
+
+Configuración de correo:
+
+```env
+NEXT_PUBLIC_CONTACT_EMAIL=contacto@lafrequencia.mx
+RESEND_API_KEY=re_...
+SUBMISSIONS_EMAIL=tu-correo@dominio.com
+SUBMISSIONS_FROM=La Frequencia <avisos@tudominio.com>
+```
+
+`SUBMISSIONS_FROM` debe ser un remitente verificado en Resend. Para pruebas
+puedes usar `La Frequencia <onboarding@resend.dev>` y enviar solo a tu propio
+correo.
+
+---
+
+## Dedicatorias de oyentes
+
+La portada tiene un buzón (`ListenerMessageForm`) que manda a
+`POST /api/messages`:
+
+- Nombre opcional (máx. 60) y mensaje de 5 a 500 caracteres.
+- Honeypot, mismo origen y límite de 5 envíos cada 10 minutos por IP.
+- Se guarda en `messages` (Supabase) o en `.data/db.json`.
+- En `/admin → Dedicatorias` se marca como pendiente, leído o archivado.
+- El siguiente mensaje pendiente se intenta incluir en el corte de voz; solo se
+  marca leído si el audio real se generó.
+- El texto se trata como contenido no confiable dentro del prompt (ver
+  [`docs/LOCUTORES-IA.md`](docs/LOCUTORES-IA.md#7-dedicatorias)).
 
 ---
 
@@ -144,6 +237,11 @@ Secciones:
 | `SUPABASE_SERVICE_ROLE_KEY` | Para modo Supabase | Solo servidor. Nunca `NEXT_PUBLIC_*` |
 | `SUPABASE_VOICE_BUCKET` | No | Default `voice_segments` |
 | `SUPABASE_MUSIC_BUCKET` | No | Default `songs` |
+| `NEXT_PUBLIC_SITE_URL` | No | Metadata, robots, sitemap |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | No | Correo público del sitio y documentos legales |
+| `RESEND_API_KEY` | No | Aviso por correo de solicitudes |
+| `SUBMISSIONS_EMAIL` | No | Destino de las notificaciones |
+| `SUBMISSIONS_FROM` | No | Remitente verificado en Resend |
 | `OPENAI_API_KEY` | No | Guiones con GPT-4o-mini |
 | `OPENAI_MODEL` | No | Default `gpt-4o-mini` |
 | `OPENAI_BASE_URL` | No | Default `https://api.openai.com/v1` |
@@ -151,10 +249,15 @@ Secciones:
 | `LOCAL_LLM_MODEL` | No | Ej. `qwen3-8b` |
 | `ELEVENLABS_API_KEY` | No | TTS real |
 | `ELEVENLABS_MODEL` | No | Default `eleven_multilingual_v2` |
-| `NEXT_PUBLIC_SITE_URL` | No | Metadata, robots, sitemap |
-| `OPEN_METEO_URL`, `NEWS_RSS_URL` | No | Sobrescriben las fuentes |
+| `VOICE_ID_LOCUTOR_1` | Para diálogo con voz | Voice ID de Xander |
+| `VOICE_ID_LOCUTOR_2` | Para diálogo con voz | Voice ID de Sari |
+| `VOICE_ID_LOCUTOR_3`, `VOICE_ID_LOCUTOR_4` | No | Jai / Bry; si faltan se usa el Voice ID del host |
+| `OPEN_METEO_URL`, `NEWS_RSS_URL` | No | Sobrescriben las fuentes del contexto |
 
-Copia `.env.example` y complétalo. En Docker el archivo se llama `.env`.
+Copia `.env.example` y complétalo. En Docker el archivo se llama `.env`. En
+Vercel se configuran en **Project → Settings → Environment Variables**.
+
+Guía de despliegue: [`docs/DESPLIEGUE-VERCEL.md`](docs/DESPLIEGUE-VERCEL.md).
 
 ---
 
@@ -169,8 +272,8 @@ Copia `.env.example` y complétalo. En Docker el archivo se llama `.env`.
    LOCAL_LLM_MODEL=qwen3-8b
    ```
 
-Si `OPENAI_API_KEY` existe, se usa primero. Si falla, se intenta LM Studio.
-Si tampoco responde, se usa el generador demo local.
+Si `OPENAI_API_KEY` existe, se usa primero. Si falla, se intenta LM Studio. Si
+tampoco responde, se usa el generador demo local.
 
 ---
 
@@ -178,19 +281,27 @@ Si tampoco responde, se usa el generador demo local.
 
 Todo el detalle está en **[docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md)**.
 
-Resumen de lo que tienes que hacer tú (el proyecto ya está fijado):
+Resumen de lo que tienes que hacer tú (el proyecto ya está fijado:
 `llhtwmbtpuzjuzijufnl`):
 
 1. Copiar la **service_role key** a `SUPABASE_SERVICE_ROLE_KEY`.
-2. Ejecutar `supabase/migrations/0001_init.sql` en el SQL Editor.
-   - El acceso SQL automático falló con `28P01` (password de `postgres`), por
-     eso el esquema no se aplicó desde aquí. Si el editor también falla,
-     restablece la contraseña de la base primero.
+2. Ejecutar en el SQL Editor, en orden:
+   - `supabase/migrations/0001_init.sql`
+   - `supabase/migrations/0002_hardening.sql`
+   - `supabase/migrations/0003_submissions.sql`
+   - `supabase/migrations/0004_messages.sql`
 3. Guardar `project_url` y `service_role_key` en Vault para el cron.
 4. Desplegar las 4 edge functions con `--no-verify-jwt`.
 5. Configurar `OPENAI_API_KEY` y `ELEVENLABS_API_KEY` como secretos de las
    funciones.
-6. Poner los Voice IDs reales de los 4 hosts en `/admin`.
+6. Poner los Voice IDs reales de los 4 locutores en `/admin`.
+7. Agregar `VOICE_ID_LOCUTOR_1` y `VOICE_ID_LOCUTOR_2` (y opcionalmente 3/4) en
+   Vercel para el diálogo de dos voces.
+
+> **Estado actual:** el acceso SQL automático falló con `28P01` (contraseña de
+> `postgres`) y el MCP de Supabase no expone herramientas en esta sesión. Por eso
+> el esquema **no se aplicó de forma remota**. La app sigue funcionando en modo
+> local hasta que ejecutes las migraciones en el dashboard.
 
 Funciones incluidas:
 
@@ -244,9 +355,9 @@ tailscale serve --bg 3000
 ```
 
 No uses `tailscale funnel` salvo que quieras exponer la radio a internet.
-Tailscale Serve da HTTPS válido dentro de la tailnet, lo que ayuda al
-reproducción en segundo plano en móvil (Media Session + `playsInline`).
-No hay puertos abiertos en el router.
+Tailscale Serve da HTTPS válido dentro de la tailnet, lo que ayuda a la
+reproducción en segundo plano en móvil (Media Session + `playsInline`). No hay
+puertos abiertos en el router.
 
 Persistencia en Docker:
 
@@ -264,12 +375,20 @@ Con Supabase configurado, la base y los audios viven en Supabase.
 | --- | --- | --- |
 | `/api/queue` | GET | Cola de 3 bloques con semilla de 10 min |
 | `/api/now-playing` | GET | Bloque, canción actual, contexto |
-| `/api/segment` | POST | Genera guion + voz (`hostId`, `nextSongId`) |
+| `/api/segment` | POST | Genera guion + voz de un host (`hostId`, `nextSongId`) |
+| `/api/dialogue` | POST | Diálogo de dos locutores (rutina o interrupción) |
+| `/api/messages` | POST | Dedicatoria pública de un oyente |
 | `/api/heartbeat` | POST | Sesión, play, pausa |
 | `/api/artists` | GET | Artistas con plays y retención |
+| `/api/submissions` | POST | Solicitud pública de artista o patrocinio |
+| `/api/health` | GET | Estado de la app y del modo de datos |
 | `/api/admin/login` | POST | Login con contraseña |
 | `/api/admin/logout` | POST | Cierra sesión |
-| `/api/admin/data` | GET | Todo el panel |
+| `/api/admin/data` | GET | Todo el panel (incluye solicitudes, mensajes y auditoría) |
+| `/api/admin/stats` | POST | Recalcula métricas por artista |
+| `/api/admin/submissions/[id]` | PATCH/DELETE | Cambia estado o borra una solicitud |
+| `/api/admin/messages/[id]` | PATCH/DELETE | Modera o borra una dedicatoria |
+| `/api/admin/dialogue` | GET/POST | Estado de locutores IA / generar corte de prueba |
 | `/api/admin/artists` | POST | Crear artista |
 | `/api/admin/artists/[id]` | PATCH/DELETE | Editar / borrar |
 | `/api/admin/songs` | POST | Crear canción |
@@ -279,10 +398,10 @@ Con Supabase configurado, la base y los audios viven en Supabase.
 | `/api/admin/sponsors` | POST | Crear patrocinador |
 | `/api/admin/sponsors/[id]` | PATCH/DELETE | Editar / borrar |
 | `/api/admin/context` | GET/POST | Leer / refrescar contexto |
-| `/api/admin/segment` | POST | Segmento de prueba por host |
+| `/api/admin/segment` | POST | Segmento de prueba por locutor |
 
-Todas las rutas de admin validan cookie y mismo origen. Las mutaciones usan
-Zod para validar cuerpos.
+Todas las rutas de admin validan cookie y mismo origen. Las mutaciones usan Zod
+para validar cuerpos. Las rutas públicas tienen límite de tasa por IP.
 
 ---
 
@@ -291,15 +410,29 @@ Zod para validar cuerpos.
 ```
 src/
   app/                 páginas y route handlers
-  components/          UI del reproductor, artistas y admin
+  components/          UI del reproductor, artistas, formularios y admin
   hooks/               motor de audio con crossfade
-  lib/                 datos, prompts, IA, auth, storage
+  lib/                 datos, prompts, IA, auth, storage, notificaciones
 supabase/
-  migrations/          esquema + RLS + storage + pg_cron
+  migrations/          esquema + RLS + storage + pg_cron + solicitudes
   functions/           edge functions Deno
 scripts/               audio demo y reset local
-docs/                  Supabase y Cloudflare paso a paso
+docs/                  Supabase, Cloudflare, Vercel, mantenimiento y legal
 ```
+
+Documentación de mantenimiento:
+
+- [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md) — base de datos, RLS,
+  migraciones, Vault y edge functions.
+- [`docs/LOCUTORES-IA.md`](docs/LOCUTORES-IA.md) — diálogo de dos voces, guion
+  JSON, ElevenLabs, empalme MP3 y dedicatorias.
+- [`docs/DESPLIEGUE-VERCEL.md`](docs/DESPLIEGUE-VERCEL.md) — variables,
+  despliegue y verificación en Vercel.
+- [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md) — tareas recurrentes,
+  diagnóstico y cómo cambiar contenido sin romper la radio.
+- [`docs/LEGAL-MANTENIMIENTO.md`](docs/LEGAL-MANTENIMIENTO.md) — qué revisar en
+  los documentos legales y cuándo actualizarlos.
+- [`docs/CLOUDFLARE-MUSICA.md`](docs/CLOUDFLARE-MUSICA.md) — hosting de audio.
 
 ---
 
@@ -309,14 +442,19 @@ docs/                  Supabase y Cloudflare paso a paso
 | --- | --- |
 | `pnpm install && pnpm dev` arranca sin claves | ✅ |
 | Suena música y entra voz cada 3 canciones | ✅ (voz demo sin ElevenLabs) |
-| El host cambia según el horario | ✅ |
+| El locutor cambia según el horario | ✅ |
 | Editar personalidad aplica al siguiente segmento | ✅ (se lee de DB en cada llamada) |
 | Falta de `bio_short` bloquea el segmento | ✅ (409 MISSING_BIO, se salta la voz) |
 | Fallo de clima/RSS reutiliza el último contexto | ✅ |
-| Cuatro voces distintas | ⚠️ requiere IDs reales de ElevenLabs por host |
-| Reproducción en segundo plano en móvil | ✅ con HTTPS (Tailscale Serve) |
+| Cuatro voces distintas | ⚠️ requiere IDs reales de ElevenLabs por locutor |
+| Diálogo de dos voces con interrupciones | ✅ con OpenAI + ElevenLabs; fallback a segmento |
+| Dedicatorias guardadas y moderadas | ✅ (`messages`), se leen en el corte |
+| Selector de locutor con mix nuevo | ✅ (`HostPicker` + `/api/queue?mix=`) |
+| Reproducción en segundo plano en móvil | ✅ con HTTPS (Vercel o Tailscale Serve) |
+| Formularios guardan y notifican | ✅ (correo best-effort con Resend) |
 | Sin datos de artistas inventados | ✅ artistas ficticios locales marcados como demo |
 | Sin TTS del navegador ni shows en vivo | ✅ |
+| Documentos legales publicados | ✅ (base pendiente de revisión jurídica) |
 
 ---
 
@@ -326,7 +464,12 @@ docs/                  Supabase y Cloudflare paso a paso
 - Cookie de admin HttpOnly, SameSite=Lax, Secure en producción, firmada con HMAC.
 - Rate limit de login en memoria (8 intentos / 10 min / IP).
 - Validación Zod en todas las mutaciones; límite de 200 KB por JSON.
-- Uploads: extensión permitida, máximo 40 MB, nombre aleatorio.
+- Uploads: validación de extensión y magic bytes, máximo 40 MB, nombre aleatorio.
+- Formularios públicos: mismo origen, honeypot, consentimiento y límite por IP.
+- Dedicatorias tratadas como contenido no confiable en el prompt; nunca ejecutan
+  instrucciones del oyente.
+- Diálogo público con rate limit propio y 503 si falta configuración, para no
+  gastar API a ciegas.
 - CSP, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy y Permissions-Policy
   en producción.
 - RLS activo; escrituras solo por service role.
@@ -353,17 +496,32 @@ docs/                  Supabase y Cloudflare paso a paso
 panel se deshabilita a propósito si no hay contraseña.
 
 **La etiqueta dice `Local` aunque puse Supabase.** Falta una de las dos
-variables, hay espacios, o no reiniciaste el server.
+variables, hay espacios, o no reiniciaste el servidor.
 
 **No suena la voz real.** El Voice ID sigue en `REEMPLAZAR_*`, falta
 `ELEVENLABS_API_KEY`, o la cuenta no tiene crédito. El guion igual se genera y
 se muestra en pantalla.
+
+**El diálogo siempre cae a demo.** Faltan `OPENAI_API_KEY` (o `LOCAL_LLM_URL`),
+`ELEVENLABS_API_KEY`, o los Voice IDs de `locutor_1`/`locutor_2`. Revisa
+`/admin → Locutores IA`; ahí aparecen las variables faltantes.
+
+**Una interrupción no se encima.** El modelo no mandó pausas negativas o el
+guion cayó al demo. Revisa los turnos en el panel; `pausa_previa_ms` debe ser
+negativa en el primer turno del entrante.
 
 **El segmento se salta.** El artista no tiene `bio_short`. Completa la bio en
 `/admin → Artistas`; es intencional para no inventar datos.
 
 **El cron no actualiza el clima.** Faltan los secretos de Vault o la función no
 está desplegada. Revisa `cron.job_run_details`.
+
+**No llega el correo de una solicitud.** Falta `RESEND_API_KEY` o
+`SUBMISSIONS_EMAIL`, el remitente no está verificado, o Resend rechazó el envío.
+La solicitud sí queda guardada en `/admin → Solicitudes`.
+
+**Las dedicatorias no aparecen en el panel.** Falta ejecutar
+`supabase/migrations/0004_messages.sql` (en modo local no hace falta).
 
 **No se reproducen los WAV demo.** Ejecuta `pnpm audio:demo`; los archivos no se
 versionan si el repo se clonó sin ellos.
@@ -372,6 +530,7 @@ versionan si el repo se clonó sin ellos.
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE).
+MIT. Ver [LICENSE](LICENSE). La historia de los locutores es ficción; la música
+pertenece a sus autores.
 
-Hecho en Neza. 19.40° N, 98.99° O. 140.1 MHz imaginarios.
+Hecho en San José Tenería, Tenancingo, Estado de México. 140.1 MHz imaginarios.

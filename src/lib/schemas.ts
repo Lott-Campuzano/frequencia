@@ -1,6 +1,16 @@
 import { z } from "zod";
+import { DIALOGUE_LOCUTOR_IDS, DIALOGUE_MODES, MESSAGE_STATUSES } from "./types";
 
 const text = (max: number) => z.string().trim().max(max);
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .default("")
+    .transform((value) => (value.length > 0 ? value : null));
 
 export const artistSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(120),
@@ -65,6 +75,56 @@ export const segmentSchema = z.object({
   previousSongId: z.string().max(80).optional(),
 });
 
+/* -------------------- LOCUTORES DINÁMICOS / DIÁLOGO -------------------- */
+
+export const dialogueRequestSchema = z.object({
+  mode: z.enum(DIALOGUE_MODES).default("rutina_libre"),
+  hostId: z.enum(["xander", "sari", "jai", "bry"]).optional(),
+  incoming: z.enum(DIALOGUE_LOCUTOR_IDS).optional(),
+  outgoing: z.enum(DIALOGUE_LOCUTOR_IDS).optional(),
+  nextSongId: z.string().max(80).optional(),
+  previousSongId: z.string().max(80).optional(),
+  topic: z.string().trim().max(120).optional(),
+});
+
+export const dialogueScriptSchema = z.object({
+  tipo_bloque: z.enum(DIALOGUE_MODES),
+  turnos: z
+    .array(
+      z.object({
+        locutor_id: z.enum(DIALOGUE_LOCUTOR_IDS),
+        texto_tts: z.string().trim().min(2).max(700),
+        pausa_previa_ms: z.number().int().min(-200).max(700),
+      }),
+    )
+    .min(2)
+    .max(16),
+});
+
+/* ------------------------- MENSAJES DE OYENTES ------------------------- */
+
+export const messageSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .max(60, "El nombre no puede pasar de 60 caracteres")
+    .optional()
+    .default("")
+    .transform((value) => (value.length > 0 ? value : null)),
+  message: z
+    .string()
+    .trim()
+    .min(5, "Escribe un mensaje de al menos 5 caracteres")
+    .max(500, "El mensaje no puede pasar de 500 caracteres"),
+  // Honeypot: un humano no lo ve; si viene lleno, es un bot.
+  website: z.string().max(0).optional().default(""),
+  source: optionalText(60),
+});
+
+export const messageStatusSchema = z.object({
+  status: z.enum(MESSAGE_STATUSES),
+});
+
 export const heartbeatSchema = z.object({
   sessionId: z.string().trim().min(8).max(80),
   city: z.string().trim().max(80).optional(),
@@ -73,6 +133,30 @@ export const heartbeatSchema = z.object({
   state: z.enum(["playing", "paused", "idle"]).optional(),
   songId: z.string().max(80).optional(),
   event: z.enum(["heartbeat", "song_start", "pause"]).optional(),
+});
+
+export const submissionSchema = z.object({
+  kind: z.enum(["artist", "sponsor"]),
+  name: z.string().trim().min(2, "Escribe tu nombre o el de tu proyecto").max(120),
+  email: z.string().trim().email("Escribe un correo válido").max(160),
+  phone: optionalText(40),
+  city: optionalText(80),
+  links: optionalText(300),
+  message: z
+    .string()
+    .trim()
+    .min(10, "Cuéntanos un poco más (mínimo 10 caracteres)")
+    .max(2000, "El mensaje no puede pasar de 2000 caracteres"),
+  consent: z
+    .boolean()
+    .refine((value) => value === true, "Debes aceptar el aviso de privacidad para continuar."),
+  // Honeypot: un humano no lo ve; si viene lleno, es un bot.
+  website: z.string().max(0).optional().default(""),
+  source: optionalText(60),
+});
+
+export const submissionStatusSchema = z.object({
+  status: z.enum(["new", "reviewing", "accepted", "rejected"]),
 });
 
 export function zodMessage(error: z.ZodError): string {

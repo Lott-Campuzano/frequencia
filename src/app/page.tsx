@@ -5,87 +5,143 @@ import { NowPlaying } from "@/components/now-playing";
 import { QueuePanel } from "@/components/queue-panel";
 import { MobileDock } from "@/components/mobile-dock";
 import { Ticker } from "@/components/ticker";
-import { ArtistCard } from "@/components/artist-card";
+import { HostPicker } from "@/components/host-picker";
+import { MixtapePanel } from "@/components/mixtape-panel";
+import { ListenerMessageForm } from "@/components/listener-message-form";
 import { ArrowUpRight } from "@/components/icons";
 import { getLatestContext, listArtistStats, listHosts, listSongs, listSponsors } from "@/lib/repo";
-import { activeSponsor, buildQueue, mexicoClock, mexicoDate, resolveBlock } from "@/lib/radio";
+import {
+  activeSponsor,
+  buildQueue,
+  mexicoClock,
+  mexicoDate,
+  mixtapeForHost,
+  publicBlock,
+  resolveBlock,
+} from "@/lib/radio";
 import { dataMode } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [hosts, songs, context, sponsors, stats] = await Promise.all([
+  const [hosts, songs, context, sponsors] = await Promise.all([
     listHosts(),
     listSongs(true),
     getLatestContext(),
     listSponsors(),
-    listArtistStats(),
   ]);
 
   const block = resolveBlock(hosts);
   const items = buildQueue(songs, block.host.id, 3);
   const sponsor = activeSponsor(sponsors, block);
-  const initial = { items, block, context, sponsor, mode: dataMode() };
+  const initial = {
+    items,
+    block: publicBlock(block),
+    hosts: hosts.map(({ id, name, genre_focus, catchphrase, block_hours }) => ({
+      id,
+      name,
+      genre_focus,
+      catchphrase,
+      block_hours,
+    })),
+    context,
+    sponsor,
+    mode: dataMode(),
+  };
 
-  const ranked = [...songs]
-    .filter((s) => s.artist)
-    .sort((a, b) => (b.plays_count ?? 0) - (a.plays_count ?? 0))
-    .filter((song, index, array) => array.findIndex((s) => s.artist_id === song.artist_id) === index)
-    .slice(0, 6)
-    .map((song) => {
-      const artist = song.artist!;
-      const stat = stats.find((s) => s.artist === artist.name);
-      const count = songs.filter((s) => s.artist_id === artist.id).length;
-      return {
-        artist,
-        plays: stat?.plays ?? 0,
-        retention: stat?.retention_percent ?? 0,
-        songs: count,
-      };
-    });
+  const mixtapes = hosts.map((host) => ({
+    host: {
+      id: host.id,
+      name: host.name,
+      genre_focus: host.genre_focus,
+      catchphrase: host.catchphrase,
+      block_hours: host.block_hours,
+    },
+    songs: mixtapeForHost(songs, host, 3),
+  }));
+  const currentMixtape = mixtapes.find((entry) => entry.host.id === block.host.id) ?? mixtapes[0];
 
   const ticker = [
     `Al aire: ${block.host.name} · ${block.label}`,
-    context?.weather_temp != null
-      ? `${context.weather_temp}°C en ${context.city_focus}`
-      : "Contexto local pendiente",
-    context?.local_news ?? "Sin noticias verificadas por ahora",
-    "3 canciones · 1 intervención de voz",
-    sponsor ? `Bloque presentado por ${sponsor.name}` : "Patrocinios abiertos",
-  ];
+    currentMixtape?.songs.length
+      ? `${block.host.name} trae: ${currentMixtape.songs.map((song) => song.title).join(" · ")}`
+      : "Mixtape en preparación",
+    context?.weather_temp != null ? `${context.weather_temp}°C en ${context.city_focus}` : "",
+    context?.local_news ?? "",
+    sponsor ? `Bloque presentado por ${sponsor.name}` : "",
+  ].filter(Boolean);
 
   return (
     <PlayerProvider initial={initial}>
       <section className="border-b border-line">
-        <div className="shell py-5 sm:py-7">
-          <div className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="pill border-live/60 text-live">
-                  <span className="live-dot" aria-hidden="true" />
-                  En vivo
-                </span>
-                <span className="label">{mexicoDate()} · {mexicoClock()} CDMX</span>
-              </div>
-              <h1 className="display mt-3 text-[clamp(2.8rem,7vw,5.4rem)] leading-[0.82]">
-                La señal <span className="text-signal">de Neza</span>
-              </h1>
+        <div className="shell py-6 sm:py-9">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
+            <div className="flex items-center gap-3">
+              <span className="pill border-live/60 text-live">
+                <span className="live-dot" aria-hidden="true" />
+                En vivo
+              </span>
+              <span className="meta">San José Tenería · Edomex</span>
             </div>
-            <p className="max-w-sm text-pretty text-sm leading-relaxed text-muted">
-              Música de artistas locales, cuatro hosts sintéticos que suenan humanos y una
-              voz cada tres canciones. Todo automatizado. Nada de programas en vivo.
-            </p>
+            <span className="meta">
+              {mexicoDate()} · {mexicoClock()} MX
+            </span>
           </div>
 
-          <div className="mt-4 grid gap-3 lg:grid-cols-12">
-            <div className="order-2 lg:order-1 lg:col-span-4">
-              <OnAirCard />
+          <div className="mt-6 grid gap-5 lg:grid-cols-12 lg:gap-6">
+            <div className="flex flex-col lg:col-span-5">
+              <h1 className="display text-[clamp(3.8rem,9vw,7.6rem)] leading-[0.74]">
+                LA
+                <br />
+                <span className="text-signal">FREQUENCIA</span>
+              </h1>
+              <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">
+                Cuatro locutores sintéticos y su propio mixtape. La Frequencia existe
+                para exponer la escena musical local: la música corre todo el día y la
+                voz entra cada tres canciones.
+              </p>
+
+              {dataMode() === "local" ? (
+                <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.14em] text-signal">
+                  Modo demo · catálogo ficticio
+                </p>
+              ) : null}
+
+              <dl className="mt-7 grid grid-cols-3 gap-4 border-t border-line pt-4">
+                <div>
+                  <dt className="meta">Locutores</dt>
+                  <dd className="display mt-1.5 text-4xl leading-none">{hosts.length}</dd>
+                </div>
+                <div>
+                  <dt className="meta">Rolas</dt>
+                  <dd className="display mt-1.5 text-4xl leading-none">{songs.length}</dd>
+                </div>
+                <div>
+                  <dt className="meta">Voz cada</dt>
+                  <dd className="display mt-1.5 text-4xl leading-none text-acid">3</dd>
+                </div>
+              </dl>
+
+              <Link
+                href="/artistas"
+                className="rail-link mt-6 border-t border-line pt-3"
+              >
+                Directorio de artistas <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <div className="order-1 lg:order-2 lg:col-span-5">
+
+            <div className="lg:col-span-7">
               <NowPlaying />
             </div>
-            <div className="order-3 lg:col-span-3">
-              <QueuePanel />
+          </div>
+
+          <div className="mt-5 grid gap-3 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <OnAirCard />
+            </div>
+
+            <div className="lg:col-span-7">
+              <MixtapePanel entries={mixtapes} />
             </div>
           </div>
         </div>
@@ -94,141 +150,118 @@ export default async function HomePage() {
       <Ticker items={ticker} live />
 
       <div className="shell">
-        <section id="como-suena" className="scroll-mt-24 py-12 sm:py-16">
+        <section className="py-10 sm:py-14" aria-labelledby="locutores">
           <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="label">Cómo suena</p>
-              <h2 className="display mt-2 text-[clamp(2.2rem,4vw,3.6rem)] leading-none">
-                La música manda.<br />
-                <span className="text-signal">La voz solo entra.</span>
-              </h2>
-            </div>
+            <h2 id="locutores" className="display text-[clamp(2.8rem,6vw,5rem)] leading-[0.82]">
+              Locutores<span className="text-signal">.</span>
+            </h2>
             <p className="max-w-sm text-sm leading-relaxed text-muted">
-              No es una radio de locutores. Es una radio musical con cuatro personas
-              sintéticas que aparecen cuando la canción lo pide.
+              Cada turno tiene su propia selección. La voz cambia con la hora; el
+              mixtape también.
             </p>
           </div>
 
-          <div className="mt-6 grid gap-3 md:grid-cols-3">
-            {[
-              {
-                n: "01",
-                title: "Tres canciones",
-                body: "La programación corre por bloques de tres rolas de artistas locales. Sin cortes comerciales largos, sin relleno.",
-              },
-              {
-                n: "02",
-                title: "Una intervención",
-                body: "Después del tercer tema entra un host: 20 a 25 segundos con clima, noticia o un dato real del artista. Nunca inventa.",
-              },
-              {
-                n: "03",
-                title: "Otro bloque",
-                body: "La señal sigue. La voz cambia según la hora: Sari, Bry, Jai o Xander. Cada uno con una voz fija y su propio desmadre.",
-              },
-            ].map((item) => (
-              <article key={item.n} className="border border-line bg-surface p-5">
-                <p className="font-mono text-[10px] tracking-[0.2em] text-signal">{item.n}</p>
-                <h3 className="display mt-3 text-2xl leading-none">{item.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{item.body}</p>
-              </article>
-            ))}
-          </div>
-
-          <div className="mt-3 grid gap-3 md:grid-cols-4">
-            {hosts.map((host) => (
-              <div key={host.id} className="border border-line p-4">
-                <div className="flex items-center justify-between">
-                  <p className="display text-2xl leading-none">{host.name}</p>
-                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-                    {host.block_hours}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted">{host.genre_focus}</p>
-                <p className="mt-3 border-t border-line pt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-acid">
-                  “{host.catchphrase}”
-                </p>
-              </div>
-            ))}
+          <div className="mt-4">
+            <HostPicker entries={mixtapes} />
           </div>
         </section>
 
-        <section className="py-12 sm:py-16" aria-labelledby="escena">
+        <section
+          className="border-t border-line py-8 sm:py-10"
+          aria-labelledby="dedicatorias"
+        >
           <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="label">La escena</p>
-              <h2 id="escena" className="display mt-2 text-[clamp(2.2rem,4vw,3.6rem)] leading-none">
-                Suenan en la 140.1
-              </h2>
-            </div>
-            <Link
-              href="/artistas"
-              className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-muted transition-colors hover:text-paper"
+            <h2
+              id="dedicatorias"
+              className="display text-[clamp(2.8rem,6vw,5rem)] leading-[0.82]"
             >
-              Ver todos los artistas <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {ranked.map((entry) => (
-              <ArtistCard
-                key={entry.artist.id}
-                artist={entry.artist}
-                plays={entry.plays}
-                retention={entry.retention}
-                songs={entry.songs}
-              />
-            ))}
-          </div>
-          {ranked.length === 0 ? (
-            <p className="mt-6 border border-line p-6 text-sm text-muted">
-              Todavía no hay artistas cargados. Entra a{" "}
-              <Link className="text-acid underline" href="/admin">/admin</Link> para subir el primero.
+              Dedicatorias<span className="text-signal">.</span>
+            </h2>
+            <p className="max-w-sm text-sm leading-relaxed text-muted">
+              La cabina también es de quien escucha. Manda una dedicatoria y los
+              locutores la pueden leer entre canción y canción.
             </p>
-          ) : null}
-        </section>
+          </div>
 
-        <section id="patrocinios" className="scroll-mt-24 pb-16">
-          <div className="grid gap-3 border border-line bg-surface p-5 sm:p-8 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <p className="label">Monetización honesta</p>
-              <h2 className="display mt-3 text-[clamp(2rem,4vw,3.4rem)] leading-none">
-                Patrocina un bloque.<br />
-                <span className="text-acid">No compres plays.</span>
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">
-                Cada bloque tiene un negocio local que lo presenta. El host lo menciona
-                una vez, de forma natural, dentro de su guion generado. Los artistas no
-                pagan por sonar: reciben reporte de plays, oyentes promedio y retención.
+          <div className="mt-4 grid gap-3 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <ListenerMessageForm />
+            </div>
+            <div className="flex flex-col justify-between border border-line bg-surface p-5 lg:col-span-7">
+              <div>
+                <p className="meta">Cómo funciona</p>
+                <ol className="mt-3 space-y-3">
+                  {[
+                    "Mandas el mensaje y se guarda en la cabina.",
+                    "La cabina lo revisa: nada de doxxear, insultar o spamear.",
+                    "Si pasa, un locutor lo lee en el siguiente corte de voz.",
+                  ].map((step, index) => (
+                    <li key={step} className="flex gap-3">
+                      <span className="font-mono text-[10px] leading-5 text-signal">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className="text-sm leading-relaxed text-paper/80">{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <p className="mt-5 border-t border-line pt-3 text-xs leading-relaxed text-muted">
+                Las dedicatorias son públicas cuando salen al aire. No compartas
+                datos personales que no quieras que se escuchen en la estación.
               </p>
             </div>
-            <div className="flex flex-col justify-between gap-4 border-t border-line pt-5 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-              <div>
-                <p className="label">Espacios disponibles</p>
-                <ul className="mt-3 space-y-2 font-mono text-[11px] uppercase tracking-[0.12em]">
-                  <li className="flex justify-between border-b border-line pb-2">
-                    <span>Mañana</span>
-                    <span className="text-muted">08:00–12:00</span>
-                  </li>
-                  <li className="flex justify-between border-b border-line pb-2">
-                    <span>Tarde</span>
-                    <span className="text-muted">12:00–16:00</span>
-                  </li>
-                  <li className="flex justify-between border-b border-line pb-2">
-                    <span>Atardecer</span>
-                    <span className="text-muted">16:00–20:00</span>
-                  </li>
-                  <li className="flex justify-between">
-                    <span>Noche</span>
-                    <span className="text-muted">20:00–08:00</span>
-                  </li>
-                </ul>
-              </div>
-              <Link href="/admin" className="btn btn-acid w-full">
-                Administrar patrocinios
-              </Link>
-            </div>
           </div>
+        </section>
+
+        <section className="border-t border-line py-8 sm:py-10" aria-labelledby="adentro">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <h2 id="adentro" className="display text-[clamp(2.2rem,5vw,3.6rem)] leading-[0.84]">
+              Adentro<span className="text-signal">.</span>
+            </h2>
+            <p className="max-w-md text-sm leading-relaxed text-muted">
+              La historia de la estación, la convocatoria para artistas y los espacios
+              para negocios locales. Todo el proyecto es de código abierto.
+            </p>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              href="/historia"
+              className="group flex min-h-28 flex-col justify-between border border-line bg-surface p-4 transition-colors hover:border-signal"
+            >
+              <span className="meta">Origen y locutores</span>
+              <span className="display text-3xl leading-none">Historia</span>
+              <ArrowUpRight className="h-4 w-4 self-end text-muted transition-colors group-hover:text-signal" />
+            </Link>
+            <Link
+              href="/participa"
+              className="group flex min-h-28 flex-col justify-between border border-line bg-surface p-4 transition-colors hover:border-signal"
+            >
+              <span className="meta">Convocatoria</span>
+              <span className="display text-3xl leading-none">Manda tu música</span>
+              <ArrowUpRight className="h-4 w-4 self-end text-muted transition-colors group-hover:text-signal" />
+            </Link>
+            <Link
+              href="/patrocinios"
+              className="group flex min-h-28 flex-col justify-between border border-line bg-surface p-4 transition-colors hover:border-signal"
+            >
+              <span className="meta">Negocios locales</span>
+              <span className="display text-3xl leading-none">Patrocina</span>
+              <ArrowUpRight className="h-4 w-4 self-end text-muted transition-colors group-hover:text-signal" />
+            </Link>
+            <Link
+              href="/legal"
+              className="group flex min-h-28 flex-col justify-between border border-line bg-surface p-4 transition-colors hover:border-signal"
+            >
+              <span className="meta">Reglas y datos</span>
+              <span className="display text-3xl leading-none">Legal</span>
+              <ArrowUpRight className="h-4 w-4 self-end text-muted transition-colors group-hover:text-signal" />
+            </Link>
+          </div>
+        </section>
+
+        <section className="pb-14" aria-label="Programación y contexto">
+          <QueuePanel />
         </section>
       </div>
 

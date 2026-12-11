@@ -7,21 +7,35 @@ import { AdminArtists } from "./admin-artists";
 import { AdminHosts } from "./admin-hosts";
 import { AdminSongs } from "./admin-songs";
 import { AdminSponsors } from "./admin-sponsors";
+import { AdminSubmissions } from "./admin-submissions";
+import { AdminDialogue } from "./admin-dialogue";
+import { AdminMessages } from "./admin-messages";
 import {
   AdminSection,
   ModeBadge,
   Notice,
-  Stat,
   adminFetch,
 } from "./admin-ui";
 
-type Tab = "resumen" | "artistas" | "canciones" | "hosts" | "patrocinios" | "contexto";
+type Tab =
+  | "resumen"
+  | "solicitudes"
+  | "dedicatorias"
+  | "artistas"
+  | "canciones"
+  | "hosts"
+  | "locutores-ia"
+  | "patrocinios"
+  | "contexto";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "resumen", label: "Resumen" },
+  { id: "solicitudes", label: "Solicitudes" },
+  { id: "dedicatorias", label: "Dedicatorias" },
   { id: "artistas", label: "Artistas" },
   { id: "canciones", label: "Canciones" },
-  { id: "hosts", label: "Hosts" },
+  { id: "hosts", label: "Locutores" },
+  { id: "locutores-ia", label: "Locutores IA" },
   { id: "patrocinios", label: "Patrocinios" },
   { id: "contexto", label: "Contexto local" },
 ];
@@ -47,6 +61,7 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [contextMessage, setContextMessage] = useState<string | null>(null);
+  const [refreshingStats, setRefreshingStats] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -82,6 +97,19 @@ export function AdminDashboard() {
     }
   }
 
+  async function refreshStats() {
+    setRefreshingStats(true);
+    setError(null);
+    try {
+      await adminFetch("/api/admin/stats", { method: "POST" });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron recalcular las métricas.");
+    } finally {
+      setRefreshingStats(false);
+    }
+  }
+
   async function logout() {
     await fetch("/api/admin/logout", {
       method: "POST",
@@ -93,8 +121,8 @@ export function AdminDashboard() {
   if (loading && !data) {
     return (
       <div className="shell py-16">
-        <p className="label">Panel de control</p>
-        <p className="display mt-3 text-5xl leading-none">Cargando señal…</p>
+        <p className="meta">Consola</p>
+        <p className="display mt-3 text-6xl leading-none">Cargando señal…</p>
       </div>
     );
   }
@@ -102,7 +130,7 @@ export function AdminDashboard() {
   if (!data) {
     return (
       <div className="shell py-16">
-        <p className="label">Panel de control</p>
+        <p className="meta">Consola</p>
         <div className="mt-4 max-w-lg border border-live/50 bg-live/5 p-4 text-sm text-live">
           {error ?? "No se pudo cargar el panel."}
         </div>
@@ -121,19 +149,18 @@ export function AdminDashboard() {
     : 0;
 
   return (
-    <div className="shell py-8 sm:py-10">
-      <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className="shell py-6 sm:py-8">
+      <header className="flex flex-col gap-4 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <p className="label">Panel de control</p>
+            <h1 className="display text-[clamp(2.8rem,6vw,4.6rem)] leading-[0.8]">
+              LA FREQ<span className="text-signal">.</span>
+            </h1>
             <ModeBadge mode={data.mode} />
           </div>
-          <h1 className="display mt-2 text-[clamp(2.6rem,6vw,4.6rem)] leading-[0.84]">
-            Control de <span className="text-signal">señal</span>
-          </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            Artistas, rolas, hosts y patrocinios. Los cambios se aplican al siguiente segmento o a
-            la próxima carga de la cola.
+            Consola de La Frequencia. Artistas, rolas, locutores, patrocinios y contexto.
+            Los cambios entran al siguiente segmento o a la próxima carga de cola.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -144,49 +171,114 @@ export function AdminDashboard() {
             <LogOutIcon className="h-4 w-4" /> Salir
           </button>
         </div>
-      </div>
+      </header>
 
-      <nav
-        aria-label="Secciones del panel"
-        className="mt-4 flex gap-1 overflow-x-auto border-b border-line no-scrollbar"
-      >
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === item.id}
-            data-active={tab === item.id}
-            className="tab-btn whitespace-nowrap"
-            onClick={() => setTab(item.id)}
+      <div className="mt-5 grid gap-5 lg:grid-cols-12">
+        <aside className="lg:col-span-3">
+          <nav
+            aria-label="Secciones del panel"
+            className="flex gap-1 overflow-x-auto border border-line bg-surface p-1 no-scrollbar lg:sticky lg:top-20 lg:flex-col lg:overflow-visible lg:p-2"
           >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+            <p className="meta hidden px-2 py-2 lg:block">Secciones</p>
+            {TABS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                data-active={tab === item.id}
+                className="tab-btn whitespace-nowrap lg:w-full"
+                onClick={() => setTab(item.id)}
+              >
+                <span>{item.label}</span>
+                <span className="hidden font-mono text-[9px] text-muted lg:inline">
+                  {item.id === "solicitudes"
+                    ? data.submissions.filter((s) => s.status === "new").length || ""
+                    : item.id === "dedicatorias"
+                      ? data.messages.filter((m) => m.status === "pending").length || ""
+                      : item.id === "artistas"
+                      ? data.artists.length
+                      : item.id === "canciones"
+                        ? data.songs.length
+                        : item.id === "hosts"
+                          ? data.hosts.length
+                          : item.id === "patrocinios"
+                            ? data.sponsors.length
+                            : ""}
+                </span>
+              </button>
+            ))}
+          </nav>
 
-      <div className="mt-5 space-y-4">
-        {error ? (
-          <Notice tone="error">
-            <span className="inline-flex items-center gap-2">
-              <WarningIcon className="h-4 w-4" /> {error}
-            </span>
-          </Notice>
-        ) : null}
+          <div className="mt-3 hidden border border-line bg-surface p-3 lg:block">
+            <p className="meta">Pulso</p>
+            <dl className="mt-2.5 space-y-2 font-mono text-[10px] uppercase tracking-[0.1em]">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted">Oyentes</dt>
+                <dd className="text-acid">{data.sessions.active}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted">Hoy</dt>
+                <dd>{data.sessions.totalToday}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted">Plays</dt>
+                <dd>{totalPlays.toLocaleString("es-MX")}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted">Retención</dt>
+                <dd>{avgRetention}%</dd>
+              </div>
+            </dl>
+          </div>
+        </aside>
 
-        {tab === "resumen" ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat label="Oyentes activos" value={data.sessions.active} accent />
-              <Stat label="Sesiones hoy" value={data.sessions.totalToday} />
-              <Stat label="Artistas" value={data.artists.length} />
-              <Stat label="Canciones" value={data.songs.length} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Stat label="Plays acumulados" value={totalPlays.toLocaleString("es-MX")} />
-              <Stat label="Retención promedio" value={`${avgRetention}%`} accent />
-              <Stat label="Segmentos recientes" value={data.segments.length} />
-            </div>
+        <div className="space-y-4 lg:col-span-9">
+          {error ? (
+            <Notice tone="error">
+              <span className="inline-flex items-center gap-2">
+                <WarningIcon className="h-4 w-4" /> {error}
+              </span>
+            </Notice>
+          ) : null}
+
+          {tab === "resumen" ? (
+            <>
+              <section className="border border-line bg-surface" aria-label="Pulso de la estación">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+                  <p className="meta">Pulso de la estación</p>
+                  <button
+                    type="button"
+                    className="btn btn-ghost min-h-8 px-2.5 py-1 text-[10px]"
+                    onClick={() => void refreshStats()}
+                    disabled={refreshingStats}
+                  >
+                    <RefreshIcon className="h-3.5 w-3.5" />
+                    {refreshingStats ? "Recalculando…" : "Recalcular métricas"}
+                  </button>
+                </div>
+                <dl className="grid grid-cols-2 divide-x divide-y divide-line sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+                  {[
+                    { label: "Oyentes activos", value: data.sessions.active, accent: true },
+                    { label: "Sesiones hoy", value: data.sessions.totalToday },
+                    { label: "Artistas", value: data.artists.length },
+                    { label: "Canciones", value: data.songs.length },
+                    { label: "Plays", value: totalPlays.toLocaleString("es-MX") },
+                    { label: "Retención", value: `${avgRetention}%`, accent: true },
+                  ].map((cell) => (
+                    <div key={cell.label} className="p-4">
+                      <dt className="meta">{cell.label}</dt>
+                      <dd
+                        className={`display mt-2 text-[clamp(2rem,4vw,3rem)] leading-none ${
+                          cell.accent ? "text-acid" : ""
+                        }`}
+                      >
+                        {cell.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
 
             <div className="grid gap-4 lg:grid-cols-2">
               <AdminSection
@@ -232,8 +324,8 @@ export function AdminDashboard() {
                   </div>
                 ) : (
                   <Notice tone="warn">
-                    Sin contexto guardado. Los hosts no mencionarán clima ni noticias hasta que
-                    exista uno verificado.
+                    Sin contexto guardado. Los locutores no mencionarán clima ni noticias hasta
+                    que exista uno verificado.
                   </Notice>
                 )}
               </AdminSection>
@@ -266,6 +358,54 @@ export function AdminDashboard() {
             </div>
 
             <AdminSection
+              title="Actividad del panel"
+              description="Registro de cambios administrativos. Requiere la migración 0002."
+            >
+              <div className="overflow-x-auto">
+                <table className="admin-table min-w-[620px]">
+                  <thead>
+                    <tr>
+                      <th>Fecha</th>
+                      <th>Acción</th>
+                      <th>Entidad</th>
+                      <th>Detalle</th>
+                      <th>IP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.audit.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-muted">
+                          Sin actividad registrada o migración pendiente.
+                        </td>
+                      </tr>
+                    ) : (
+                      data.audit.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="whitespace-nowrap font-mono text-[10px] text-muted">
+                            {formatDate(entry.created_at)}
+                          </td>
+                          <td className="font-mono text-[11px] uppercase text-acid">
+                            {entry.action}
+                          </td>
+                          <td className="font-mono text-[11px] uppercase text-paper">
+                            {entry.entity}
+                          </td>
+                          <td className="max-w-[260px] truncate text-muted">
+                            {entry.detail ?? entry.entity_id ?? "—"}
+                          </td>
+                          <td className="font-mono text-[10px] text-muted">
+                            {entry.ip ?? "—"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </AdminSection>
+
+            <AdminSection
               title="Últimos segmentos de voz"
               description="Guiones generados y si usaron voz real o cortinilla demo."
             >
@@ -273,7 +413,7 @@ export function AdminDashboard() {
                 <table className="admin-table min-w-[680px]">
                   <thead>
                     <tr>
-                      <th>Host</th>
+                      <th>Locutor</th>
                       <th>Modo</th>
                       <th>Guion</th>
                       <th>Fecha</th>
@@ -332,6 +472,14 @@ export function AdminDashboard() {
           </>
         ) : null}
 
+        {tab === "solicitudes" ? (
+          <AdminSubmissions submissions={data.submissions} reload={reload} />
+        ) : null}
+
+        {tab === "dedicatorias" ? (
+          <AdminMessages messages={data.messages} reload={reload} />
+        ) : null}
+
         {tab === "artistas" ? <AdminArtists artists={data.artists} reload={reload} /> : null}
 
         {tab === "canciones" ? (
@@ -339,6 +487,8 @@ export function AdminDashboard() {
         ) : null}
 
         {tab === "hosts" ? <AdminHosts hosts={data.hosts} reload={reload} /> : null}
+
+        {tab === "locutores-ia" ? <AdminDialogue hosts={data.hosts} /> : null}
 
         {tab === "patrocinios" ? (
           <AdminSponsors sponsors={data.sponsors} reload={reload} />
@@ -454,6 +604,7 @@ export function AdminDashboard() {
             </AdminSection>
           </div>
         ) : null}
+        </div>
       </div>
     </div>
   );

@@ -8,6 +8,9 @@ import { RadioIcon } from "./icons";
 const links = [
   { href: "/", label: "En vivo" },
   { href: "/artistas", label: "Artistas" },
+  { href: "/historia", label: "Historia" },
+  { href: "/participa", label: "Participa" },
+  { href: "/patrocinios", label: "Patrocinios" },
   { href: "/admin", label: "Admin" },
 ];
 
@@ -30,7 +33,7 @@ function LiveClock() {
   }, []);
   return (
     <span className="font-mono text-xs tabular-nums text-muted">
-      {clock} <span className="text-[10px]">CDMX</span>
+      {clock} <span className="text-[10px]">MX</span>
     </span>
   );
 }
@@ -39,13 +42,13 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-ink/92 backdrop-blur-md">
+    <header className="sticky top-0 z-50 border-b border-line bg-ink">
       <div className="shell flex h-14 items-center justify-between gap-3 sm:h-16">
-        <Link href="/" className="group flex items-center gap-2.5" aria-label="FREQUENCIA, inicio">
+        <Link href="/" className="group flex items-center gap-2.5" aria-label="La Frequencia, inicio">
           <span className="grid h-9 w-9 place-items-center border border-signal text-signal transition-colors group-hover:bg-signal group-hover:text-ink">
             <RadioIcon className="h-5 w-5" />
           </span>
-          <span className="display text-[26px] leading-none tracking-tight">FREQUENCIA</span>
+          <span className="display text-[24px] leading-none tracking-tight">LA FREQUENCIA</span>
           <span className="hidden font-mono text-[10px] tracking-[0.2em] text-signal sm:inline">140.1</span>
         </Link>
 

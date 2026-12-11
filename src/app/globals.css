@@ -2,16 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ===========================================================================
+   FREQUENCIA 140.1 — sistema visual
+   Broadcast control room + fanzine local. Tinta oscura, papel cálido,
+   naranja de señal y verde ácido solo para datos vivos.
+   =========================================================================== */
+
 :root {
-  --ink: #0b0a09;
-  --paper: #f5f0e6;
-  --surface: #14110f;
-  --surface-2: #1d1916;
-  --line: #352f28;
-  --muted: #a89c8d;
+  --ink: #0a0908;
+  --paper: #f4efe4;
+  --paper-dim: #cbc2b3;
+  --surface: #12100d;
+  --surface-2: #1a1612;
+  --surface-3: #221c17;
+  --line: #322b24;
+  --line-strong: #57493c;
+  --muted: #9c9082;
   --signal: #ff4d12;
   --acid: #d9ff3d;
   --live: #ff3b30;
+
+  /* Canales RGB para que Tailwind pueda aplicar opacidad (text-paper/80). */
+  --ink-rgb: 10 9 8;
+  --paper-rgb: 244 239 228;
+  --paper-dim-rgb: 203 194 179;
+  --surface-rgb: 18 16 13;
+  --surface-2-rgb: 26 22 18;
+  --surface-3-rgb: 34 28 23;
+  --line-rgb: 50 43 36;
+  --line-strong-rgb: 87 73 60;
+  --muted-rgb: 156 144 130;
+  --signal-rgb: 255 77 18;
+  --acid-rgb: 217 255 61;
+  --live-rgb: 255 59 48;
+
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -32,16 +56,18 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: hidden;
 }
 
+/* Grano de imprenta: textura, no vidrio. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
 }
 
 ::selection {
@@ -66,27 +92,58 @@ body::before {
   border: 2px solid var(--ink);
 }
 
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
 @layer components {
   .shell {
     @apply mx-auto w-full max-w-shell px-4 sm:px-6 lg:px-8;
   }
 
+  /* Metadatos funcionales: hora, coordenadas, conteos. No son kickers. */
+  .meta {
+    @apply font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-muted;
+  }
+
   .label {
-    @apply font-mono text-[10px] uppercase tracking-[0.22em] text-muted;
+    @apply font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-muted;
   }
 
   .display {
     font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 0.9;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 0.84;
     text-transform: uppercase;
   }
 
+  .display-outline {
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 0.84;
+    text-transform: uppercase;
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--line-strong);
+  }
+
+  .rule {
+    border-top: 1px solid var(--line);
+  }
+
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-mono text-[11px] uppercase tracking-[0.18em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
-    border-color: var(--line);
-    background: var(--surface);
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+    border-color: var(--line-strong);
+    background: transparent;
     color: var(--paper);
   }
   .btn:hover:not(:disabled) {
@@ -111,8 +168,8 @@ body::before {
     color: var(--ink);
   }
   .btn-acid:hover:not(:disabled) {
-    background: #e6ff70;
-    border-color: #e6ff70;
+    background: #e7ff72;
+    border-color: #e7ff72;
     color: var(--ink);
   }
 
@@ -122,7 +179,7 @@ body::before {
 
   .field {
     @apply w-full border bg-transparent px-3 py-2.5 font-sans text-sm text-paper outline-none transition-colors;
-    border-color: var(--line);
+    border-color: var(--line-strong);
   }
   .field:focus {
     border-color: var(--acid);
@@ -136,54 +193,44 @@ body::before {
     background: var(--surface);
   }
 
-  .hard-card {
-    border: 1px solid var(--line);
-    background: var(--surface);
-    box-shadow: 4px 4px 0 0 #000;
-  }
-
   .pill {
-    @apply inline-flex items-center gap-1.5 border px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.16em];
-    border-color: var(--line);
+    @apply inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[10px] uppercase leading-none tracking-[0.14em];
+    border-color: var(--line-strong);
   }
 
   .live-dot {
     @apply inline-block h-2 w-2 rounded-full;
     background: var(--live);
-    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.55);
+    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.5);
     animation: pulseLive 1.6s ease-in-out infinite;
+  }
+
+  /* Retícula de consola: líneas verticales finas para alinear datos. */
+  .console-grid {
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(100% - 1px),
+      rgba(244, 239, 228, 0.045) calc(100% - 1px),
+      rgba(244, 239, 228, 0.045) 100%
+    );
+    background-size: 25% 100%;
   }
 
   .grain-line {
     background-image: repeating-linear-gradient(
       90deg,
       transparent 0,
-      transparent 6px,
-      rgba(245, 240, 230, 0.06) 6px,
-      rgba(245, 240, 230, 0.06) 7px
+      transparent 7px,
+      rgba(244, 239, 228, 0.05) 7px,
+      rgba(244, 239, 228, 0.05) 8px
     );
   }
 
   .art-tile {
     position: relative;
     overflow: hidden;
-    background:
-      repeating-radial-gradient(
-        circle at 28% 32%,
-        rgba(245, 240, 230, 0.13) 0,
-        rgba(245, 240, 230, 0.13) 1px,
-        transparent 1px,
-        transparent 9px
-      ),
-      var(--surface-2);
-  }
-
-  .art-tile::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(160deg, transparent 40%, rgba(0, 0, 0, 0.55));
-    pointer-events: none;
+    background: var(--surface-2);
   }
 
   .dial {
@@ -192,14 +239,14 @@ body::before {
       var(--line) 0,
       var(--line) 1px,
       transparent 1px,
-      transparent 12px
+      transparent 14px
     );
   }
 
   .marquee-track {
     display: flex;
     width: max-content;
-    animation: marquee 38s linear infinite;
+    animation: marquee 42s linear infinite;
   }
   .marquee-track:hover {
     animation-play-state: paused;
@@ -218,7 +265,7 @@ body::before {
     -webkit-appearance: none;
     appearance: none;
     height: 3px;
-    background: var(--line);
+    background: var(--line-strong);
     cursor: pointer;
   }
   .input-range::-webkit-slider-thumb {
@@ -238,26 +285,100 @@ body::before {
     background: var(--paper);
   }
 
+  /* Texto largo de páginas legales e historia. */
+  .prose-fq {
+    @apply text-sm leading-relaxed text-paper/80;
+  }
+  .prose-fq > * + * {
+    margin-top: 1rem;
+  }
+  .prose-fq h2 {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    line-height: 0.9;
+    font-size: 1.8rem;
+    color: var(--paper);
+    margin-top: 2rem;
+  }
+  .prose-fq h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--paper);
+    margin-top: 1.25rem;
+  }
+  .prose-fq ul,
+  .prose-fq ol {
+    padding-left: 0;
+  }
+  .prose-fq ul {
+    list-style: none;
+  }
+  .prose-fq li {
+    position: relative;
+    padding-left: 1rem;
+    margin-top: 0.5rem;
+  }
+  .prose-fq ul > li::before {
+    content: "—";
+    position: absolute;
+    left: 0;
+    color: var(--signal);
+  }
+  .prose-fq ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .prose-fq a {
+    color: var(--paper);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-fq strong {
+    color: var(--paper);
+    font-weight: 600;
+  }
+  .prose-fq code {
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    color: var(--acid);
+  }
+
   .admin-table {
     @apply w-full border-collapse text-left text-sm;
   }
   .admin-table th {
-    @apply border-b px-3 py-2 font-mono text-[10px] font-normal uppercase tracking-[0.16em] text-muted;
+    @apply border-b px-3 py-2 font-mono text-[10px] font-normal uppercase tracking-[0.14em] text-muted;
     border-color: var(--line);
   }
   .admin-table td {
     @apply border-b px-3 py-3 align-top;
     border-color: var(--line);
   }
+  .admin-table tr:hover td {
+    background: rgba(244, 239, 228, 0.02);
+  }
 
   .tab-btn {
-    @apply border-b-2 px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] transition-colors;
+    @apply flex items-center justify-between gap-3 border-b px-3 py-2.5 text-left font-mono text-[11px] uppercase tracking-[0.12em] transition-colors;
     border-color: transparent;
     color: var(--muted);
+  }
+  .tab-btn:hover {
+    color: var(--paper);
   }
   .tab-btn[data-active="true"] {
     border-color: var(--acid);
     color: var(--paper);
+    background: var(--surface-2);
+  }
+
+  .rail-link {
+    @apply flex items-center justify-between gap-3 border-b border-line py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-muted transition-colors hover:text-paper;
+  }
+  .rail-link:last-child {
+    border-bottom: 0;
   }
 }
 

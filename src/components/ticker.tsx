@@ -1,6 +1,6 @@
 export function Ticker({ items, live }: { items: string[]; live?: boolean }) {
   const line = items.filter(Boolean).join("   ✳   ");
-  const content = line || "FREQUENCIA 140.1 · Música local, sin programas en vivo";
+  const content = line || "LA FREQUENCIA 140.1 · Locutores sintéticos, mixtape propio";
 
   return (
     <div className="overflow-hidden border-y border-line bg-acid text-ink" aria-hidden="true">

@@ -1,10 +1,18 @@
-import { bad, json, readJson } from "@/lib/api";
+import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
+import { sameOrigin } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { generateSegment, MissingBioError } from "@/lib/segment";
 import { segmentSchema, zodMessage } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return bad("Origen no permitido.", 403);
+
+  // Generar voz cuesta dinero (OpenAI + ElevenLabs): límite por IP.
+  const limit = rateLimit(`segment:${clientIp(request)}`, 10, 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfter);
+
   let body: unknown;
   try {
     body = await readJson(request);

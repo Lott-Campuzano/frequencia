@@ -30,14 +30,14 @@ export function AdminLogin({ configured }: { configured: boolean }) {
   return (
     <div className="shell flex min-h-[60vh] items-center justify-center py-12">
       <div className="w-full max-w-md border border-line bg-surface p-6">
-        <p className="label">Acceso restringido</p>
-        <h1 className="display mt-2 text-5xl leading-none">
+        <p className="meta">Acceso restringido</p>
+        <h1 className="display mt-3 text-6xl leading-[0.8]">
           Panel de<br />
           <span className="text-signal">control</span>
         </h1>
         <p className="mt-4 text-sm leading-relaxed text-muted">
-          Administra artistas, canciones, hosts, patrocinios y el contexto local de
-          FREQUENCIA.
+          Administra artistas, canciones, locutores, patrocinios y el contexto local de
+          La Frequencia.
         </p>
 
         {!configured ? (

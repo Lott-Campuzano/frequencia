@@ -6,13 +6,13 @@ import { PauseIcon, PlayIcon, SkipIcon } from "./icons";
 export function MobileDock() {
   const { current, status, toggle, skip } = useRadio();
   const title =
-    current?.type === "song" ? current.song.title : current?.type === "voice" ? "Intervención" : "FREQUENCIA 140.1";
+    current?.type === "song" ? current.song.title : current?.type === "voice" ? "Intervención" : "La Frequencia";
   const artist =
     current?.type === "song" ? (current.song.artist?.name ?? "Artista local") : "Voz al aire";
 
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink/95 backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       <div className="flex items-center gap-3 px-4 py-3">

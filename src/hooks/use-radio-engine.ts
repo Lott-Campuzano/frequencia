@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type {
-  Host,
+  DialogueLocutorId,
+  DialogueResult,
+  HostId,
+  HostSummary,
   LocalContext,
+  PublicBlock,
   QueueItem,
-  RadioBlock,
   SegmentResult,
   Sponsor,
 } from "@/lib/types";
@@ -14,10 +17,18 @@ export type EngineStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
 export type QueueResponse = {
   items: QueueItem[];
-  block: RadioBlock;
+  block: PublicBlock;
+  hosts?: HostSummary[];
   context: LocalContext | null;
   sponsor: Sponsor | null;
   mode: "supabase" | "local";
+};
+
+const HOST_LOCUTOR: Record<HostId, DialogueLocutorId> = {
+  xander: "locutor_1",
+  sari: "locutor_2",
+  jai: "locutor_3",
+  bry: "locutor_4",
 };
 
 type SegmentEntry = SegmentResult | { skip: true; error: string };
@@ -31,8 +42,10 @@ export type RadioEngine = {
   items: QueueItem[];
   index: number;
   current: QueueItem | null;
-  host: Host | null;
-  block: RadioBlock | null;
+  host: HostSummary | null;
+  hosts: HostSummary[];
+  switchingHost: HostId | null;
+  block: PublicBlock | null;
   context: LocalContext | null;
   sponsor: Sponsor | null;
   voiceText: string | null;
@@ -44,6 +57,7 @@ export type RadioEngine = {
   dataMode: "supabase" | "local";
   toggle: () => void;
   skip: () => void;
+  selectHost: (hostId: HostId) => void;
   setVolume: (value: number) => void;
   toggleMute: () => void;
   retry: () => void;
@@ -73,7 +87,9 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const [items, setItems] = useState<QueueItem[]>(initial?.items ?? []);
   const [index, setIndex] = useState(0);
   const [current, setCurrent] = useState<QueueItem | null>(initial?.items[0] ?? null);
-  const [block, setBlock] = useState<RadioBlock | null>(initial?.block ?? null);
+  const [hosts, setHosts] = useState<HostSummary[]>(initial?.hosts ?? []);
+  const [switchingHost, setSwitchingHost] = useState<HostId | null>(null);
+  const [block, setBlock] = useState<PublicBlock | null>(initial?.block ?? null);
   const [context, setContext] = useState<LocalContext | null>(initial?.context ?? null);
   const [sponsor, setSponsor] = useState<Sponsor | null>(initial?.sponsor ?? null);
   const [voiceText, setVoiceText] = useState<string | null>(null);
@@ -95,9 +111,10 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const indexRef = useRef(0);
   const statusRef = useRef<EngineStatus>("idle");
   const transitioningRef = useRef(false);
+  const switchingHostRef = useRef<HostId | null>(null);
   const segmentsRef = useRef<Map<string, SegmentEntry>>(new Map());
   const prefetchingRef = useRef<Set<string>>(new Set());
-  const blockRef = useRef<RadioBlock | null>(initial?.block ?? null);
+  const blockRef = useRef<PublicBlock | null>(initial?.block ?? null);
   const initializedRef = useRef(false);
   const hasInitialRef = useRef(Boolean(initial));
   if (itemsRef.current.length === 0 && initial?.items.length) {
@@ -161,6 +178,40 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
     prefetchingRef.current.add(item.id);
     try {
+      // Primero el diálogo de dos locutores. Si las claves no están puestas,
+      // cae al segmento de un solo host de siempre (modo demo incluido).
+      try {
+        const dialogueRes = await fetch("/api/dialogue", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            mode: "rutina_libre",
+            hostId: item.hostId,
+            nextSongId: item.nextSongId,
+            previousSongId: item.previousSongId,
+          }),
+        });
+        if (dialogueRes.ok) {
+          const dialogue = (await dialogueRes.json()) as DialogueResult;
+          if (dialogue.audioUrl && dialogue.mode === "live") {
+            const entry: SegmentResult = {
+              id: dialogue.id,
+              host: item.hostId,
+              hostName: dialogue.locutors.map((locutor) => locutor.name).join(" + "),
+              text: dialogue.text,
+              audioUrl: dialogue.audioUrl,
+              mode: "live",
+              sponsor: null,
+            };
+            segmentsRef.current.set(item.id, entry);
+            if (dialogue.notice) setWarning(dialogue.notice);
+            return entry;
+          }
+        }
+      } catch {
+        /* fallback al segmento clásico */
+      }
+
       const res = await fetch("/api/segment", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -217,7 +268,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         keepalive: true,
         body: JSON.stringify({
           sessionId: sessionId(),
-          city: "Nezahualcóyotl",
+          city: "San José Tenería",
           currentBlock: blockRef.current?.label,
           currentArtist: artist,
           state: statusRef.current === "paused" ? "paused" : "playing",
@@ -367,13 +418,13 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           item.type === "song"
             ? {
                 title: item.song.title,
-                artist: item.song.artist?.name ?? "FREQUENCIA",
-                album: "FREQUENCIA 140.1",
+                artist: item.song.artist?.name ?? "La Frequencia",
+                album: "La Frequencia 140.1",
               }
             : {
                 title: `${voiceModeLabel(blockRef.current)} · segmento`,
                 artist: item.hostId.toUpperCase(),
-                album: "FREQUENCIA 140.1",
+                album: "La Frequencia 140.1",
               },
         );
         navigator.mediaSession.metadata = md;
@@ -404,13 +455,17 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const load = useCallback(async () => {
     try {
       setEngineStatus("loading");
-      const res = await fetch("/api/queue", { cache: "no-store" });
+      const storedHost =
+        typeof window !== "undefined" ? localStorage.getItem("fq_host") : null;
+      const query = storedHost ? `?host=${encodeURIComponent(storedHost)}` : "";
+      const res = await fetch(`/api/queue${query}`, { cache: "no-store" });
       if (!res.ok) throw new Error("No se pudo cargar la programación.");
       const data = (await res.json()) as QueueResponse;
       itemsRef.current = data.items;
       setItems(data.items);
       setBlock(data.block);
       blockRef.current = data.block;
+      setHosts(data.hosts ?? []);
       setContext(data.context);
       setSponsor(data.sponsor);
       setDataMode(data.mode);
@@ -458,6 +513,105 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     setWarning(null);
     void load();
   }, [load]);
+
+  /**
+   * Cambio manual de locutor:
+   * 1. Pide un mix nuevo del host elegido.
+   * 2. Genera (si se puede) el clip de interrupción de 12–25 s.
+   * 3. Deja el clip al frente de la cola y arranca el mix nuevo.
+   */
+  const selectHost = useCallback(
+    (hostId: HostId) => {
+      const currentHost = blockRef.current?.host.id;
+      if (!currentHost || hostId === currentHost || switchingHostRef.current) return;
+
+      switchingHostRef.current = hostId;
+      setSwitchingHost(hostId);
+
+      void (async () => {
+        try {
+          const mix = Date.now();
+          const [queueResult, dialogueResult] = await Promise.allSettled([
+            fetch(`/api/queue?host=${encodeURIComponent(hostId)}&mix=${mix}`, {
+              cache: "no-store",
+            }),
+            fetch("/api/dialogue", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                mode: "interrupcion_cambio",
+                hostId,
+                incoming: HOST_LOCUTOR[hostId],
+                outgoing: HOST_LOCUTOR[currentHost],
+              }),
+            }),
+          ]);
+
+          if (queueResult.status !== "fulfilled" || !queueResult.value.ok) {
+            throw new Error("No se pudo cargar el mix del locutor.");
+          }
+
+          const data = (await queueResult.value.json()) as QueueResponse;
+          const nextItems = [...data.items];
+          let notice: string | null = null;
+
+          if (dialogueResult.status === "fulfilled" && dialogueResult.value.ok) {
+            const dialogue = (await dialogueResult.value.json()) as DialogueResult;
+            if (dialogue.audioUrl && dialogue.mode === "live") {
+              const firstSong = nextItems.find((item) => item.type === "song");
+              const transitionItem: QueueItem = {
+                type: "voice",
+                id: `transition-${dialogue.id}`,
+                hostId,
+                nextSongId: firstSong?.type === "song" ? firstSong.song.id : "",
+                previousSongId: "",
+              };
+              segmentsRef.current.set(transitionItem.id, {
+                id: dialogue.id,
+                host: hostId,
+                hostName: dialogue.locutors.map((locutor) => locutor.name).join(" + "),
+                text: dialogue.text,
+                audioUrl: dialogue.audioUrl,
+                mode: "live",
+                sponsor: null,
+              });
+              nextItems.unshift(transitionItem);
+            } else if (dialogue.notice) {
+              notice = dialogue.notice;
+            }
+          }
+
+          itemsRef.current = nextItems;
+          setItems(nextItems);
+          setBlock(data.block);
+          blockRef.current = data.block;
+          setHosts(data.hosts ?? []);
+          setContext(data.context);
+          setSponsor(data.sponsor);
+          setDataMode(data.mode);
+          setWarning(notice);
+          indexRef.current = 0;
+          setIndex(0);
+          setCurrent(nextItems[0] ?? null);
+          try {
+            localStorage.setItem("fq_host", hostId);
+          } catch {
+            /* modo privado */
+          }
+          prefetchNeighbour(0);
+          await playAt(0, 0.4);
+        } catch (error) {
+          setWarning(
+            error instanceof Error ? error.message : "No se pudo cambiar de locutor.",
+          );
+        } finally {
+          switchingHostRef.current = null;
+          setSwitchingHost(null);
+        }
+      })();
+    },
+    [playAt, prefetchNeighbour],
+  );
 
   const changeVolume = useCallback(
     (value: number) => {
@@ -576,6 +730,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     index,
     current,
     host: block?.host ?? null,
+    hosts,
+    switchingHost,
     block,
     context,
     sponsor,
@@ -588,12 +744,13 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     dataMode,
     toggle,
     skip,
+    selectHost,
     setVolume: changeVolume,
     toggleMute,
     retry,
   };
 }
 
-export function voiceModeLabel(block: RadioBlock | null): string {
-  return block?.label ?? "FREQUENCIA";
+export function voiceModeLabel(block: PublicBlock | null): string {
+  return block?.label ?? "La Frequencia";
 }

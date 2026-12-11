@@ -19,13 +19,11 @@ export function QueuePanel() {
     : [];
 
   return (
-    <aside className="flex h-full flex-col gap-4">
-      <section className="border border-line bg-surface" aria-label="Fila de reproducción">
+    <section aria-label="Programación y contexto" className="grid gap-3 lg:grid-cols-12">
+      <section className="border border-line bg-surface lg:col-span-5" aria-label="Fila de reproducción">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-paper">
-            A continuación
-          </h2>
-          <span className="font-mono text-[10px] text-muted">{items.length} en fila</span>
+          <h2 className="font-mono text-[10px] uppercase tracking-[0.18em] text-paper">En fila</h2>
+          <span className="meta">{items.length} cortes</span>
         </div>
 
         {warning ? (
@@ -35,9 +33,9 @@ export function QueuePanel() {
           </div>
         ) : null}
 
-        <ol className="divide-y divide-line">
+        <ol>
           {upcoming.length === 0 ? (
-            <li className="px-4 py-6 text-sm text-muted">Cargando la programación…</li>
+            <li className="px-4 py-8 text-sm text-muted">Cargando la programación…</li>
           ) : (
             upcoming.map(({ item, at }) => {
               const active = at === index;
@@ -45,8 +43,13 @@ export function QueuePanel() {
               return (
                 <li
                   key={item.id}
-                  className={`flex items-center gap-3 px-3 py-2.5 ${active ? "bg-surface-2" : ""}`}
+                  className={`relative flex items-center gap-3 border-b border-line px-3 py-2.5 last:border-b-0 ${
+                    active ? "bg-surface-2" : ""
+                  }`}
                 >
+                  {active ? (
+                    <span className="absolute inset-y-0 left-0 w-[2px] bg-acid" aria-hidden="true" />
+                  ) : null}
                   <span className="w-5 font-mono text-[10px] tabular-nums text-muted">
                     {String(at + 1).padStart(2, "0")}
                   </span>
@@ -63,9 +66,7 @@ export function QueuePanel() {
                       {isVoice ? `Intervención · ${item.hostId.toUpperCase()}` : item.song.title}
                     </p>
                     <p className="truncate text-[11px] text-muted">
-                      {isVoice
-                        ? "Segmento de voz"
-                        : (item.song.artist?.name ?? "Artista local")}
+                      {isVoice ? "Segmento de voz" : (item.song.artist?.name ?? "Artista local")}
                     </p>
                   </div>
                   <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
@@ -87,72 +88,66 @@ export function QueuePanel() {
             {status === "playing" ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
             {status === "playing" ? "Pausar" : "Escuchar"}
           </button>
-          <button
-            type="button"
-            onClick={skip}
-            className="btn btn-ghost text-[10px]"
-            aria-label="Siguiente"
-          >
+          <button type="button" onClick={skip} className="btn btn-ghost text-[10px]" aria-label="Siguiente">
             <SkipIcon className="h-3.5 w-3.5" />
           </button>
         </div>
       </section>
 
-      <section className="border border-line bg-surface" aria-label="Contexto local">
+      <section className="border border-line bg-surface lg:col-span-4" aria-label="Contexto local">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <h2 className="font-mono text-[10px] uppercase tracking-[0.2em]">Contexto local</h2>
+          <h2 className="font-mono text-[10px] uppercase tracking-[0.18em]">Contexto local</h2>
           <span className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-            <span className="h-1.5 w-1.5 bg-acid" />
-            {context ? context.city_focus : "Neza"}
+            <span className="h-1.5 w-1.5 bg-acid" aria-hidden="true" />
+            {context ? context.city_focus : "San José Tenería"}
           </span>
         </div>
         {context ? (
-          <div className="space-y-3 p-4">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className="display text-5xl leading-none">{context.weather_temp ?? "—"}°</p>
-                <p className="mt-1 text-xs text-muted">{context.weather_condition ?? "Sin dato"}</p>
-              </div>
+          <div className="space-y-4 p-4">
+            <div className="flex items-end justify-between gap-3 border-b border-line pb-4">
+              <p className="display text-6xl leading-none">{context.weather_temp ?? "—"}°</p>
               <p className="max-w-[18ch] text-right text-[11px] leading-snug text-muted">
-                {context.weather_tip ?? "Sin recomendación"}
+                {context.weather_condition ?? "Sin dato"}. {context.weather_tip ?? ""}
               </p>
             </div>
             {context.local_news ? (
-              <div className="border-t border-line pt-3">
-                <p className="label mb-1">En la zona</p>
-                <p className="text-xs leading-relaxed text-paper/80">{context.local_news}</p>
+              <div>
+                <p className="meta mb-1.5">En la zona</p>
+                <p className="text-xs leading-relaxed text-paper/85">{context.local_news}</p>
               </div>
             ) : null}
             {context.local_event ? (
               <div className="border-t border-line pt-3">
-                <p className="label mb-1">Agenda</p>
-                <p className="text-xs leading-relaxed text-paper/80">{context.local_event}</p>
+                <p className="meta mb-1.5">Agenda</p>
+                <p className="text-xs leading-relaxed text-paper/85">{context.local_event}</p>
               </div>
             ) : null}
           </div>
         ) : (
-          <p className="p-4 text-sm text-muted">
+          <p className="p-4 text-sm leading-relaxed text-muted">
             Sin contexto verificado todavía. La radio no inventa clima ni noticias.
           </p>
         )}
       </section>
 
-      <section
-        className="border border-line bg-acid p-4 text-ink"
-        aria-label="Patrocinador del bloque"
-      >
-        <p className="font-mono text-[9px] uppercase tracking-[0.2em] opacity-70">Bloque presentado por</p>
-        <p className="display mt-2 text-2xl leading-none">{sponsor?.name ?? "Tu negocio local"}</p>
-        <p className="mt-2 text-xs leading-relaxed opacity-80">
-          {sponsor?.message_text ??
-            "Los patrocinios por bloque mantienen la señal arriba. Escríbenos para aparecer aquí."}
-        </p>
-      </section>
+      <div className="flex flex-col gap-3 lg:col-span-3">
+        <section className="border border-acid bg-acid p-4 text-ink" aria-label="Patrocinador del bloque">
+          <p className="font-mono text-[9px] uppercase tracking-[0.18em] opacity-70">Bloque presentado por</p>
+          <p className="display mt-2 text-2xl leading-none">{sponsor?.name ?? "Tu negocio local"}</p>
+          <p className="mt-2 text-xs leading-relaxed opacity-80">
+            {sponsor?.message_text ??
+              "Los patrocinios por bloque mantienen la señal arriba. Escríbenos para aparecer aquí."}
+          </p>
+        </section>
 
-      <p className="mt-auto font-mono text-[9px] uppercase leading-relaxed tracking-[0.14em] text-muted">
-        Señal automatizada. {host ? `Host actual: ${host.name}.` : ""} La voz entra cada 3 canciones.
-        {current?.type === "voice" ? " Ahora: intervención." : ""}
-      </p>
-    </aside>
+        <div className="border border-line p-4">
+          <p className="meta">Señal automatizada</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            {host ? `Host actual: ${host.name}. ` : ""}La voz entra cada 3 canciones.
+            {current?.type === "voice" ? " Ahora: intervención." : ""}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }

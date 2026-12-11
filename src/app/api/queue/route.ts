@@ -1,11 +1,15 @@
-import { json } from "@/lib/api";
+import { clientIp, json, tooMany } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { getLatestContext, listHosts, listSongs, listSponsors } from "@/lib/repo";
-import { activeSponsor, buildQueue, mexicoClock, resolveBlock } from "@/lib/radio";
+import { activeSponsor, buildQueue, mexicoClock, publicBlock, resolveBlock } from "@/lib/radio";
 import { dataMode } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const limit = rateLimit(`queue:${clientIp(request)}`, 120, 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfter);
+
   const [hosts, songs, context, sponsors] = await Promise.all([
     listHosts(),
     listSongs(true),
@@ -22,13 +26,25 @@ export async function GET(request: Request) {
       : baseBlock;
 
   // La cola cambia cada 10 minutos para que dos oyentes no escuchen lo mismo.
-  const seed = Math.floor(Date.now() / (1000 * 60 * 10));
+  // `mix` permite forzar una selección nueva cuando el oyente cambia de locutor.
+  const mixParam = Number(url.searchParams.get("mix") ?? "");
+  const seed =
+    Number.isFinite(mixParam) && mixParam > 0
+      ? Math.floor(mixParam)
+      : Math.floor(Date.now() / (1000 * 60 * 10));
   const items = buildQueue(songs, block.host.id, 3, seed);
 
   return json({
-    station: "FREQUENCIA 140.1",
+    station: "La Frequencia",
     clock: mexicoClock(),
-    block,
+    block: publicBlock(block),
+    hosts: hosts.map(({ id, name, genre_focus, catchphrase, block_hours }) => ({
+      id,
+      name,
+      genre_focus,
+      catchphrase,
+      block_hours,
+    })),
     sponsor: activeSponsor(sponsors, block),
     context,
     items,

@@ -1,4 +1,4 @@
-# Configurar Supabase para FREQUENCIA
+# Configurar Supabase para La Frequencia
 
 Proyecto obligatorio: **`llhtwmbtpuzjuzijufnl`**
 Región: `us-east-2` · URL: `https://llhtwmbtpuzjuzijufnl.supabase.co`
@@ -33,10 +33,15 @@ este proyecto. Nada de esto toca otro proyecto.
      por route handlers del servidor.
 3. **Project Settings → Database**: si el SQL Editor también falla, restablece
    la contraseña de `postgres`.
-4. **SQL Editor**: pega y ejecuta el contenido completo de
-   `supabase/migrations/0001_init.sql`.
+4. **SQL Editor**: pega y ejecuta, en este orden:
+   - `supabase/migrations/0001_init.sql`
+   - `supabase/migrations/0002_hardening.sql`
+   - `supabase/migrations/0003_submissions.sql`
+   - `supabase/migrations/0004_messages.sql`
 
-El script crea:
+Los cuatro scripts son idempotentes: puedes correrlos más de una vez.
+
+El script base crea:
 
 | Tabla | Para qué |
 | --- | --- |
@@ -48,9 +53,13 @@ El script crea:
 | `artist_stats` | Agregados de plays, oyentes y retención |
 | `voice_segments` | Guiones y audios generados (privado) |
 | `sponsors` | Patrocinios por bloque |
+| `admin_audit` | Auditoría del panel (migración 0002) |
+| `submissions` | Solicitudes de artistas y patrocinios (migración 0003) |
+| `messages` | Dedicatorias de oyentes (migración 0004) |
 
 También crea los buckets públicos `songs` y `voice_segments`, la función
-`increment_song_plays(uuid)` y los jobs de `pg_cron`.
+`increment_song_plays(uuid)`, `refresh_artist_stats()` y los jobs de `pg_cron`
+(contexto, métricas, limpieza de auditoría y retención de solicitudes).
 
 ---
 
@@ -191,8 +200,8 @@ Las voces de ElevenLabs sí se quedan en Supabase Storage
 - RLS activo en todas las tablas.
 - `artists`, `songs`, `hosts`, `sponsors`, `local_context` y `artist_stats`
   tienen lectura pública (son datos de la radio).
-- `listening_sessions` y `voice_segments` **no** tienen políticas para `anon`:
-  solo `service_role` entra.
+- `listening_sessions`, `voice_segments`, `admin_audit` y `submissions` **no**
+  tienen políticas para `anon`: solo `service_role` entra.
 - No hay políticas de escritura para `anon`. Las mutaciones pasan por el panel
   con cookie HMAC o por las edge functions con service role.
 - `increment_song_plays` es `security definer` pero solo `service_role` puede
@@ -223,3 +232,6 @@ order by bucket_id;
 | `generate_host_segment` responde 401 | No enviaste el Bearer service_role | Usa el header completo |
 | El cron no actualiza contexto | Faltan secretos en Vault | Ejecuta los `vault.create_secret` |
 | Error al insertar contexto | `source` fuera del check | Usa `open-meteo+rss`, `cache` o `mock` |
+| Las solicitudes no aparecen en `/admin` | Falta `0003_submissions.sql` | Ejecuta la migración |
+| Las dedicatorias no aparecen en `/admin` | Falta `0004_messages.sql` | Ejecuta la migración |
+| La auditoría está vacía | Falta `0002_hardening.sql` | Ejecuta la migración |

@@ -1,9 +1,13 @@
-import { json } from "@/lib/api";
+import { clientIp, json, tooMany } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { listArtistStats, listArtists, listSongs } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limit = rateLimit(`artists:${clientIp(request)}`, 60, 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfter);
+
   const [artists, songs, stats] = await Promise.all([
     listArtists(true),
     listSongs(true),

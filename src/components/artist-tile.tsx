@@ -1,4 +1,5 @@
 import type { Artist } from "@/lib/types";
+import { CoverArt } from "./cover-art";
 
 function initials(name: string): string {
   return name
@@ -7,12 +8,6 @@ function initials(name: string): string {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
-}
-
-function hash(name: string): number {
-  let value = 0;
-  for (let i = 0; i < name.length; i += 1) value = (value * 31 + name.charCodeAt(i)) | 0;
-  return Math.abs(value);
 }
 
 export function ArtistTile({
@@ -24,30 +19,19 @@ export function ArtistTile({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const name = artist?.name ?? "FREQUENCIA";
-  const h = hash(name);
-  const rotation = (h % 9) - 4;
-  const dimension =
-    size === "lg" ? "text-[clamp(3rem,8vw,6rem)]" : size === "sm" ? "text-3xl" : "text-5xl";
+  const name = artist?.name ?? "La Frequencia";
+  const badge =
+    size === "lg" ? "text-[11px] px-2.5 py-1.5" : size === "sm" ? "text-[9px] px-1.5 py-1" : "text-[10px] px-2 py-1";
 
   return (
-    <div
-      className={`art-tile grid place-items-center border border-line ${className}`}
-      aria-hidden="true"
-    >
+    <div className={`art-tile ${className}`}>
+      <CoverArt name={name} title={`Portada de ${name}`} className="absolute inset-0 h-full w-full" />
       <span
-        className={`display relative z-10 text-paper/90 ${dimension}`}
-        style={{ transform: `rotate(${rotation}deg)` }}
+        className={`absolute left-2 top-2 z-10 border border-paper/30 bg-ink/80 font-mono uppercase leading-none tracking-[0.16em] text-paper ${badge}`}
+        aria-hidden="true"
       >
         {initials(name)}
       </span>
-      <span className="absolute bottom-2 left-2 z-10 font-mono text-[9px] uppercase tracking-[0.18em] text-paper/60">
-        {artist?.genre ?? "Señal"}
-      </span>
-      <span
-        className="absolute right-2 top-2 z-10 h-2 w-2 rounded-full"
-        style={{ background: h % 2 === 0 ? "var(--signal)" : "var(--acid)" }}
-      />
     </div>
   );
 }

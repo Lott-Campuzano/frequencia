@@ -1,4 +1,5 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
+import { logAudit } from "@/lib/audit";
 import { deleteSong, updateSong } from "@/lib/repo";
 import { songPatchSchema, zodMessage } from "@/lib/schemas";
 
@@ -19,7 +20,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const parsed = songPatchSchema.safeParse(body);
   if (!parsed.success) return bad(zodMessage(parsed.error));
 
-  return json(await updateSong(id, parsed.data));
+  const updated = await updateSong(id, parsed.data);
+  await logAudit(request, "update", "song", id, updated.title);
+  return json(updated);
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -28,5 +31,6 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const { id } = await context.params;
   if (!id) return bad("Falta el id.");
   await deleteSong(id);
+  await logAudit(request, "delete", "song", id);
   return json({ ok: true });
 }

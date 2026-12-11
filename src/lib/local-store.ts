@@ -1,13 +1,16 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type {
+  AdminAudit,
   Artist,
   ArtistStat,
   Host,
+  ListenerMessage,
   ListeningSession,
   LocalContext,
   Song,
   Sponsor,
+  Submission,
   VoiceSegment,
 } from "./types";
 import {
@@ -27,6 +30,9 @@ export type LocalDB = {
   voice_segments: VoiceSegment[];
   listening_sessions: ListeningSession[];
   artist_stats: ArtistStat[];
+  admin_audit: AdminAudit[];
+  submissions: Submission[];
+  messages: ListenerMessage[];
 };
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -42,6 +48,9 @@ function seedDB(): LocalDB {
     voice_segments: [],
     listening_sessions: [],
     artist_stats: [],
+    admin_audit: [],
+    submissions: [],
+    messages: [],
   };
 }
 
@@ -84,6 +93,9 @@ function normalize(db: LocalDB): LocalDB {
     voice_segments: db.voice_segments ?? [],
     listening_sessions: db.listening_sessions ?? [],
     artist_stats: db.artist_stats ?? [],
+    admin_audit: db.admin_audit ?? [],
+    submissions: db.submissions ?? [],
+    messages: db.messages ?? [],
   };
 }
 

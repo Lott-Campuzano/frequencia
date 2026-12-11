@@ -1,0 +1,250 @@
+# Mantenimiento de La Frequencia
+
+Guía para que otra persona pueda operar el proyecto sin depender de quien lo
+escribió. Está pensada para el día a día, no para reescribir la app.
+
+---
+
+## 1. Mapa mental
+
+| Pieza | Dónde vive | Qué hace |
+| --- | --- | --- |
+| Sitio público | `src/app/` | Portada, artistas, historia, formularios, legal |
+| Reproductor | `src/hooks/` + `src/components/` | Cola, audio, crossfade, heartbeats |
+| Panel | `src/app/admin` + `src/components/admin` | CRUD de artistas, canciones, locutores, patrocinios, solicitudes y dedicatorias |
+| Datos | `src/lib/repo.ts` | Única puerta a Supabase o al store local |
+| Prompts y voz | `src/lib/segment.ts`, `src/lib/dialogue*.ts` | Segmento de un host y diálogo de dos voces |
+| Audio MP3 | `src/lib/audio-stitch.ts` | Une los turnos de ElevenLabs con pausas/traslapes |
+| Contexto local | `src/lib/local-context.ts` | Clima y noticias |
+| Migraciones | `supabase/migrations/` | Esquema, RLS, cron, solicitudes y mensajes |
+| Edge functions | `supabase/functions/` | Automatización dentro de Supabase |
+
+Regla de oro: **el navegador nunca habla con Supabase**. Todo pasa por Server
+Components o route handlers, y la service role solo existe en el servidor.
+
+---
+
+## 2. Tareas frecuentes
+
+### Agregar un artista
+
+1. `/admin → Artistas → Nuevo`.
+2. Llena nombre, ciudad, estado, género e Instagram.
+3. **Escribe una bio corta real.** Sin `bio_short` el sistema se niega a generar
+   la presentación (409 `MISSING_BIO`) para no inventar datos.
+4. Actívalo.
+
+### Agregar una canción
+
+1. `/admin → Canciones → Nueva`.
+2. Elige artista y título.
+3. Sube el archivo (máx. 40 MB, MP3/WAV/AAC/OGG/FLAC) o pega una URL directa
+   (Cloudflare R2, Supabase Storage, etc.).
+4. Revisa la duración detectada y guarda.
+5. La canción entra a la rotación en la siguiente carga de cola (la semilla
+   cambia cada 10 minutos).
+
+### Cambiar la voz o personalidad de un locutor
+
+1. `/admin → Locutores`.
+2. Edita `personality_prompt`, muletilla o `elevenlabs_voice_id`.
+3. Guarda y usa **Generar segmento de prueba** para confirmar.
+4. Si el Voice ID sigue en `REEMPLAZAR_VOZ_*`, el segmento se marca como demo y
+   suena la cortinilla.
+
+### Ajustar el diálogo de dos voces
+
+1. `/admin → Locutores IA` muestra qué variables faltan y el Voice ID efectivo de
+   cada personaje.
+2. Para cambiar voces sin redeploy, edita el Voice ID del host en
+   `/admin → Locutores`; `locutor_3`/`locutor_4` lo usan como respaldo.
+3. Para cambiar los prompts o el elenco, edita `src/lib/dialogue-prompt.ts` y
+   `src/lib/locutors.ts`; requiere build nuevo.
+4. Prueba `rutina_libre` e `interrupcion_cambio` después de cualquier cambio.
+   Revisa que las risas sigan fonéticas y que no aparezcan acotaciones.
+5. Si cambias el formato de audio de ElevenLabs, revisa `src/lib/audio-stitch.ts`;
+   el empalme actual asume MP3 CBR 44.1 kHz.
+
+### Moderar dedicatorias
+
+1. `/admin → Dedicatorias`.
+2. Elige pendiente, leído, archivado o borrar.
+3. El siguiente pendiente se intenta leer en el corte de voz. Solo pasa a leído
+   cuando el audio real se generó, para no perder mensajes en modo demo.
+4. Revisa el contenido antes de dejarlo pendiente: se lee tal cual en la
+   estación.
+
+### Revisar solicitudes
+
+1. `/admin → Solicitudes`.
+2. Filtra por estado.
+3. Abre una solicitud para ver el mensaje completo y responder por correo.
+4. Cambia el estado a *En revisión*, *Aceptada* o *Rechazada*.
+5. Borra las que sean spam (queda registrado en la auditoría).
+
+### Actualizar el contexto local
+
+1. `/admin → Contexto local → Actualizar contexto`.
+2. En producción, el cron de Supabase lo hace cada 2 horas.
+3. Si Open-Meteo o el RSS fallan, se conserva el último valor válido.
+
+### Recalcular métricas
+
+`/admin → Resumen → Recalcular métricas`. Requiere `0002_hardening.sql`.
+También corre cada 15 minutos por `pg_cron`.
+
+---
+
+## 3. Operación y seguridad
+
+### Contraseña del panel
+
+- `ADMIN_PASSWORD` debe tener 8+ caracteres.
+- `ADMIN_SESSION_SECRET` firma la cookie. Si lo cambias, todas las sesiones se
+  invalidan (la gente tiene que volver a entrar).
+- En producción la cookie es `__Host-fq_admin`, `Secure`, `HttpOnly`,
+  `SameSite=Lax`.
+- El login tiene límite de 8 intentos cada 10 minutos por IP. Si reinicias el
+  servidor, el contador en memoria se reinicia.
+
+### Rotación de secretos
+
+1. Cambia la variable en Vercel (o en `.env`).
+2. Redeploy / reinicia.
+3. Verifica login y envío de correo.
+4. Si rotas la service role de Supabase, actualiza también el secreto de Vault
+   (`service_role_key`) para el cron.
+
+### Respaldos
+
+- Supabase: **Database → Backups**. Confirma que el plan tenga respaldos
+  automáticos.
+- Store local: copia `.data/db.json`, `public/uploads` y `public/voice`.
+- Código: el repositorio es la fuente de verdad.
+
+---
+
+## 4. Base de datos
+
+### Migraciones
+
+Se ejecutan **en orden** en el SQL Editor de Supabase:
+
+1. `0001_init.sql` — tablas, buckets, función de plays, cron de contexto.
+2. `0002_hardening.sql` — auditoría, `refresh_artist_stats`, límites de storage.
+3. `0003_submissions.sql` — tabla `submissions`, índices y retención de 24 meses.
+4. `0004_messages.sql` — tabla `messages` para dedicatorias, índices y RLS.
+
+Todas son idempotentes. Si agregas una migración nueva:
+
+- Nómbrala `0005_...sql`.
+- Usa `create table if not exists`, `create index if not exists` y
+  `do $$ ... exception ... $$` para los cron.
+- Nunca borres datos sin respaldo.
+- Documenta el cambio en este archivo y en `SUPABASE-SETUP.md`.
+
+### Cambiar el esquema
+
+La app tolera tablas ausentes en algunos casos (`listAudit`, `listSubmissions`
+devuelven vacío si la tabla no existe), pero **no** tolera columnas faltantes en
+las tablas principales. Si cambias una columna:
+
+1. Agrega la migración.
+2. Actualiza `src/lib/types.ts`.
+3. Actualiza `src/lib/repo.ts` y los esquemas Zod.
+4. Corre `pnpm typecheck` y prueba el panel.
+
+---
+
+## 5. Contenido editorial
+
+- **Historia:** `src/app/historia/page.tsx`. La historia de los locutores es
+  ficción declarada; no la presentes como real.
+- **Datos del sitio:** `src/lib/site.ts` (correo público, GitHub, fecha legal,
+  origen).
+- **Legal:** `src/app/legal/*` y `src/components/legal-layout.tsx`. Ver
+  [`LEGAL-MANTENIMIENTO.md`](./LEGAL-MANTENIMIENTO.md).
+- **Locutores:** se editan en la base desde `/admin`, no en el código.
+- **Patrocinios:** se editan en `/admin`, no en el código.
+
+No agregues datos inventados de artistas, ciudades o cifras de audiencia. Si no
+hay dato, se muestra “—”.
+
+---
+
+## 6. Diagnóstico
+
+### La radio no suena
+
+1. Revisa `/api/health`.
+2. Confirma que hay canciones activas en `/admin → Canciones`.
+3. Revisa la consola del navegador y la pestaña Network.
+4. En modo local, confirma que existen los archivos en `public/audio` o
+   `public/uploads`.
+
+### La voz no suena
+
+1. ¿El Voice ID sigue en `REEMPLAZAR_VOZ_*`? → modo demo.
+2. ¿Falta `ELEVENLABS_API_KEY`? → modo demo.
+3. ¿El artista tiene `bio_short`? → si no, el segmento se salta.
+4. Revisa `voice_segments` en el panel.
+
+### El panel dice `Local` con Supabase configurado
+
+- Falta una de las dos variables.
+- Hay espacios o comillas en el valor.
+- No reiniciaste el servidor / no redeployaste.
+
+### Error de correo en solicitudes
+
+- `RESEND_API_KEY` inválida.
+- `SUBMISSIONS_FROM` no verificado.
+- `SUBMISSIONS_EMAIL` vacío.
+- Resend rechazó el envío (revisa logs de Vercel).
+
+La solicitud se guarda igual; solo falla la notificación.
+
+### El cron no corre
+
+```sql
+select jobid, jobname, schedule, active from cron.job;
+select status, return_message, start_time
+from cron.job_run_details
+order by start_time desc
+limit 10;
+```
+
+Si falta `project_url` o `service_role_key` en Vault, las funciones responden
+401. No rompe la app, pero el contexto no se actualiza.
+
+---
+
+## 7. Pruebas antes de publicar
+
+```bash
+pnpm typecheck
+pnpm build
+pnpm start
+```
+
+Luego revisa a mano:
+
+- `/` suena y cambia de canción.
+- `/artistas` muestra datos reales.
+- `/historia`, `/participa`, `/patrocinios`, `/legal` cargan.
+- `/admin` entra con la contraseña.
+- Crear/editar/borrar un artista.
+- Subir una canción.
+- Generar un segmento de prueba.
+- Enviar una solicitud y verla en el panel.
+
+---
+
+## 8. Qué no tocar sin entender
+
+- `src/lib/radio.ts` — horarios, bloques y selección de cola.
+- `src/lib/repo.ts` — no mezcles Supabase y local en el mismo flujo.
+- `supabase/migrations/` — nunca edites una migración ya aplicada; agrega otra.
+- `src/lib/auth.ts` — cookies, HMAC y mismo origen.
+- `src/lib/rate-limit.ts` — límites en memoria; si cambias a multi-instancia,
+  necesitas un backend compartido (Redis/Upstash) para que sea real.

@@ -17,6 +17,12 @@ export type Host = {
   block_hours: string;
 };
 
+/** Datos de host seguros para el cliente: sin Voice IDs ni prompts internos. */
+export type HostSummary = Pick<
+  Host,
+  "id" | "name" | "genre_focus" | "catchphrase" | "block_hours"
+>;
+
 export type Artist = {
   id: string;
   name: string;
@@ -89,6 +95,42 @@ export type ArtistStat = {
   retention_percent: number;
 };
 
+export type AdminAudit = {
+  id: string;
+  created_at: string;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  detail: string | null;
+  ip: string | null;
+};
+
+export const SUBMISSION_KINDS = ["artist", "sponsor"] as const;
+export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
+
+export const SUBMISSION_STATUSES = ["new", "reviewing", "accepted", "rejected"] as const;
+export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
+
+/**
+ * Solicitud enviada desde los formularios públicos (artistas o patrocinios).
+ * Se guarda en Supabase o en el store local y, si hay Resend configurado,
+ * se avisa por correo al equipo. Nunca se publica automáticamente.
+ */
+export type Submission = {
+  id: string;
+  created_at: string;
+  kind: SubmissionKind;
+  name: string;
+  email: string;
+  phone: string | null;
+  city: string | null;
+  links: string | null;
+  message: string;
+  status: SubmissionStatus;
+  source: string | null;
+  ip: string | null;
+};
+
 export type RadioBlock = {
   host: Host;
   key: "manana" | "tarde" | "atardecer" | "noche";
@@ -96,6 +138,9 @@ export type RadioBlock = {
   starts: string;
   ends: string;
 };
+
+/** Bloque tal como viaja al navegador: sin prompts ni Voice IDs del host. */
+export type PublicBlock = Omit<RadioBlock, "host"> & { host: HostSummary };
 
 export type QueueItem =
   | {
@@ -122,6 +167,86 @@ export type SegmentResult = {
   missingBio?: boolean;
 };
 
+/* ------------------------- LOCUTORES DINÁMICOS ------------------------- */
+
+export const DIALOGUE_LOCUTOR_IDS = [
+  "locutor_1",
+  "locutor_2",
+  "locutor_3",
+  "locutor_4",
+] as const;
+export type DialogueLocutorId = (typeof DIALOGUE_LOCUTOR_IDS)[number];
+
+export const DIALOGUE_MODES = ["rutina_libre", "interrupcion_cambio"] as const;
+export type DialogueMode = (typeof DIALOGUE_MODES)[number];
+
+/** Un turno hablado ya optimizado para TTS. */
+export type DialogueTurn = {
+  locutor_id: DialogueLocutorId;
+  /** Texto con risas fonéticas, pausas y guiones; sin acotaciones tipo [se ríe]. */
+  texto_tts: string;
+  /** Silencio antes del turno. Negativo = se recorta el inicio para interrumpir. */
+  pausa_previa_ms: number;
+  /** Clip individual del turno, útil para revisar risas y cortes en el panel. */
+  audio_url?: string | null;
+  duration_sec?: number;
+};
+
+/** Salida estructurada que devuelve OpenAI. */
+export type DialogueScript = {
+  tipo_bloque: DialogueMode;
+  turnos: DialogueTurn[];
+};
+
+export type DialogueLocutor = {
+  id: DialogueLocutorId;
+  name: string;
+  voiceId: string;
+  stability: number;
+  similarityBoost: number;
+  style: number;
+  voiceConfigured: boolean;
+  /** Descripción corta para el panel; no se manda completa al modelo. */
+  personality: string;
+};
+
+export type DialogueResult = {
+  id: string;
+  tipo_bloque: DialogueMode;
+  /** live = audio real de ElevenLabs; demo = cortinilla de la estación. */
+  mode: "live" | "demo";
+  /** live = guion generado por modelo; demo = guion local de respaldo. */
+  script_mode: "live" | "demo";
+  provider: "openai" | "lmstudio" | "demo";
+  audioUrl: string | null;
+  duration_sec: number;
+  text: string;
+  turns: DialogueTurn[];
+  locutors: DialogueLocutor[];
+  incoming: DialogueLocutorId | null;
+  outgoing: DialogueLocutorId | null;
+  notice: string | null;
+};
+
+/* ------------------------- MENSAJES DE OYENTES ------------------------- */
+
+export const MESSAGE_STATUSES = ["pending", "read", "archived"] as const;
+export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
+
+/**
+ * Dedicatoria o mensaje que un oyente manda a la cabina. Se modera en el panel
+ * y los locutores pueden leerla en voz alta en el siguiente corte.
+ */
+export type ListenerMessage = {
+  id: string;
+  created_at: string;
+  name: string | null;
+  message: string;
+  status: MessageStatus;
+  source: string | null;
+  ip: string | null;
+};
+
 export type AdminData = {
   hosts: Host[];
   artists: Artist[];
@@ -131,5 +256,8 @@ export type AdminData = {
   stats: ArtistStat[];
   segments: VoiceSegment[];
   sessions: { active: number; totalToday: number; cities: { city: string; count: number }[] };
+  audit: AdminAudit[];
+  submissions: Submission[];
+  messages: ListenerMessage[];
   mode: "supabase" | "local";
 };

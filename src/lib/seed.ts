@@ -87,7 +87,7 @@ export const SEED_ARTISTS: SeedArtist[] = [
   }),
   artist(3, {
     name: "Kanto Reyes",
-    city: "Nezahualcóyotl",
+    city: "San José Tenería",
     state: "Estado de México",
     genre: "Rock",
     bio_short:
@@ -192,7 +192,7 @@ export const SEED_SONGS: Song[] = [
   song(12, 4, "Pan de Ayer", "regional-demo.wav", "Folk", 249),
   song(13, 9, "Tardeada en Amey", "regional-demo.wav", "Regional Mexicano", 489),
   song(14, 9, "Acordeón Prestado", "regional-demo.wav", "Regional Mexicano", 312),
-  song(15, 5, "Drop en Neza", "edm-demo.wav", "EDM", 731),
+  song(15, 5, "Drop en Tenería", "edm-demo.wav", "EDM", 731),
   song(16, 5, "Periférico Bass", "edm-demo.wav", "EDM", 604),
   song(17, 7, "Cocina de la Abuela", "alternativo-demo.wav", "Alternativo", 337),
   song(18, 7, "Eco de los Primos", "alternativo-demo.wav", "Alternativo", 266),
@@ -247,9 +247,9 @@ export const SEED_CONTEXT: LocalContext = {
   weather_condition: "Parcialmente nublado",
   weather_tip: "Lleva suéter: la noche se pone fresca.",
   local_news:
-    "Vecinos de Nezahualcóyotl arrancan una jornada de reforestación en el Parque del Sol",
-  local_event: "Tardeada vecinal en la Explanada Municipal, sábado 18:00",
-  city_focus: "Nezahualcóyotl",
+    "Bandas y talleristas de la zona preparan una jornada musical en San José Tenería",
+  local_event: "Tardeada vecinal en el jardín principal, sábado 18:00",
+  city_focus: "San José Tenería",
   source: "mock",
 };
 

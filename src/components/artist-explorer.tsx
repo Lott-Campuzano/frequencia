@@ -93,14 +93,15 @@ export function ArtistExplorer({ entries }: { entries: Entry[] }) {
         </div>
       ) : (
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((entry) => (
-            <ArtistCard
-              key={entry.artist.id}
-              artist={entry.artist}
-              plays={entry.plays}
-              retention={entry.retention}
-              songs={entry.songs}
-            />
+          {filtered.map((entry, index) => (
+            <div key={entry.artist.id} className={index % 7 === 0 ? "lg:col-span-2" : ""}>
+              <ArtistCard
+                artist={entry.artist}
+                plays={entry.plays}
+                retention={entry.retention}
+                songs={entry.songs}
+              />
+            </div>
           ))}
         </div>
       )}

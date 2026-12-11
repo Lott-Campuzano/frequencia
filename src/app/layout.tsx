@@ -6,17 +6,17 @@ import { SiteFooter } from "@/components/site-footer";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "FREQUENCIA 140.1 — Radio musical desde Neza",
-    template: "%s · FREQUENCIA 140.1",
+    default: "La Frequencia — Radio musical desde San José Tenería",
+    template: "%s · La Frequencia",
   },
   description:
-    "Radio musical automatizada desde Nezahualcóyotl. Artistas locales, cuatro hosts sintéticos y una voz cada tres canciones. Sin programas en vivo.",
-  applicationName: "FREQUENCIA",
-  keywords: ["radio", "Nezahualcóyotl", "música local", "radio online", "FREQUENCIA"],
+    "La Frequencia (La Freq): radio musical automatizada desde San José Tenería, Estado de México, para exponer la escena musical local. Cuatro locutores sintéticos, su propio mixtape y una voz cada tres canciones.",
+  applicationName: "La Frequencia",
+  keywords: ["radio", "San José Tenería", "Tenancingo", "música local", "radio online", "La Frequencia", "La Freq"],
   icons: { icon: "/favicon.svg" },
   openGraph: {
-    title: "FREQUENCIA 140.1",
-    description: "La señal de Neza. Música local, hosts sintéticos, cero programas en vivo.",
+    title: "La Frequencia",
+    description: "Cuatro locutores sintéticos y su propio mixtape. Música local, cero programas en vivo.",
     type: "website",
     locale: "es_MX",
   },

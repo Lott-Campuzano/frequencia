@@ -2,16 +2,21 @@ import { randomUUID } from "node:crypto";
 import { mutateDB, readDB } from "./local-store";
 import { serverSupabase } from "./supabase";
 import type {
+  AdminAudit,
   AdminData,
   Artist,
   ArtistStat,
   Host,
   HostId,
   ListeningSession,
+  ListenerMessage,
   LocalContext,
+  MessageStatus,
   Song,
   SongWithArtist,
   Sponsor,
+  Submission,
+  SubmissionStatus,
   VoiceSegment,
 } from "./types";
 
@@ -119,6 +124,16 @@ export async function listSegments(limit = 24): Promise<VoiceSegment[]> {
 }
 
 export async function listArtistStats(): Promise<ArtistStat[]> {
+  const client = sb();
+  if (client) {
+    const { data, error } = await client
+      .from("artist_stats")
+      .select("*")
+      .order("plays", { ascending: false });
+    if (!error && data && data.length > 0) return data as ArtistStat[];
+    // Si la migración 0002 aún no corrió, caemos al cálculo en memoria.
+  }
+
   const [artists, songs, sessions] = await Promise.all([
     listArtists(true),
     listSongs(true),
@@ -142,6 +157,36 @@ export async function listArtistStats(): Promise<ArtistStat[]> {
     .sort((a, b) => b.plays - a.plays);
 }
 
+export async function listAudit(limit = 20): Promise<AdminAudit[]> {
+  const client = sb();
+  if (!client) {
+    return readDB((db) => [...db.admin_audit].sort(byNewest).slice(0, limit));
+  }
+  const { data, error } = await client
+    .from("admin_audit")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  // La tabla llega con la migración 0002. Si aún no está, el panel no se rompe.
+  if (error) return [];
+  return (data ?? []) as AdminAudit[];
+}
+
+export async function listSubmissions(limit = 100): Promise<Submission[]> {
+  const client = sb();
+  if (!client) {
+    return readDB((db) => [...db.submissions].sort(byNewest).slice(0, limit));
+  }
+  const { data, error } = await client
+    .from("submissions")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  // La tabla llega con la migración 0003. Si aún no está, el panel sigue vivo.
+  if (error) return [];
+  return (data ?? []) as Submission[];
+}
+
 export async function listSessions(): Promise<ListeningSession[]> {
   const client = sb();
   if (!client) return readDB((db) => db.listening_sessions);
@@ -159,7 +204,7 @@ function isRecent(iso: string, seconds: number): boolean {
 }
 
 export async function getAdminData(): Promise<AdminData> {
-  const [hosts, artists, songs, sponsors, context, stats, segments, sessions] =
+  const [hosts, artists, songs, sponsors, context, stats, segments, sessions, audit, submissions, messages] =
     await Promise.all([
       listHosts(),
       listArtists(true),
@@ -169,6 +214,9 @@ export async function getAdminData(): Promise<AdminData> {
       listArtistStats(),
       listSegments(12),
       listSessions(),
+      listAudit(20),
+      listSubmissions(100),
+      listMessages(100),
     ]);
 
   const now = Date.now();
@@ -200,6 +248,9 @@ export async function getAdminData(): Promise<AdminData> {
         .sort((a, b) => b.count - a.count)
         .slice(0, 6),
     },
+    audit,
+    submissions,
+    messages,
     mode: clientMode(),
   };
 }
@@ -432,6 +483,176 @@ export async function insertSegment(segment: VoiceSegment): Promise<VoiceSegment
   const { data, error } = await client.from("voice_segments").insert(segment).select().single();
   if (error) fail("No se pudo guardar el segmento", error);
   return data as VoiceSegment;
+}
+
+export async function refreshArtistStats(): Promise<void> {
+  const client = sb();
+  if (!client) {
+    await listArtistStats();
+    return;
+  }
+  const { error } = await client.rpc("refresh_artist_stats");
+  if (error) fail("No se pudieron recalcular las métricas", error);
+}
+
+export async function insertAudit(
+  input: Omit<AdminAudit, "id" | "created_at">,
+): Promise<void> {
+  const client = sb();
+  const row: AdminAudit = {
+    id: randomUUID(),
+    created_at: new Date().toISOString(),
+    ...input,
+  };
+  if (!client) {
+    await mutateDB((db) => {
+      db.admin_audit.unshift(row);
+      db.admin_audit = db.admin_audit.slice(0, 200);
+    });
+    return;
+  }
+  const { error } = await client.from("admin_audit").insert(row);
+  if (error) throw new Error(`No se pudo registrar la auditoría: ${error.message}`);
+}
+
+export type SubmissionInput = {
+  kind: Submission["kind"];
+  name: string;
+  email: string;
+  phone: string | null;
+  city: string | null;
+  links: string | null;
+  message: string;
+  source: string | null;
+  ip: string | null;
+};
+
+export async function createSubmission(input: SubmissionInput): Promise<Submission> {
+  const client = sb();
+  const row: Submission = {
+    id: randomUUID(),
+    created_at: new Date().toISOString(),
+    status: "new",
+    ...input,
+  };
+  if (!client) {
+    return mutateDB((db) => {
+      db.submissions.unshift(row);
+      db.submissions = db.submissions.slice(0, 500);
+      return row;
+    });
+  }
+  const { data, error } = await client.from("submissions").insert(row).select().single();
+  if (error) fail("No se pudo guardar la solicitud", error);
+  return data as Submission;
+}
+
+export async function updateSubmissionStatus(
+  id: string,
+  status: SubmissionStatus,
+): Promise<void> {
+  const client = sb();
+  if (!client) {
+    await mutateDB((db) => {
+      const found = db.submissions.find((s) => s.id === id);
+      if (found) found.status = status;
+    });
+    return;
+  }
+  const { error } = await client.from("submissions").update({ status }).eq("id", id);
+  if (error) fail("No se pudo actualizar la solicitud", error);
+}
+
+export async function deleteSubmission(id: string): Promise<void> {
+  const client = sb();
+  if (!client) {
+    await mutateDB((db) => {
+      db.submissions = db.submissions.filter((s) => s.id !== id);
+    });
+    return;
+  }
+  const { error } = await client.from("submissions").delete().eq("id", id);
+  if (error) fail("No se pudo eliminar la solicitud", error);
+}
+
+/* ---------------------- MENSAJES / DEDICATORIAS ---------------------- */
+
+export async function listMessages(limit = 100): Promise<ListenerMessage[]> {
+  const client = sb();
+  if (!client) {
+    return readDB((db) =>
+      [...(db.messages ?? [])].sort(byNewest).slice(0, limit),
+    );
+  }
+  const { data, error } = await client
+    .from("messages")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  // La tabla llega con la migración 0004. Si aún no está, el panel sigue vivo.
+  if (error) return [];
+  return (data ?? []) as ListenerMessage[];
+}
+
+export type MessageInput = {
+  name: string | null;
+  message: string;
+  source: string | null;
+  ip: string | null;
+};
+
+export async function createMessage(input: MessageInput): Promise<ListenerMessage> {
+  const client = sb();
+  const row: ListenerMessage = {
+    id: randomUUID(),
+    created_at: new Date().toISOString(),
+    status: "pending",
+    ...input,
+  };
+  if (!client) {
+    return mutateDB((db) => {
+      db.messages = db.messages ?? [];
+      db.messages.unshift(row);
+      db.messages = db.messages.slice(0, 500);
+      return row;
+    });
+  }
+  const { data, error } = await client.from("messages").insert(row).select().single();
+  if (error) fail("No se pudo guardar el mensaje", error);
+  return data as ListenerMessage;
+}
+
+export async function nextPendingMessage(): Promise<ListenerMessage | null> {
+  const messages = await listMessages(100);
+  return messages.find((item) => item.status === "pending") ?? null;
+}
+
+export async function updateMessageStatus(
+  id: string,
+  status: MessageStatus,
+): Promise<void> {
+  const client = sb();
+  if (!client) {
+    await mutateDB((db) => {
+      const found = (db.messages ?? []).find((item) => item.id === id);
+      if (found) found.status = status;
+    });
+    return;
+  }
+  const { error } = await client.from("messages").update({ status }).eq("id", id);
+  if (error) fail("No se pudo actualizar el mensaje", error);
+}
+
+export async function deleteMessage(id: string): Promise<void> {
+  const client = sb();
+  if (!client) {
+    await mutateDB((db) => {
+      db.messages = (db.messages ?? []).filter((item) => item.id !== id);
+    });
+    return;
+  }
+  const { error } = await client.from("messages").delete().eq("id", id);
+  if (error) fail("No se pudo eliminar el mensaje", error);
 }
 
 export async function touchSession(session: ListeningSession): Promise<void> {

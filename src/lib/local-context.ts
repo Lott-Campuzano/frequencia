@@ -2,10 +2,10 @@ import type { LocalContext } from "./types";
 import { getLatestContext, insertContext } from "./repo";
 
 const DEFAULT_WEATHER =
-  "https://api.open-meteo.com/v1/forecast?latitude=19.40&longitude=-98.99&current=temperature_2m,precipitation,weather_code&timezone=America%2FMexico_City";
+  "https://api.open-meteo.com/v1/forecast?latitude=18.96&longitude=-99.59&current=temperature_2m,precipitation,weather_code&timezone=America%2FMexico_City";
 
 const DEFAULT_NEWS =
-  "https://news.google.com/rss/search?q=Nezahualc%C3%B3yotl+OR+Ecatepec+OR+Chimalhuac%C3%A1n&hl=es-419&gl=MX&ceid=MX:es-419";
+  "https://news.google.com/rss/search?q=Tenancingo+OR+%22San+Jos%C3%A9+Tener%C3%ADa%22+OR+%22Estado+de+M%C3%A9xico%22&hl=es-419&gl=MX&ceid=MX:es-419";
 
 const WMO: Record<number, { condition: string; tip: string }> = {
   0: { condition: "Cielo despejado", tip: "Hay sol: si vas a caminar, lleva agua." },
@@ -139,7 +139,7 @@ export async function refreshLocalContext(): Promise<ContextRefreshResult> {
     weather_tip: weather?.tip ?? latest?.weather_tip ?? null,
     local_news: news ?? latest?.local_news ?? null,
     local_event: latest?.local_event ?? null,
-    city_focus: latest?.city_focus ?? "Nezahualcóyotl",
+    city_focus: latest?.city_focus ?? "San José Tenería",
     source: weatherOk && newsOk ? "open-meteo+rss" : "cache",
   };
 

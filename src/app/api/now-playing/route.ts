@@ -1,11 +1,15 @@
-import { json } from "@/lib/api";
+import { clientIp, json, tooMany } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 import { getLatestContext, listHosts, listSongs, listSponsors } from "@/lib/repo";
-import { activeSponsor, mexicoClock, mexicoDate, resolveBlock } from "@/lib/radio";
+import { activeSponsor, mexicoClock, mexicoDate, publicBlock, resolveBlock } from "@/lib/radio";
 import { dataMode } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const limit = rateLimit(`now:${clientIp(request)}`, 120, 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfter);
+
   const [hosts, songs, context, sponsors] = await Promise.all([
     listHosts(),
     listSongs(true),
@@ -20,11 +24,11 @@ export async function GET() {
     : null;
 
   return json({
-    station: "FREQUENCIA 140.1",
-    city: "Nezahualcóyotl",
+    station: "La Frequencia",
+    city: "San José Tenería",
     clock: mexicoClock(),
     date: mexicoDate(),
-    block,
+    block: publicBlock(block),
     nowPlaying: pick,
     sponsor: activeSponsor(sponsors, block),
     context,

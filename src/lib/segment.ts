@@ -1,5 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { getHost, getLatestContext, insertSegment, listHosts, listSongs, listSponsors } from "./repo";
+import {
+  getHost,
+  getLatestContext,
+  insertSegment,
+  listHosts,
+  listSongs,
+  listSponsors,
+  nextPendingMessage,
+  updateMessageStatus,
+} from "./repo";
 import { activeSponsor, buildQueue, resolveBlock, hostRotationSeed } from "./radio";
 import { generateScript, synthesizeVoice } from "./ai";
 import type { HostId, SegmentResult, SongWithArtist } from "./types";
@@ -23,11 +32,12 @@ export async function generateSegment(options: {
   nextSongId?: string;
   previousSongId?: string;
 }): Promise<SegmentResult> {
-  const [hosts, songs, context, sponsors] = await Promise.all([
+  const [hosts, songs, context, sponsors, listenerMessage] = await Promise.all([
     listHosts(),
     listSongs(true),
     getLatestContext(),
     listSponsors(),
+    nextPendingMessage(),
   ]);
 
   if (!hosts.length) throw new Error("No hay hosts configurados.");
@@ -62,6 +72,9 @@ export async function generateSegment(options: {
     sponsor,
     block: blockForHost,
     minuteSeed: new Date().getMinutes(),
+    listenerMessage: listenerMessage
+      ? { name: listenerMessage.name, message: listenerMessage.message }
+      : null,
   };
 
   const script = await generateScript(input);
@@ -81,6 +94,12 @@ export async function generateSegment(options: {
   };
 
   await insertSegment(segment);
+
+  // El mensaje se marca leído solo si el guion lo pudo mencionar (modelo real),
+  // para que un fallback demo no se lo coma sin leerlo al aire.
+  if (listenerMessage && script.mode === "live") {
+    await updateMessageStatus(listenerMessage.id, "read").catch(() => undefined);
+  }
 
   return {
     id: segment.id,

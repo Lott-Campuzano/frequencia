@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Panel de control",
-  description: "Administración de artistas, canciones, hosts y patrocinios de FREQUENCIA.",
+  description: "Administración de artistas, canciones, locutores y patrocinios de La Frequencia.",
   robots: { index: false, follow: false },
 };
 

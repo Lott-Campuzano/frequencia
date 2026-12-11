@@ -1,5 +1,6 @@
-import { ADMIN_COOKIE, adminConfigured, cookieOptions, createToken, loginAllowed, resetLoginAttempts, verifyPassword } from "@/lib/auth";
+import { adminConfigured, adminCookieName, cookieOptions, createToken, loginAllowed, resetLoginAttempts, verifyPassword } from "@/lib/auth";
 import { bad, clientIp, json, readJson } from "@/lib/api";
+import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
 
   resetLoginAttempts(ip);
   const { token, maxAge } = createToken();
+  await logAudit(request, "login", "admin");
   const response = json({ ok: true });
-  response.cookies.set(ADMIN_COOKIE, token, cookieOptions(maxAge));
+  response.cookies.set(adminCookieName(), token, cookieOptions(maxAge));
   return response;
 }

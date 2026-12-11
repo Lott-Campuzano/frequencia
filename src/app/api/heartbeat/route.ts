@@ -1,4 +1,6 @@
-import { bad, json, readJson } from "@/lib/api";
+import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
+import { sameOrigin } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { incrementPlays, touchSession } from "@/lib/repo";
 import { heartbeatSchema, zodMessage } from "@/lib/schemas";
 
@@ -7,6 +9,11 @@ export const dynamic = "force-dynamic";
 const playMarks = new Map<string, number>();
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return bad("Origen no permitido.", 403);
+
+  const ipLimit = rateLimit(`heartbeat:ip:${clientIp(request)}`, 240, 60_000);
+  if (!ipLimit.ok) return tooMany(ipLimit.retryAfter);
+
   let body: unknown;
   try {
     body = await readJson(request);
@@ -17,6 +24,9 @@ export async function POST(request: Request) {
   const parsed = heartbeatSchema.safeParse(body);
   if (!parsed.success) return bad(zodMessage(parsed.error));
   const data = parsed.data;
+
+  const sessionLimit = rateLimit(`heartbeat:session:${data.sessionId}`, 12, 60_000);
+  if (!sessionLimit.ok) return tooMany(sessionLimit.retryAfter);
 
   try {
     await touchSession({

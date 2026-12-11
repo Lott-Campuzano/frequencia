@@ -13,39 +13,36 @@ export function ArtistCard({
   songs: number;
 }) {
   return (
-    <article className="group flex flex-col border border-line bg-surface transition-colors hover:border-paper/50">
-      <ArtistTile artist={artist} className="aspect-[16/10] w-full" />
+    <article className="group flex flex-col border border-line bg-surface transition-colors hover:border-line-strong">
+      <ArtistTile artist={artist} className="aspect-[4/3] w-full" />
       <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-3">
-          <h3 className="display text-2xl leading-none">{artist.name}</h3>
-          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-            {plays.toLocaleString("es-MX")} plays
-          </span>
-        </div>
-        <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-signal">
+        <h3 className="display text-[clamp(1.8rem,3vw,2.5rem)] leading-[0.88]">{artist.name}</h3>
+        <p className="meta mt-2 text-signal">
           {artist.city}, {artist.state}
         </p>
-        <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+        <p className="meta mt-1.5">
           {artist.genre} · {songs} {songs === 1 ? "rola" : "rolas"}
         </p>
         <p className="mt-3 line-clamp-2 text-pretty text-sm leading-relaxed text-muted">
           {artist.bio_short ?? "Falta bio_short: no se puede presentar al aire."}
         </p>
 
-        <div className="mt-auto pt-4">
-          <div className="flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.12em] text-muted">
-            <span>Retención</span>
-            <span className="text-paper">{retention}%</span>
+        <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
+          <div>
+            <p className="display text-3xl leading-none">{plays.toLocaleString("es-MX")}</p>
+            <p className="meta mt-1">plays</p>
           </div>
-          <div className="mt-1.5 h-1 w-full bg-line">
-            <div className="h-full bg-acid" style={{ width: `${retention}%` }} />
+          <div className="text-right">
+            <p className="display text-3xl leading-none text-acid">{retention}%</p>
+            <p className="meta mt-1">retención</p>
           </div>
-          {artist.instagram ? (
-            <p className="mt-3 font-mono text-[10px] tracking-[0.08em] text-muted">
-              {artist.instagram}
-            </p>
-          ) : null}
         </div>
+
+        {artist.instagram ? (
+          <p className="mt-3 truncate font-mono text-[10px] tracking-[0.06em] text-muted">
+            {artist.instagram}
+          </p>
+        ) : null}
       </div>
     </article>
   );

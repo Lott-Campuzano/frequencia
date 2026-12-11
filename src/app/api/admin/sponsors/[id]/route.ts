@@ -1,4 +1,5 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
+import { logAudit } from "@/lib/audit";
 import { deleteSponsor, updateSponsor } from "@/lib/repo";
 import { sponsorPatchSchema, zodMessage } from "@/lib/schemas";
 
@@ -18,7 +19,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   }
   const parsed = sponsorPatchSchema.safeParse(body);
   if (!parsed.success) return bad(zodMessage(parsed.error));
-  return json(await updateSponsor(id, parsed.data));
+  const updated = await updateSponsor(id, parsed.data);
+  await logAudit(request, "update", "sponsor", id, updated.name);
+  return json(updated);
 }
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -27,5 +30,6 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const { id } = await context.params;
   if (!id) return bad("Falta el id.");
   await deleteSponsor(id);
+  await logAudit(request, "delete", "sponsor", id);
   return json({ ok: true });
 }
