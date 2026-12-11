@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { WarningIcon } from "./icons";
 
-type Kind = "artist" | "sponsor";
+type Kind = "artist" | "sponsor" | "talent";
 
 const COPY = {
   artist: {
     name: "Nombre o proyecto",
     namePlaceholder: "Cómo te llamas o cómo firmas",
+    linksLabel: "Enlaces a tu música",
+    linksPlaceholder: "Spotify, YouTube, Instagram, Bandcamp…",
     message: "Cuéntanos sobre tu música",
     messagePlaceholder: "Género, cuántas rolas tienes y una bio corta real…",
     submit: "Enviar solicitud",
@@ -20,12 +22,28 @@ const COPY = {
   sponsor: {
     name: "Nombre del negocio",
     namePlaceholder: "Ej. Café Tepetl",
-    message: "Qué bloque y mensaje te interesan",
+    linksLabel: "Sitio web o redes",
+    linksPlaceholder: "Sitio web, Instagram, Facebook…",
+    message: "Qué horario y mensaje te interesan",
     messagePlaceholder: "Cuéntanos brevemente de tu negocio y en qué horario te gustaría salir…",
     submit: "Enviar propuesta",
     source: "/patrocinios",
     successTitle: "Propuesta guardada",
     successBody: "Recibimos tu mensaje y te respondemos al correo que dejaste.",
+  },
+  talent: {
+    name: "Tu nombre o alias",
+    namePlaceholder: "Ej. Ana, @tuusuario…",
+    linksLabel: "GitHub, portafolio o redes (opcional)",
+    linksPlaceholder: "GitHub, Behance, Figma, LinkedIn, Instagram…",
+    message: "En qué te gustaría ayudar",
+    messagePlaceholder:
+      "Cuéntanos brevemente qué sabes hacer, qué quieres aprender o qué parte del proyecto te llama la atención…",
+    submit: "Postularme",
+    source: "/anuncios",
+    successTitle: "Postulación recibida",
+    successBody:
+      "Gracias por querer sumarte. Revisamos tu mensaje y te escribimos al correo que dejaste.",
   },
 } as const;
 
@@ -35,6 +53,7 @@ type FormState = {
   phone: string;
   city: string;
   links: string;
+  role: string;
   message: string;
   consent: boolean;
   website: string;
@@ -46,21 +65,40 @@ const EMPTY: FormState = {
   phone: "",
   city: "",
   links: "",
+  role: "",
   message: "",
   consent: false,
   website: "",
 };
 
 /**
- * Formulario compartido para /participa y /patrocinios.
+ * Formulario compartido para /participa, /patrocinios y /anuncios.
  * Envía a POST /api/submissions → guarda en Supabase (public.submissions) o store local.
  */
-export function SubmissionForm({ kind }: { kind: Kind }) {
+export function SubmissionForm({
+  kind,
+  selectedRole,
+  roleOptions,
+}: {
+  kind: Kind;
+  selectedRole?: string;
+  roleOptions?: readonly string[];
+}) {
   const copy = COPY[kind];
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(() => ({
+    ...EMPTY,
+    role: selectedRole ?? roleOptions?.[0] ?? "",
+  }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (selectedRole) {
+      setForm((prev) => ({ ...prev, role: selectedRole }));
+      setDone(false);
+    }
+  }, [selectedRole]);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -71,6 +109,11 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
     setBusy(true);
     setError(null);
     try {
+      const composedMessage =
+        kind === "talent" && form.role
+          ? `[Rol: ${form.role}]\n\n${form.message.trim()}`
+          : form.message;
+
       const response = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -81,7 +124,7 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
           phone: form.phone,
           city: form.city,
           links: form.links,
-          message: form.message,
+          message: composedMessage,
           consent: form.consent,
           website: form.website,
           source: copy.source,
@@ -90,7 +133,7 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) throw new Error(data.error ?? "No se pudo enviar.");
       setDone(true);
-      setForm(EMPTY);
+      setForm({ ...EMPTY, role: selectedRole ?? roleOptions?.[0] ?? "" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo enviar.");
     } finally {
@@ -128,6 +171,27 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
+        {kind === "talent" && roleOptions && roleOptions.length > 0 ? (
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-xs font-medium text-paper-dim">
+              Área en la que te gustaría colaborar *
+            </span>
+            <select
+              className="field"
+              value={form.role}
+              onChange={(event) => update("role", event.target.value)}
+              required
+            >
+              {roleOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+              <option value="Otro perfil / propuesta abierta">Otro perfil / propuesta abierta</option>
+            </select>
+          </label>
+        ) : null}
+
         <label className="block">
           <span className="mb-1.5 block text-xs font-medium text-paper-dim">{copy.name} *</span>
           <input
@@ -137,7 +201,7 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
             placeholder={copy.namePlaceholder}
             required
             maxLength={120}
-            autoComplete={kind === "artist" ? "name" : "organization"}
+            autoComplete={kind === "sponsor" ? "organization" : "name"}
           />
         </label>
 
@@ -176,7 +240,7 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
             className="field"
             value={form.city}
             onChange={(event) => update("city", event.target.value)}
-            placeholder="San José Tenería, Tenancingo…"
+            placeholder="Ciudad o país"
             required={kind === "artist"}
             maxLength={80}
             autoComplete="address-level2"
@@ -185,13 +249,13 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
 
         <label className="block sm:col-span-2">
           <span className="mb-1.5 block text-xs font-medium text-paper-dim">
-            {kind === "artist" ? "Enlaces a tu música" : "Sitio web o redes"}
+            {copy.linksLabel}
           </span>
           <input
             className="field"
             value={form.links}
             onChange={(event) => update("links", event.target.value)}
-            placeholder="Spotify, YouTube, Instagram, Bandcamp…"
+            placeholder={copy.linksPlaceholder}
             maxLength={300}
           />
         </label>
@@ -205,10 +269,10 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
             placeholder={copy.messagePlaceholder}
             required
             minLength={10}
-            maxLength={2000}
+            maxLength={1900}
           />
           <span className="mt-1 block text-right font-mono text-[11px] text-muted">
-            {form.message.length}/2000
+            {form.message.length}/1900
           </span>
         </label>
 
@@ -237,7 +301,7 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
           <Link href="/legal/aviso-de-privacidad" className="underline hover:text-paper">
             aviso de privacidad
           </Link>{" "}
-          para que el equipo de La Frequencia me contacte.
+          para que el equipo de La Freqüencia me contacte.
         </span>
       </label>
 

@@ -21,6 +21,7 @@ const STATUS_STYLE: Record<SubmissionStatus, string> = {
 const KIND_LABEL: Record<Submission["kind"], string> = {
   artist: "Artista",
   sponsor: "Patrocinio",
+  talent: "Talento",
 };
 
 function formatDate(iso: string): string {

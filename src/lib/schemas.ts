@@ -155,7 +155,7 @@ export const heartbeatSchema = z.object({
 });
 
 export const submissionSchema = z.object({
-  kind: z.enum(["artist", "sponsor"]),
+  kind: z.enum(["artist", "sponsor", "talent"]),
   name: z.string().trim().min(2, "Escribe tu nombre o el de tu proyecto").max(120),
   email: z.string().trim().email("Escribe un correo válido").max(160),
   phone: optionalText(40),

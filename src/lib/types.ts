@@ -107,14 +107,14 @@ export type AdminAudit = {
   ip: string | null;
 };
 
-export const SUBMISSION_KINDS = ["artist", "sponsor"] as const;
+export const SUBMISSION_KINDS = ["artist", "sponsor", "talent"] as const;
 export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
 
 export const SUBMISSION_STATUSES = ["new", "reviewing", "accepted", "rejected"] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
 
 /**
- * Solicitud enviada desde los formularios públicos (artistas o patrocinios).
+ * Solicitud enviada desde los formularios públicos (artistas, patrocinios o talento).
  * Se guarda en Supabase o en el store local y, si hay Resend configurado,
  * se avisa por correo al equipo. Nunca se publica automáticamente.
  */

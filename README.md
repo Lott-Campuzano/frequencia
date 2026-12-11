@@ -5,7 +5,7 @@
 **Radio musical automatizada 100% en línea, hecha por Lott Campuzano.**  
 Los personajes, los locutores y la historia del sitio son **ficticios**.
 
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.2.0-161616?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.3.0-161616?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-1f6e3f?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Docker](https://img.shields.io/badge/Docker-Tailscale-1d4ed8?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
@@ -17,7 +17,7 @@ Los personajes, los locutores y la historia del sitio son **ficticios**.
 > **Créditos:** este proyecto fue hecho por **Lott Campuzano**, con ayuda de **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
 
 <p align="center">
-  <img src="docs/assets/v2.2-claro.png" alt="La Freqüencia v2.2.0 en modo claro con Sari" width="100%" />
+  <img src="docs/assets/v2.2-claro.png" alt="La Freqüencia en modo claro con Sari" width="100%" />
 </p>
 
 ---
@@ -38,7 +38,8 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 - **Lista de canciones y locutores:** debajo del reproductor puedes elegir la siguiente canción directamente o cambiar de locutor al vuelo.
 - **Color de acento dinámico por locutor:** toda la web cambia su color de resalte según el locutor seleccionado (**Sari:** rojo carmesí · **Bry:** verde botánico · **Jai:** azul cobalto · **Xander:** vino tinto).
 - **Tema claro y oscuro automático:** cambia según la hora del día (claro de día, oscuro de noche) con botón manual en la barra superior.
-- **Formularios conectados a Supabase:** dedicatorias en portada, envío de música (`/participa`), solicitudes de patrocinio (`/patrocinios`) y panel `/admin` para gestionar artistas, canciones, carátulas, fotos y patrocinios.
+- **Página de Anuncios (`/anuncios`):** convocatoria abierta para sumar talento sin presupuesto (diseño gráfico, UI/UX, frontend, backend, mantenimiento, audio, moderación, artistas nuevos, equipo legal, patrocinadores y usuarios beta), conectada directo a Supabase.
+- **Formularios conectados a Supabase:** dedicatorias en portada, envío de música (`/participa`), patrocinios (`/patrocinios`), postulaciones (`/anuncios`) y panel `/admin`.
 - **Sin datos inventados:** si un artista no tiene biografía corta (`bio_short`), el sistema no inventa texto y salta la intervención de voz.
 
 ---
@@ -77,7 +78,7 @@ Copia [`.env.example`](.env.example) a `.env.local` (o agrégalas en Vercel):
 - `OPENAI_API_KEY` (o `LOCAL_LLM_URL` + `LOCAL_LLM_MODEL` para LM Studio)
 - `ELEVENLABS_API_KEY` para voces reales
 
-Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0005_covers_and_photos.sql`).
+Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0006_talent_submissions.sql`).
 
 ### 3. Con Docker y Tailscale
 
@@ -97,17 +98,22 @@ tailscale funnel 3000
 
 ---
 
-## Versiones y trazabilidad
+## Versiones y nombres en clave (Kaiju No. 8)
 
-Todas las versiones publicadas están disponibles en la pestaña [**Releases / Versiones**](https://github.com/Lott-Campuzano/frequencia/releases) con sus notas e imágenes de evolución, además de [`CHANGELOG.md`](CHANGELOG.md) y `git notes`.
+Todas las versiones publicadas están disponibles en [**Releases / Versiones**](https://github.com/Lott-Campuzano/frequencia/releases) con notas detalladas e imágenes, además de [`CHANGELOG.md`](CHANGELOG.md) y `git notes`.
 
-| Versión | Fecha | Resumen | Notas |
-| --- | --- | --- | --- |
-| [**`v2.2.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) | 2026-12-11 | Interfaz simplificada, Times New Roman + Inter/Helvetica, color dinámico por locutor, retratos cuadrados, sin `140.1` ni nombres de bloque. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) |
-| [**`v2.1.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) | 2026-12-11 | Reproductor estilo iPod con espectrograma en vivo, tema día/noche automático, fix de Vercel, migraciones Supabase + RLS y fotos/bocetos. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) |
-| [**`v2.0.1`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) | 2026-12-10 | Diálogos entre locutores, buzón de dedicatorias (`messages`), honeypot en formularios y páginas legales. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) |
-| [**`v2.0.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.0) | 2026-12-09 | Reescritura completa a Next.js 15 + React 19 + Supabase + Web Audio API + panel `/admin`. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.0) |
-| [**`v1.0.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v1.0.0) | 2026-11-22 | Primer prototipo (`Java Radio 140.1`) en Node.js con HTML/CSS/JS estático y música desde Google Drive. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v1.0.0) |
+> **Convención de nombres:** únicamente las **versiones mayores** (`v1.0.0`, `v2.0.0`, `v3.0.0`…) llevan el nombre de un personaje de **Kaiju No. 8** (en orden de protagonistas y divisiones). Las versiones menores y parches (`2.0.1`, `2.1.0`, `2.2.0`, `2.3.0`) no llevan nombre en clave.
+
+| Versión | Nombre clave (solo mayores) | Fecha | Resumen | Notas |
+| --- | --- | --- | --- | --- |
+| [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Nueva página `/anuncios` con convocatoria abierta de talento (12 perfiles), formulario conectado a Supabase (`0006_talent_submissions.sql`) y convención de nombres Kaiju No. 8. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
+| [**`v2.2.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) | — | 2026-12-11 | Interfaz simplificada, Times New Roman + Inter/Helvetica, color dinámico por locutor, retratos cuadrados, sin `140.1` ni nombres de bloque. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) |
+| [**`v2.1.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) | — | 2026-12-11 | Reproductor estilo iPod con espectrograma en vivo, tema día/noche automático, fix de Vercel, migraciones Supabase + RLS y fotos/bocetos. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) |
+| [**`v2.0.1`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) | — | 2026-12-10 | Diálogos entre locutores, buzón de dedicatorias (`messages`), honeypot en formularios y páginas legales. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) |
+| [**`v2.0.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.0) | **Mina Ashiro** | 2026-12-09 | Reescritura completa a Next.js 15 + React 19 + Supabase + Web Audio API + panel `/admin`. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.0) |
+| [**`v1.0.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v1.0.0) | **Kafka Hibino** | 2026-11-22 | Primer prototipo (`Java Radio 140.1`) en Node.js con HTML/CSS/JS estático y música desde Google Drive. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v1.0.0) |
+
+**Próximas versiones mayores reservadas:** `v3.0.0` **Reno Ichikawa** · `v4.0.0` **Kikoru Shinomiya** · `v5.0.0` **Soshiro Hoshina** · `v6.0.0` **Isao Shinomiya** · `v7.0.0` **Gen Narumi** · `v8.0.0` **Kaiju No. 8**.
 
 Para consultar las notas detalladas por commit (`git notes`):
 

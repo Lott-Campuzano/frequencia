@@ -11,6 +11,9 @@ export function SiteFooter() {
         </p>
 
         <div className="flex flex-wrap items-center gap-4">
+          <Link className="hover:text-paper" href="/anuncios">
+            Anuncios
+          </Link>
           <Link className="hover:text-paper" href="/historia">
             Nosotros
           </Link>

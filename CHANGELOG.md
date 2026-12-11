@@ -4,6 +4,20 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 > **Créditos de desarrollo:** este código fue hecho por **Lott Campuzano**, con ayuda de **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
 
+> **Convención de versiones mayores (Kaiju No. 8):** solo las versiones mayores (`1.0.0`, `2.0.0`, `3.0.0`…) llevan el nombre de un personaje de *Kaiju No. 8*. Las versiones menores y parches no llevan nombre en clave.
+
+---
+
+## [2.3.0] — 2026-12-11
+
+### Página de Anuncios (`/anuncios`) y convocatoria de talento
+- Nueva página [`/anuncios`](src/app/anuncios/page.tsx) accesible desde la barra de navegación y el pie de página.
+- Primer anuncio publicado: convocatoria abierta y honesta (sin presupuesto, licencia MIT) buscando 12 perfiles clave:
+  - Diseñadores gráficos, diseñadores de interfaz (UI/UX), moderadores, artistas nuevos, mantenedores del proyecto, desarrolladores Frontend y Backend, equipo legal de derechos de autor, patrocinadores, usuarios beta, ingeniería de audio/sonido y curación musical/comunidad.
+- Formulario interactivo conectado a `POST /api/submissions` → `public.submissions` (`kind = 'talent'`), con preselección de rol y moderación en `/admin`.
+- Migración [`0006_talent_submissions.sql`](supabase/migrations/0006_talent_submissions.sql) aplicada en Supabase (`llhtwmbtpuzjuzijufnl`).
+- Adopción oficial de nombres en clave de **Kaiju No. 8** únicamente para versiones mayores (`v1.0.0 "Kafka Hibino"`, `v2.0.0 "Mina Ashiro"` y futuras `v3.0.0+`).
+
 ---
 
 ## [2.2.0] — 2026-12-11
@@ -53,14 +67,14 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
-## [2.0.1] — 2026-12-09
+## [2.0.1] — 2026-12-10
 
 - Rediseño editorial inicial, diálogo entre dos locutores (`rutina_libre` e `interrupcion_cambio`), buzón de dedicatorias (`messages`) y páginas legales.
 - Actualización de `zod` y `postcss`, y honeypot silencioso en formularios públicos.
 
 ---
 
-## [2.0.0] — 2026-12-09
+## [2.0.0] "Mina Ashiro" — 2026-12-09
 
 - Reescritura completa a Next.js 15 + React 19 + Tailwind + Supabase (migraciones `0001`–`0004` y Edge Functions Deno).
 - Motor de audio con Web Audio API (crossfade entre dos elementos `<audio>`), generación de guiones con OpenAI / LM Studio, síntesis con ElevenLabs y panel `/admin`.
@@ -68,6 +82,6 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
-## [1.0.0] — 2026-11-22 (Java Radio 140.1)
+## [1.0.0] "Kafka Hibino" — 2026-11-22 (Java Radio 140.1)
 
 - Primera versión prototipo con servidor Node.js (`server.js`), frontend estático en `public/` (`index.html`, `styles.css`, `app.js`), música desde Google Drive y despliegue inicial en Render/Vercel.

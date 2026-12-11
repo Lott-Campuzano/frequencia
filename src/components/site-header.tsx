@@ -6,6 +6,7 @@ import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { href: "/", label: "Radio" },
+  { href: "/anuncios", label: "Anuncios" },
   { href: "/historia", label: "Nosotros" },
   { href: "/artistas", label: "Artistas" },
   { href: "/participa", label: "Participa" },
