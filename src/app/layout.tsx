@@ -6,17 +6,25 @@ import { SiteFooter } from "@/components/site-footer";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "La Frequencia 140.1 — Radio local",
-    template: "%s · La Frequencia",
+    default: "La Freqüencia 140.1 — Radio universitaria TESVG",
+    template: "%s · La Freqüencia",
   },
   description:
-    "Radio online hecha en San José Tenería para escuchar música de artistas locales con cuatro locutores automáticos.",
-  applicationName: "La Frequencia",
-  keywords: ["radio", "San José Tenería", "Tenancingo", "música local", "La Frequencia"],
+    "La Freqüencia: radio universitaria hecha por 4 ingenieros del TESVG desde San José Tenería, Estado de México.",
+  applicationName: "La Freqüencia",
+  keywords: [
+    "La Freqüencia",
+    "TESVG",
+    "Villa Guerrero",
+    "San José Tenería",
+    "Tenancingo",
+    "radio universitaria",
+    "música local",
+  ],
   icons: { icon: "/favicon.svg" },
   openGraph: {
-    title: "La Frequencia 140.1",
-    description: "Música local todo el día y cuatro locutores por horario.",
+    title: "La Freqüencia 140.1",
+    description: "Radio universitaria hecha por 4 ingenieros del TESVG desde San José Tenería.",
     type: "website",
     locale: "es_MX",
   },

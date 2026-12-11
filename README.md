@@ -1,6 +1,6 @@
-# La Frequencia 140.1
+# La Freqüencia 140.1
 
-Radio musical online hecha en **San José Tenería, Tenancingo, Estado de México** para darle un espacio a la música independiente y local. Cuatro locutores por horario, una intervención de voz cada tres canciones y cero programas en vivo.
+Radio universitaria hecha por **4 ingenieros del Tecnológico de Estudios Superiores de Villa Guerrero (TESVG)** desde casa de Jai en **San José Tenería, Tenancingo de Degollado, Estado de México**. Cuatro locutores por horario, una intervención de voz cada tres canciones y pura música local.
 
 Es un proyecto comunitario y de **código abierto (MIT)**: cualquiera puede leer el código, aprender cómo está hecho, abrir un Pull Request o levantar su propia estación.
 
@@ -8,18 +8,18 @@ Es un proyecto comunitario y de **código abierto (MIT)**: cualquiera puede leer
 
 ## Vista previa (tema dinámico día / noche)
 
-La interfaz cambia sola según la hora del día (**claro de 07:00 a 18:59**, **oscuro de 19:00 a 06:59**), aunque también puedes cambiarlo con el botón de la barra superior.
+La interfaz está pensada como hardware real y manual técnico (sin rollo de startup) y cambia sola según la hora del día (**claro de 07:00 a 18:59**, **oscuro de 19:00 a 06:59**), con botón manual en la barra superior.
 
 | Modo día (tema claro) | Modo noche (tema oscuro) |
 | --- | --- |
 | ![Vista previa modo día](docs/assets/preview-dia.png) | ![Vista previa modo noche](docs/assets/preview-noche.png) |
 
 ### Qué trae la portada
-- **Reproductor estilo iPod** justo debajo de la barra superior:
+- **Reproductor estilo iPod / hardware** justo debajo de la barra superior:
   - **Izquierda:** nombre de la canción, artista/ciudad, espectrograma en vivo (Web Audio `AnalyserNode`), barra de progreso interactiva y controles.
   - **Derecha:** carátula de la canción (si no tiene imagen, se genera una automáticamente) o la **fotografía del locutor** cuando está hablando al aire.
 - **Siguientes (izquierda):** lista de las próximas rolas; puedes hacer clic en cualquiera para ponerla al momento.
-- **Locutores (derecha):** lista de los 4 locutores (`Sari`, `Bry`, `Jai`, `Xander`) para cambiar de turno y armar un mix nuevo con su estilo.
+- **Locutores (derecha):** lista de los 4 locutores (`Sarahí`, `Bryan`, `Jairo`, `Alexander`) para cambiar de turno y armar un mix nuevo con su estilo.
 - **Dedicatorias y bloque activo:** formulario rápido para mandar saludos a la cabina (guardados en Supabase) junto con el clima local y el patrocinador del horario.
 
 ---
@@ -55,14 +55,16 @@ Abre <http://localhost:3000>. **Funciona sin configurar ninguna API key**: si no
 
 ---
 
-## Los cuatro locutores
+## Los cuatro ingenieros (TESVG)
 
-| Locutor | Carrera | Horario | Enfoque musical | Muletilla |
-| --- | --- | --- | --- | --- |
-| **Sarahí (Sari)** | Ingeniería Industrial | 08:00 – 12:00 | Folk, regional mexicano, alternativo / bedroom pop | *"A ver, escucha bien"* |
-| **Bryan (Bry)** | Ingeniería en Innovación Agrícola | 12:00 – 16:00 | Pop, urbano, rap y derivados | *"Mira, te lo digo en corto"* |
-| **Jairo (Jai)** | Ingeniería en Electrónica | 16:00 – 20:00 | Rock, metal y retro | *"Dato curioso:"* |
-| **Alexander (Xander)** | Ingeniería en Sistemas | 20:00 – 08:00 | EDM / electrónica | *"Wey, neta"* |
+Se conocieron en la **Semana del Ingeniero** del Tecnológico de Estudios Superiores de Villa Guerrero (la historia completa y los bocetos originales de libreta viven en `/historia`).
+
+| Locutor | Carrera | Origen | Horario | Géneros | Frase |
+| --- | --- | --- | --- | --- | --- |
+| **Sarahí (Sari)** | Ingeniería Industrial | Colonia Ixtapita, Ixtapan de la Sal | 08:00 – 12:00 | Folk, Regional, Bedroom Pop | *"A ver, si nos cooperamos de a 10 pesos, nos alcanza para café para todos."* |
+| **Bryan (Bry)** | Ingeniería en Innovación Agrícola | Zacanguillo, Coatepec Harinas | 12:00 – 16:00 | Pop, Urbano, Rap | *"Si tu rola no es real, se va a morir como mi primer cactus."* |
+| **Jairo (Jai)** | Ingeniería Electrónica | San José Tenería, Tenancingo de Degollado | 16:00 – 20:00 | Rock, Metal, Retro | *"No es que no te quiera hablar, es que mi cerebro está compilando."* |
+| **Alexander (Xander)** | Ingeniería en Sistemas | San José Chalmita, Zumpahuacán | 20:00 – 00:00 | EDM, Electrónica, Glitch | *"Wey, ya casi hackeo el WiFi... me falta ver un tutorial."* |
 
 Los cuatro son personajes de ficción con personalidad editable desde `/admin → Locutores`, donde también puedes subir su fotografía y asignar su `Voice ID` de ElevenLabs.
 

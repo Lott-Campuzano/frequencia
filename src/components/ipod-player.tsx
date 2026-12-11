@@ -93,6 +93,17 @@ export function IpodPlayer() {
 
   return (
     <section aria-label="Reproductor de radio" className="ipod-chassis rounded-2xl p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between px-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+        <div className="flex items-center gap-2">
+          <span className="pcb-screw" aria-hidden="true" />
+          <span>LA FREQÜENCIA · MOD FQ-140.1</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="hidden sm:inline">TESVG · SAN JOSÉ TENERÍA</span>
+          <span className="pcb-screw" aria-hidden="true" />
+        </div>
+      </div>
+
       <div className="ipod-screen rounded-xl p-4 sm:p-6">
         {/* Barra superior tipo pantalla de iPod */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs">
@@ -103,16 +114,16 @@ export function IpodPlayer() {
               }`}
               aria-hidden="true"
             />
-            <span className="font-medium text-paper">{statusText}</span>
+            <span className="font-mono text-xs font-medium uppercase text-paper">{statusText}</span>
             {host ? (
-              <span className="text-muted">· {host.name}</span>
+              <span className="font-mono text-xs text-muted">· {host.name}</span>
             ) : null}
           </div>
 
           <div className="flex items-center gap-2 font-mono text-[11px] text-muted">
             {song?.genre && !isVoice ? <span>{song.genre}</span> : null}
             {dataMode === "local" ? (
-              <span className="rounded border border-line px-1.5 py-0.5 text-[10px]">demo</span>
+              <span className="rounded border border-line px-1.5 py-0.5 text-[10px]">DEMO</span>
             ) : null}
           </div>
         </div>

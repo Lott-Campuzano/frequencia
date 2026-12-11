@@ -3,49 +3,49 @@
 @tailwind utilities;
 
 /* ===========================================================================
-   LA FREQUENCIA 140.1 — tema dinámico día / noche
-   Claro de día (07:00–18:59), oscuro de noche (19:00–06:59).
-   Sin efectos exagerados: paleta limpia, legible y pensada como proyecto
-   independiente hecho entre amigos.
+   LA FREQÜENCIA 140.1 — hardware / placa PCB / manual técnico
+   Tema dinámico por hora:
+   - Día (07:00–18:59): manual impreso / chasis aluminio claro.
+   - Noche (19:00–06:59): placa oscura / rack de audio / osciloscopio.
    =========================================================================== */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  --ink: #f5f3ee;
-  --paper: #1b1a18;
-  --paper-dim: #46433e;
-  --surface: #ffffff;
-  --surface-2: #edeae2;
-  --surface-3: #e3dfd5;
-  --line: #ddd7cc;
-  --line-strong: #bfb7aa;
-  --muted: #6e6961;
-  --signal: #d44d28;
-  --acid: #2a6f4e;
-  --live: #d6362c;
+  --ink: #f2efe8;
+  --paper: #171614;
+  --paper-dim: #3d3a35;
+  --surface: #fbf9f4;
+  --surface-2: #e8e4da;
+  --surface-3: #ded9cc;
+  --line: #cfc9bc;
+  --line-strong: #9e9688;
+  --muted: #655f56;
+  --signal: #d14924;
+  --acid: #1f6b47;
+  --live: #cc2f26;
   --on-signal: #ffffff;
   --on-acid: #ffffff;
 
-  /* Carcasa iPod en modo claro: aluminio/blanco clásico */
-  --ipod-shell: #e8e6e1;
-  --ipod-shell-edge: #cfccc4;
-  --ipod-screen: #fcfbf8;
-  --ipod-wheel: #f5f4f0;
+  /* Carcasa hardware / iPod en modo día: aluminio cepillado */
+  --ipod-shell: #e3e0d8;
+  --ipod-shell-edge: #b7b1a4;
+  --ipod-screen: #fcfbf7;
+  --ipod-wheel: #f1eee7;
 
-  --ink-rgb: 245 243 238;
-  --paper-rgb: 27 26 24;
-  --paper-dim-rgb: 70 67 62;
-  --surface-rgb: 255 255 255;
-  --surface-2-rgb: 237 234 226;
-  --surface-3-rgb: 227 223 213;
-  --line-rgb: 221 215 204;
-  --line-strong-rgb: 191 183 170;
-  --muted-rgb: 110 105 97;
-  --signal-rgb: 212 77 40;
-  --acid-rgb: 42 111 78;
-  --live-rgb: 214 54 44;
+  --ink-rgb: 242 239 232;
+  --paper-rgb: 23 22 20;
+  --paper-dim-rgb: 61 58 53;
+  --surface-rgb: 251 249 244;
+  --surface-2-rgb: 232 228 218;
+  --surface-3-rgb: 222 217 204;
+  --line-rgb: 207 201 188;
+  --line-strong-rgb: 158 150 136;
+  --muted-rgb: 101 95 86;
+  --signal-rgb: 209 73 36;
+  --acid-rgb: 31 107 71;
+  --live-rgb: 204 47 38;
 
   --font-display: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
@@ -55,38 +55,38 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --ink: #121316;
-  --paper: #efede8;
-  --paper-dim: #c7c3ba;
-  --surface: #1a1c21;
-  --surface-2: #22252c;
-  --surface-3: #2a2e37;
-  --line: #2d313b;
-  --line-strong: #434957;
-  --muted: #938f86;
+  --ink: #111315;
+  --paper: #ece9e1;
+  --paper-dim: #c3bfb5;
+  --surface: #181b1f;
+  --surface-2: #21252b;
+  --surface-3: #2a2f37;
+  --line: #2e333c;
+  --line-strong: #49505e;
+  --muted: #8f959f;
   --signal: #ef663c;
-  --acid: #4cc38a;
+  --acid: #3cc782;
   --live: #f04c42;
-  --on-signal: #121316;
-  --on-acid: #0d1a13;
+  --on-signal: #111315;
+  --on-acid: #0c1912;
 
-  /* Carcasa iPod en modo oscuro: grafito mate */
-  --ipod-shell: #1d2027;
-  --ipod-shell-edge: #323744;
-  --ipod-screen: #12141a;
-  --ipod-wheel: #252932;
+  /* Carcasa hardware / iPod en modo noche: rack grafito mate */
+  --ipod-shell: #1b1f25;
+  --ipod-shell-edge: #363d49;
+  --ipod-screen: #101317;
+  --ipod-wheel: #242932;
 
-  --ink-rgb: 18 19 22;
-  --paper-rgb: 239 237 232;
-  --paper-dim-rgb: 199 195 186;
-  --surface-rgb: 26 28 33;
-  --surface-2-rgb: 34 37 44;
-  --surface-3-rgb: 42 46 55;
-  --line-rgb: 45 49 59;
-  --line-strong-rgb: 67 73 87;
-  --muted-rgb: 147 143 134;
+  --ink-rgb: 17 19 21;
+  --paper-rgb: 236 233 225;
+  --paper-dim-rgb: 195 191 181;
+  --surface-rgb: 24 27 31;
+  --surface-2-rgb: 33 37 43;
+  --surface-3-rgb: 42 47 55;
+  --line-rgb: 46 51 60;
+  --line-strong-rgb: 73 80 94;
+  --muted-rgb: 143 149 159;
   --signal-rgb: 239 102 60;
-  --acid-rgb: 76 195 138;
+  --acid-rgb: 60 199 130;
   --live-rgb: 240 76 66;
 }
 
@@ -99,7 +99,10 @@ html {
 }
 
 body {
-  background: var(--ink);
+  background-color: var(--ink);
+  /* Trama sutil de placa / papel milimétrico de taller */
+  background-image: radial-gradient(rgb(var(--line-strong-rgb) / 0.28) 1px, transparent 1px);
+  background-size: 20px 20px;
   color: var(--paper);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -143,7 +146,6 @@ body {
     @apply font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-muted;
   }
 
-  /* Títulos limpios y humanos (sin gritar en mayúsculas condensadas) */
   .display {
     font-family: var(--font-display);
     font-weight: 700;
@@ -156,7 +158,7 @@ body {
   }
 
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 font-mono text-xs font-medium uppercase tracking-[0.05em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
     border-color: var(--line-strong);
     background: var(--surface);
     color: var(--paper);
@@ -195,7 +197,7 @@ body {
   }
 
   .field {
-    @apply w-full rounded-lg border bg-surface px-3 py-2 text-sm text-paper outline-none transition-colors;
+    @apply w-full rounded-md border bg-surface px-3 py-2 text-sm text-paper outline-none transition-colors;
     border-color: var(--line-strong);
   }
   .field:focus {
@@ -205,12 +207,14 @@ body {
     color: var(--muted);
   }
 
+  /* Panel tipo módulo de equipo / ficha técnica */
   .panel {
-    @apply rounded-xl border border-line bg-surface;
+    @apply rounded-lg border border-line-strong/70 bg-surface;
+    box-shadow: 0 1px 0 rgb(var(--paper-rgb) / 0.04);
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase leading-none tracking-[0.08em];
+    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] uppercase leading-none tracking-[0.08em];
     border-color: var(--line-strong);
   }
 
@@ -226,28 +230,41 @@ body {
     background: var(--surface-2);
   }
 
-  /* Carcasa estilo iPod clásico */
+  /* Carcasa física estilo iPod / panel de radio hardware */
   .ipod-chassis {
     background: var(--ipod-shell);
-    border: 1px solid var(--ipod-shell-edge);
+    border: 1.5px solid var(--ipod-shell-edge);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.08) inset,
-      0 12px 30px -18px rgba(0, 0, 0, 0.32);
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 4px 0 rgb(var(--line-strong-rgb) / 0.35),
+      0 14px 32px -18px rgba(0, 0, 0, 0.38);
   }
 
   .ipod-screen {
     background: var(--ipod-screen);
-    border: 1px solid var(--line);
+    border: 1.5px solid var(--line-strong);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.08);
   }
 
   .ipod-btn {
     background: var(--ipod-wheel);
-    border: 1px solid var(--ipod-shell-edge);
+    border: 1.5px solid var(--ipod-shell-edge);
     color: var(--paper);
+    box-shadow: 0 2px 0 rgb(var(--line-strong-rgb) / 0.45);
   }
   .ipod-btn:hover:not(:disabled) {
-    border-color: var(--line-strong);
+    border-color: var(--paper);
     background: var(--surface-2);
+  }
+  .ipod-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: none;
+  }
+
+  /* Tornillo decorativo de carcasa hardware */
+  .pcb-screw {
+    @apply inline-block h-2.5 w-2.5 rounded-full border border-line-strong/80 bg-surface-2;
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
   }
 
   .input-range {
@@ -285,7 +302,7 @@ body {
   .prose-fq h2 {
     font-weight: 700;
     letter-spacing: -0.02em;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     color: var(--paper);
     margin-top: 1.75rem;
   }
@@ -339,7 +356,7 @@ body {
   }
 
   .tab-btn {
-    @apply flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors;
+    @apply flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left font-mono text-xs uppercase tracking-[0.04em] transition-colors;
     color: var(--muted);
   }
   .tab-btn:hover {

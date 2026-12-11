@@ -8,10 +8,10 @@ import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { href: "/", label: "Radio" },
+  { href: "/historia", label: "Nosotros" },
   { href: "/artistas", label: "Artistas" },
   { href: "/participa", label: "Participa" },
   { href: "/patrocinios", label: "Patrocinios" },
-  { href: "/historia", label: "Historia" },
   { href: "/admin", label: "Admin" },
 ];
 
@@ -43,14 +43,20 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-ink/95 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-line-strong/70 bg-surface/95 backdrop-blur">
       <div className="shell flex h-14 items-center justify-between gap-3">
-        <Link href="/" className="flex items-center gap-2" aria-label="La Frequencia, inicio">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-signal text-[var(--on-signal)]">
+        <Link href="/" className="flex items-center gap-2.5" aria-label="La Freqüencia, inicio">
+          <span className="grid h-8 w-8 place-items-center rounded border border-signal bg-signal text-[var(--on-signal)]">
             <RadioIcon className="h-4 w-4" />
           </span>
-          <span className="text-base font-bold tracking-tight">La Frequencia</span>
-          <span className="font-mono text-[11px] text-muted">140.1</span>
+          <div className="leading-tight">
+            <span className="block text-sm font-bold tracking-tight text-paper">
+              La Freqüencia
+            </span>
+            <span className="block font-mono text-[10px] text-muted">
+              MOD FQ-140.1 · TESVG
+            </span>
+          </div>
         </Link>
 
         <nav aria-label="Principal" className="hidden items-center gap-1 sm:flex">
@@ -60,10 +66,10 @@ export function SiteHeader() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                className={`rounded px-2.5 py-1.5 font-mono text-xs uppercase tracking-[0.04em] transition-colors ${
                   active
-                    ? "bg-surface-2 font-medium text-paper"
-                    : "text-muted hover:bg-surface-2/60 hover:text-paper"
+                    ? "border border-line-strong bg-surface-2 font-medium text-paper"
+                    : "border border-transparent text-muted hover:bg-surface-2/60 hover:text-paper"
                 }`}
                 aria-current={active ? "page" : undefined}
               >
@@ -87,9 +93,9 @@ export function SiteHeader() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${
+                className={`whitespace-nowrap rounded px-2.5 py-1 font-mono text-[11px] uppercase ${
                   active
-                    ? "bg-surface-2 font-medium text-paper"
+                    ? "border border-line-strong bg-surface-2 font-medium text-paper"
                     : "text-muted hover:text-paper"
                 }`}
                 aria-current={active ? "page" : undefined}

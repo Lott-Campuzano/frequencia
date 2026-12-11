@@ -1,18 +1,16 @@
 /**
- * Datos editoriales del sitio que no viven en la base de datos.
- *
- * Cambia aquí el correo público, el enlace del repositorio y la fecha de
- * actualización de los documentos legales. `NEXT_PUBLIC_CONTACT_EMAIL` puede
- * sobrescribir el correo sin tocar código.
+ * Ficha técnica del proyecto (datos que no viven en la base de datos).
  */
 
 export const SITE = {
-  name: "La Frequencia",
+  name: "La Freqüencia",
   shortName: "La Freq",
-  origin: "San José Tenería, Tenancingo, Estado de México",
-  frequency: "140.1 MHz imaginarios",
+  modelCode: "FQ-140.1",
+  school: "Tecnológico de Estudios Superiores de Villa Guerrero (TESVG)",
+  origin: "San José Tenería, Tenancingo de Degollado, Estado de México",
+  frequency: "140.1 MHz",
   github: "https://github.com/Lott-Campuzano/frequencia",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "contacto@lafrequencia.mx",
-  legalUpdated: "9 de diciembre de 2026",
-  responsible: "La Frequencia, proyecto de código abierto",
+  legalUpdated: "11 de diciembre de 2026",
+  responsible: "La Freqüencia — 4 ingenieros del TESVG",
 } as const;
