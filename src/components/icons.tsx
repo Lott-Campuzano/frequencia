@@ -45,16 +45,6 @@ export function MuteIcon(props: IconProps) {
   );
 }
 
-export function RadioIcon(props: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" {...props}>
-      <rect x="3" y="8" width="18" height="12" rx="1.5" />
-      <path d="m7 8 10-4M7 13h5M7 16.5h3" strokeLinecap="round" />
-      <circle cx="17" cy="14" r="2.4" />
-    </svg>
-  );
-}
-
 export function ArrowUpRight(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" {...props}>

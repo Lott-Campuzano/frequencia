@@ -3,11 +3,11 @@ import { SITE } from "@/lib/site";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-14 border-t border-line-strong/70 bg-surface">
-      <div className="shell flex flex-col gap-3 py-5 font-mono text-[11px] text-muted sm:flex-row sm:items-center sm:justify-between">
+    <footer className="mt-12 border-t border-line">
+      <div className="shell flex flex-col gap-3 py-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
         <p>
-          <span className="font-medium text-paper">{SITE.name} ({SITE.modelCode})</span> · Hecha
-          por 4 ingenieros del TESVG desde San José Tenería · MIT
+          <span className="font-display text-sm font-bold text-paper">{SITE.name}</span> · hecha por
+          Lott Campuzano
         </p>
 
         <div className="flex flex-wrap items-center gap-4">

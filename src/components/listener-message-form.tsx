@@ -75,7 +75,7 @@ export function ListenerMessageForm() {
       aria-label="Mandar una dedicatoria"
     >
       <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-paper">Manda un saludo o pide una rola</h2>
+        <h2 className="text-lg font-bold text-paper">Manda un saludo o pide una rola</h2>
         <span className="font-mono text-[11px] text-muted">{message.length}/500</span>
       </div>
 

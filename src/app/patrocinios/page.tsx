@@ -4,14 +4,14 @@ import { SubmissionForm } from "@/components/submission-form";
 
 export const metadata: Metadata = {
   title: "Patrocinios",
-  description: "Patrocina un bloque de La Frequencia con tu negocio local.",
+  description: "Patrocina un horario de La Freqüencia con tu negocio local.",
 };
 
 export default function PatrociniosPage() {
   return (
     <div className="shell py-6 sm:py-8">
       <div className="mb-6 border-b border-line pb-5">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Patrocina un bloque</h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Patrocinios</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted">
           Un patrocinador por horario para mantener la estación en línea. Incluye mención breve
           al aire y espacio en la portada.
@@ -27,10 +27,10 @@ export default function PatrociniosPage() {
           <p className="font-medium text-paper">Horarios disponibles</p>
           <dl className="divide-y divide-line">
             {[
-              ["Mañana (Sari)", "08:00 – 12:00"],
-              ["Tarde (Bry)", "12:00 – 16:00"],
-              ["Atardecer (Jai)", "16:00 – 20:00"],
-              ["Noche (Xander)", "20:00 – 08:00"],
+              ["Sari", "08:00 – 12:00"],
+              ["Bry", "12:00 – 16:00"],
+              ["Jai", "16:00 – 20:00"],
+              ["Xander", "20:00 – 08:00"],
             ].map(([name, hours]) => (
               <div key={name} className="flex justify-between py-2">
                 <dt className="text-paper-dim">{name}</dt>

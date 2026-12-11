@@ -429,13 +429,13 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           item.type === "song"
             ? {
                 title: item.song.title,
-                artist: item.song.artist?.name ?? "La Frequencia",
-                album: "La Frequencia 140.1",
+                artist: item.song.artist?.name ?? "La Freqüencia",
+                album: "La Freqüencia",
               }
             : {
                 title: `${voiceModeLabel(blockRef.current)} · segmento`,
                 artist: item.hostId.toUpperCase(),
-                album: "La Frequencia 140.1",
+                album: "La Freqüencia",
               },
         );
         navigator.mediaSession.metadata = md;
@@ -581,6 +581,14 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
       switchingHostRef.current = hostId;
       setSwitchingHost(hostId);
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.host = hostId;
+      }
+      try {
+        localStorage.setItem("fq_host", hostId);
+      } catch {
+        /* modo privado */
+      }
 
       void (async () => {
         try {
@@ -696,16 +704,31 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     });
   }, [volume]);
 
-  // Carga inicial
+  // Carga inicial (si el usuario ya había elegido otro locutor, carga su mix)
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
-    if (hasInitialRef.current) {
+    const storedHost =
+      typeof window !== "undefined" ? localStorage.getItem("fq_host") : null;
+    const validStored =
+      storedHost === "xander" ||
+      storedHost === "sari" ||
+      storedHost === "jai" ||
+      storedHost === "bry"
+        ? storedHost
+        : null;
+    if (hasInitialRef.current && (!validStored || validStored === blockRef.current?.host.id)) {
       prefetchNeighbour(0);
       return;
     }
     void load();
   }, [load, prefetchNeighbour]);
+
+  // Sincroniza el color de acento global según el locutor activo
+  useEffect(() => {
+    if (typeof document === "undefined" || !block?.host.id) return;
+    document.documentElement.dataset.host = block.host.id;
+  }, [block?.host.id]);
 
   // Progreso + crossfade
   useEffect(() => {

@@ -3,91 +3,167 @@
 @tailwind utilities;
 
 /* ===========================================================================
-   LA FREQÜENCIA 140.1 — hardware / placa PCB / manual técnico
-   Tema dinámico por hora:
-   - Día (07:00–18:59): manual impreso / chasis aluminio claro.
-   - Noche (19:00–06:59): placa oscura / rack de audio / osciloscopio.
+   La Freqüencia — estilos base
+   - Texto normal: Inter / Helvetica
+   - Titulares: Times New Roman
+   - Tema claro de día (07:00–18:59) y oscuro de noche (19:00–06:59)
+   - Color de acento dinámico según el locutor seleccionado (data-host)
    =========================================================================== */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  --ink: #f2efe8;
-  --paper: #171614;
-  --paper-dim: #3d3a35;
-  --surface: #fbf9f4;
-  --surface-2: #e8e4da;
-  --surface-3: #ded9cc;
-  --line: #cfc9bc;
-  --line-strong: #9e9688;
-  --muted: #655f56;
-  --signal: #d14924;
-  --acid: #1f6b47;
-  --live: #cc2f26;
+  --ink: #fafaf8;
+  --paper: #161616;
+  --paper-dim: #444444;
+  --surface: #ffffff;
+  --surface-2: #f2f2ee;
+  --surface-3: #e8e8e2;
+  --line: #e2e2dc;
+  --line-strong: #c8c8c0;
+  --muted: #6e6e68;
+  --live: #c62828;
+
+  /* Acento por defecto (Sari / rojo) — se sobrescribe por data-host */
+  --signal: #c62828;
+  --signal-rgb: 198 40 40;
+  --acid: #c62828;
+  --acid-rgb: 198 40 40;
   --on-signal: #ffffff;
   --on-acid: #ffffff;
 
-  /* Carcasa hardware / iPod en modo día: aluminio cepillado */
-  --ipod-shell: #e3e0d8;
-  --ipod-shell-edge: #b7b1a4;
-  --ipod-screen: #fcfbf7;
-  --ipod-wheel: #f1eee7;
+  --ipod-shell: #f0f0ec;
+  --ipod-shell-edge: #d8d8d2;
+  --ipod-screen: #ffffff;
+  --ipod-wheel: #f7f7f4;
 
-  --ink-rgb: 242 239 232;
-  --paper-rgb: 23 22 20;
-  --paper-dim-rgb: 61 58 53;
-  --surface-rgb: 251 249 244;
-  --surface-2-rgb: 232 228 218;
-  --surface-3-rgb: 222 217 204;
-  --line-rgb: 207 201 188;
-  --line-strong-rgb: 158 150 136;
-  --muted-rgb: 101 95 86;
-  --signal-rgb: 209 73 36;
-  --acid-rgb: 31 107 71;
-  --live-rgb: 204 47 38;
+  --ink-rgb: 250 250 248;
+  --paper-rgb: 22 22 22;
+  --paper-dim-rgb: 68 68 68;
+  --surface-rgb: 255 255 255;
+  --surface-2-rgb: 242 242 238;
+  --surface-3-rgb: 232 232 226;
+  --line-rgb: 226 226 220;
+  --line-strong-rgb: 200 200 192;
+  --muted-rgb: 110 110 104;
+  --live-rgb: 198 40 40;
 
-  --font-display: "DM Sans", system-ui, -apple-system, sans-serif;
-  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Times New Roman", Times, Georgia, serif;
+  --font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --ink: #111315;
-  --paper: #ece9e1;
-  --paper-dim: #c3bfb5;
-  --surface: #181b1f;
-  --surface-2: #21252b;
-  --surface-3: #2a2f37;
-  --line: #2e333c;
-  --line-strong: #49505e;
-  --muted: #8f959f;
-  --signal: #ef663c;
-  --acid: #3cc782;
-  --live: #f04c42;
-  --on-signal: #111315;
-  --on-acid: #0c1912;
+  --ink: #121212;
+  --paper: #ededeb;
+  --paper-dim: #bdbdb8;
+  --surface: #1a1a1a;
+  --surface-2: #242424;
+  --surface-3: #2e2e2e;
+  --line: #2c2c2c;
+  --line-strong: #424242;
+  --muted: #94948e;
+  --live: #ef5350;
 
-  /* Carcasa hardware / iPod en modo noche: rack grafito mate */
-  --ipod-shell: #1b1f25;
-  --ipod-shell-edge: #363d49;
-  --ipod-screen: #101317;
-  --ipod-wheel: #242932;
+  --signal: #ef5350;
+  --signal-rgb: 239 83 80;
+  --acid: #ef5350;
+  --acid-rgb: 239 83 80;
+  --on-signal: #121212;
+  --on-acid: #121212;
 
-  --ink-rgb: 17 19 21;
-  --paper-rgb: 236 233 225;
-  --paper-dim-rgb: 195 191 181;
-  --surface-rgb: 24 27 31;
-  --surface-2-rgb: 33 37 43;
-  --surface-3-rgb: 42 47 55;
-  --line-rgb: 46 51 60;
-  --line-strong-rgb: 73 80 94;
-  --muted-rgb: 143 149 159;
-  --signal-rgb: 239 102 60;
-  --acid-rgb: 60 199 130;
-  --live-rgb: 240 76 66;
+  --ipod-shell: #1d1d1d;
+  --ipod-shell-edge: #323232;
+  --ipod-screen: #141414;
+  --ipod-wheel: #262626;
+
+  --ink-rgb: 18 18 18;
+  --paper-rgb: 237 237 235;
+  --paper-dim-rgb: 189 189 184;
+  --surface-rgb: 26 26 26;
+  --surface-2-rgb: 36 36 36;
+  --surface-3-rgb: 46 46 46;
+  --line-rgb: 44 44 44;
+  --line-strong-rgb: 66 66 66;
+  --muted-rgb: 148 148 142;
+  --live-rgb: 239 83 80;
+}
+
+/* ---------------- COLOR DE RESALTE POR LOCUTOR (MODO CLARO) ---------------- */
+[data-host="xander"] {
+  --signal: #8f2438;
+  --signal-rgb: 143 36 56;
+  --acid: #8f2438;
+  --acid-rgb: 143 36 56;
+  --on-signal: #ffffff;
+  --on-acid: #ffffff;
+}
+
+[data-host="sari"] {
+  --signal: #c62828;
+  --signal-rgb: 198 40 40;
+  --acid: #c62828;
+  --acid-rgb: 198 40 40;
+  --on-signal: #ffffff;
+  --on-acid: #ffffff;
+}
+
+[data-host="jai"] {
+  --signal: #1d4ed8;
+  --signal-rgb: 29 78 216;
+  --acid: #1d4ed8;
+  --acid-rgb: 29 78 216;
+  --on-signal: #ffffff;
+  --on-acid: #ffffff;
+}
+
+[data-host="bry"] {
+  --signal: #1f6e3f;
+  --signal-rgb: 31 110 63;
+  --acid: #1f6e3f;
+  --acid-rgb: 31 110 63;
+  --on-signal: #ffffff;
+  --on-acid: #ffffff;
+}
+
+/* ---------------- COLOR DE RESALTE POR LOCUTOR (MODO OSCURO) --------------- */
+[data-theme="dark"][data-host="xander"] {
+  --signal: #e0637a;
+  --signal-rgb: 224 99 122;
+  --acid: #e0637a;
+  --acid-rgb: 224 99 122;
+  --on-signal: #121212;
+  --on-acid: #121212;
+}
+
+[data-theme="dark"][data-host="sari"] {
+  --signal: #ef5350;
+  --signal-rgb: 239 83 80;
+  --acid: #ef5350;
+  --acid-rgb: 239 83 80;
+  --on-signal: #121212;
+  --on-acid: #121212;
+}
+
+[data-theme="dark"][data-host="jai"] {
+  --signal: #60a5fa;
+  --signal-rgb: 96 165 250;
+  --acid: #60a5fa;
+  --acid-rgb: 96 165 250;
+  --on-signal: #121212;
+  --on-acid: #121212;
+}
+
+[data-theme="dark"][data-host="bry"] {
+  --signal: #4ade80;
+  --signal-rgb: 74 222 128;
+  --acid: #4ade80;
+  --acid-rgb: 74 222 128;
+  --on-signal: #121212;
+  --on-acid: #121212;
 }
 
 * {
@@ -100,13 +176,9 @@ html {
 
 body {
   background-color: var(--ink);
-  /* Trama sutil de placa / papel milimétrico de taller */
-  background-image: radial-gradient(rgb(var(--line-strong-rgb) / 0.28) 1px, transparent 1px);
-  background-size: 20px 20px;
   color: var(--paper);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
   overflow-x: hidden;
   transition: background-color 180ms ease, color 180ms ease;
 }
@@ -126,6 +198,7 @@ body {
   h2,
   h3,
   h4 {
+    font-family: var(--font-display);
     text-wrap: balance;
   }
   p {
@@ -135,30 +208,25 @@ body {
 
 @layer components {
   .shell {
-    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
+    @apply mx-auto w-full max-w-4xl px-4 sm:px-6;
   }
 
   .meta {
-    @apply font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-muted;
+    @apply text-xs text-muted;
   }
 
   .label {
-    @apply font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-muted;
+    @apply text-xs font-medium text-muted;
   }
 
   .display {
     font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.08;
-  }
-
-  .rule {
-    border-top: 1px solid var(--line);
+    line-height: 1.1;
   }
 
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 font-mono text-xs font-medium uppercase tracking-[0.05em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
     border-color: var(--line-strong);
     background: var(--surface);
     color: var(--paper);
@@ -174,22 +242,22 @@ body {
     color: var(--on-signal);
   }
   .btn-signal:hover:not(:disabled) {
-    filter: brightness(1.07);
+    filter: brightness(1.06);
     background: var(--signal);
     border-color: var(--signal);
     color: var(--on-signal);
   }
 
   .btn-acid {
-    background: var(--acid);
-    border-color: var(--acid);
-    color: var(--on-acid);
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--on-signal);
   }
   .btn-acid:hover:not(:disabled) {
     filter: brightness(1.06);
-    background: var(--acid);
-    border-color: var(--acid);
-    color: var(--on-acid);
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--on-signal);
   }
 
   .btn-ghost {
@@ -207,64 +275,39 @@ body {
     color: var(--muted);
   }
 
-  /* Panel tipo módulo de equipo / ficha técnica */
   .panel {
-    @apply rounded-lg border border-line-strong/70 bg-surface;
-    box-shadow: 0 1px 0 rgb(var(--paper-rgb) / 0.04);
+    @apply rounded-lg border border-line bg-surface;
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] uppercase leading-none tracking-[0.08em];
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs;
     border-color: var(--line-strong);
   }
 
   .live-dot {
     @apply inline-block h-2 w-2 rounded-full;
-    background: var(--live);
+    background: var(--signal);
     animation: pulseLive 1.8s ease-in-out infinite;
   }
 
-  .art-tile {
-    position: relative;
-    overflow: hidden;
-    background: var(--surface-2);
-  }
-
-  /* Carcasa física estilo iPod / panel de radio hardware */
   .ipod-chassis {
     background: var(--ipod-shell);
-    border: 1.5px solid var(--ipod-shell-edge);
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.12) inset,
-      0 4px 0 rgb(var(--line-strong-rgb) / 0.35),
-      0 14px 32px -18px rgba(0, 0, 0, 0.38);
+    border: 1px solid var(--ipod-shell-edge);
   }
 
   .ipod-screen {
     background: var(--ipod-screen);
-    border: 1.5px solid var(--line-strong);
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--line);
   }
 
   .ipod-btn {
     background: var(--ipod-wheel);
-    border: 1.5px solid var(--ipod-shell-edge);
+    border: 1px solid var(--ipod-shell-edge);
     color: var(--paper);
-    box-shadow: 0 2px 0 rgb(var(--line-strong-rgb) / 0.45);
   }
   .ipod-btn:hover:not(:disabled) {
-    border-color: var(--paper);
-    background: var(--surface-2);
-  }
-  .ipod-btn:active:not(:disabled) {
-    transform: translateY(1px);
-    box-shadow: none;
-  }
-
-  /* Tornillo decorativo de carcasa hardware */
-  .pcb-screw {
-    @apply inline-block h-2.5 w-2.5 rounded-full border border-line-strong/80 bg-surface-2;
-    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
+    border-color: var(--signal);
+    color: var(--signal);
   }
 
   .input-range {
@@ -278,21 +321,20 @@ body {
   .input-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    height: 14px;
-    width: 14px;
+    height: 13px;
+    width: 13px;
     border-radius: 999px;
     background: var(--signal);
     border: 2px solid var(--surface);
   }
   .input-range::-moz-range-thumb {
-    height: 14px;
-    width: 14px;
+    height: 13px;
+    width: 13px;
     border: 2px solid var(--surface);
     border-radius: 999px;
     background: var(--signal);
   }
 
-  /* Texto largo de páginas legales e historia. */
   .prose-fq {
     @apply text-sm leading-relaxed text-paper-dim;
   }
@@ -300,15 +342,16 @@ body {
     margin-top: 0.9rem;
   }
   .prose-fq h2 {
+    font-family: var(--font-display);
     font-weight: 700;
-    letter-spacing: -0.02em;
-    font-size: 1.2rem;
+    font-size: 1.35rem;
     color: var(--paper);
     margin-top: 1.75rem;
   }
   .prose-fq h3 {
-    font-size: 1rem;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
     color: var(--paper);
     margin-top: 1.25rem;
   }
@@ -326,7 +369,7 @@ body {
     margin-top: 0.35rem;
   }
   .prose-fq a {
-    color: var(--paper);
+    color: var(--signal);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -344,7 +387,7 @@ body {
     @apply w-full border-collapse text-left text-sm;
   }
   .admin-table th {
-    @apply border-b px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted;
+    @apply border-b px-3 py-2 text-xs font-medium text-muted;
     border-color: var(--line);
   }
   .admin-table td {
@@ -356,7 +399,7 @@ body {
   }
 
   .tab-btn {
-    @apply flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left font-mono text-xs uppercase tracking-[0.04em] transition-colors;
+    @apply flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors;
     color: var(--muted);
   }
   .tab-btn:hover {
@@ -364,23 +407,13 @@ body {
     background: var(--surface-2);
   }
   .tab-btn[data-active="true"] {
-    color: var(--paper);
+    color: var(--signal);
     background: var(--surface-2);
     box-shadow: inset 3px 0 0 var(--signal);
-  }
-
-  .rail-link {
-    @apply inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-paper;
   }
 }
 
 @layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-  .text-pretty {
-    text-wrap: pretty;
-  }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }

@@ -27,12 +27,9 @@ export function UpcomingSongs() {
 
   return (
     <section aria-label="Canciones siguientes" className="panel flex flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold text-paper">Siguientes</h2>
-          <p className="text-xs text-muted">Haz clic en una rola para ponerla ahora</p>
-        </div>
-        <span className="font-mono text-xs text-muted">{songCount} rolas</span>
+      <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
+        <h2 className="text-lg font-bold text-paper">Siguientes</h2>
+        <span className="text-xs text-muted">{songCount} canciones</span>
       </div>
 
       <ol className="divide-y divide-line">

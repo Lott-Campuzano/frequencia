@@ -10,7 +10,7 @@ export function MobileDock() {
       ? current.song.title
       : current?.type === "voice"
         ? `Habla ${host?.name ?? "Locutor"}`
-        : "La Frequencia";
+        : "La Freqüencia";
   const artist =
     current?.type === "song"
       ? (current.song.artist?.name ?? "Artista local")
