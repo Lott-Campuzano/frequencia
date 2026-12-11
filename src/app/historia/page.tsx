@@ -92,7 +92,8 @@ export default function HistoriaPage() {
           <h2 className="text-base font-semibold text-paper">Código abierto (MIT)</h2>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted">
             Todo el código está en GitHub por si quieres aprender cómo funciona, ayudar a mejorarlo
-            o armar tu propia estación comunitaria.
+            o armar tu propia estación comunitaria. Este código fue hecho con Antigravity (Gemini)
+            y OpenCode con DeepSeek v4.0 free.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

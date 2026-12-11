@@ -2,6 +2,8 @@
 
 Registro público de todo lo que se ha construido y corregido en **La Frequencia 140.1**, desde la primera prueba hasta la versión actual. Además de este archivo, cada commit relevante incluye notas detalladas mediante `git notes` (`git log --show-notes`).
 
+> **Créditos de desarrollo:** este código fue hecho por **Lott Campuzano**, con **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
+
 ---
 
 ## [2.1.0] — 2026-12-11

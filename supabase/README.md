@@ -1,0 +1,22 @@
+# Supabase — Esquema SQL y Edge Functions
+
+Aquí vive toda la infraestructura de base de datos, Storage, RLS, `pg_cron` y Edge Functions de **La Frequencia 140.1** (proyecto `llhtwmbtpuzjuzijufnl`).
+
+## Migraciones SQL (ejecutar en orden)
+
+Todos los archivos son **idempotentes** (se pueden correr más de una vez sin perder datos):
+
+1. [`migrations/0001_init.sql`](migrations/0001_init.sql) — tablas base (`hosts`, `artists`, `songs`, `local_context`, `listening_sessions`, `artist_stats`, `voice_segments`, `sponsors`), seed de los 4 locutores, buckets `songs` y `voice_segments`, RPC `increment_song_plays` y jobs `pg_cron`.
+2. [`migrations/0002_hardening.sql`](migrations/0002_hardening.sql) — tabla `admin_audit`, función `refresh_artist_stats()`, endurecimiento de permisos `SECURITY DEFINER`, límites de buckets y limpiezas programadas.
+3. [`migrations/0003_submissions.sql`](migrations/0003_submissions.sql) — tabla `submissions` para los formularios `/participa` y `/patrocinios` + retención automática de 24 meses.
+4. [`migrations/0004_messages.sql`](migrations/0004_messages.sql) — tabla `messages` para las dedicatorias enviadas desde la portada.
+5. [`migrations/0005_covers_and_photos.sql`](migrations/0005_covers_and_photos.sql) — columnas `songs.cover_url` y `hosts.photo_url`, bucket público `media` (JPG/PNG/WebP hasta 5 MB), default `San José Tenería` y revocación explícita de `anon`/`authenticated` en `refresh_artist_stats()`.
+
+## Edge Functions (`functions/`)
+
+- `get_now_playing` — lectura pública del bloque y canción actual.
+- `get_queue` — lectura pública de la cola de 3 bloques.
+- `update_local_context` — actualiza clima (Open-Meteo) y noticia local (Google News RSS) cada 2 horas.
+- `generate_host_segment` — genera guion + voz TTS y guarda en `voice_segments`.
+
+Guía completa de despliegue y secretos de Vault en [`../docs/SUPABASE-SETUP.md`](../docs/SUPABASE-SETUP.md).

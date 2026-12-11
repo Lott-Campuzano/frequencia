@@ -143,6 +143,12 @@ git log --show-notes -n 10
 
 ---
 
+## Quiénes colaboraron
+
+Este código fue hecho en colaboración por **Lott Campuzano**, con **Antigravity (Gemini)** y **OpenCode con DeepSeek v4.0 free**.
+
+---
+
 ## Licencia
 
 MIT. Ver [`LICENSE`](LICENSE). La música pertenece a sus respectivos autores.
