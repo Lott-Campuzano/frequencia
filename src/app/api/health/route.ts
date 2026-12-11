@@ -1,4 +1,4 @@
-import { serverSupabase } from "@/lib/supabase";
+import { connectorStatus, serverSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +7,7 @@ type Health = {
   station: string;
   mode: "supabase" | "local";
   database: "ok" | "unavailable" | "local";
+  connectors: ReturnType<typeof connectorStatus>;
   latencyMs: number;
   uptimeSec: number;
   timestamp: string;
@@ -14,7 +15,8 @@ type Health = {
 
 /**
  * Healthcheck para Docker, Tailscale y monitoreo externo.
- * No revela mensajes de error ni credenciales: solo si la base responde.
+ * Nunca expone secretos ni errores crudos: solo indica si la base responde
+ * y qué conectores están activos.
  */
 export async function GET() {
   const started = Date.now();
@@ -38,6 +40,7 @@ export async function GET() {
     station: "La Frequencia",
     mode: client ? "supabase" : "local",
     database,
+    connectors: connectorStatus(),
     latencyMs: Date.now() - started,
     uptimeSec: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),

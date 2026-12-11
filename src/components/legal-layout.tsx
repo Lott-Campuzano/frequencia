@@ -20,78 +20,52 @@ export function LegalLayout({
   children: ReactNode;
 }) {
   return (
-    <>
-      <section className="border-b border-line">
-        <div className="shell py-10 sm:py-14">
-          <nav aria-label="Ruta" className="flex flex-wrap items-center gap-2">
-            <Link href="/" className="meta hover:text-paper">
-              Inicio
-            </Link>
-            <span className="meta" aria-hidden="true">
-              /
-            </span>
-            <Link href="/legal" className="meta hover:text-paper">
-              Legal
-            </Link>
-            <span className="meta" aria-hidden="true">
-              /
-            </span>
-            <span className="meta text-paper">{title}</span>
+    <div className="shell py-6 sm:py-8">
+      <header className="mb-6 border-b border-line pb-5">
+        <nav aria-label="Ruta" className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          <Link href="/" className="hover:text-paper">
+            Radio
+          </Link>
+          <span>/</span>
+          <Link href="/legal" className="hover:text-paper">
+            Legal
+          </Link>
+          <span>/</span>
+          <span className="text-paper">{title}</span>
+        </nav>
+
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <p className="mt-1.5 max-w-2xl text-sm text-muted">{summary}</p>
+        <p className="mt-2 font-mono text-[11px] text-muted">Actualizado: {SITE.legalUpdated}</p>
+      </header>
+
+      <div className="grid items-start gap-8 lg:grid-cols-12">
+        <aside className="space-y-4 lg:col-span-3">
+          <nav aria-label="Documentos legales" className="panel divide-y divide-line">
+            {DOCS.map((doc) => (
+              <Link
+                key={doc.href}
+                href={doc.href}
+                className="block px-3.5 py-2.5 text-xs text-muted transition-colors hover:bg-surface-2/60 hover:text-paper"
+              >
+                {doc.label}
+              </Link>
+            ))}
           </nav>
 
-          <p className="meta mt-5">Actualizado el {SITE.legalUpdated}</p>
-          <h1 className="display mt-3 text-[clamp(2.8rem,8vw,6rem)] leading-[0.78]">
-            {title}
-          </h1>
-          <p className="mt-4 max-w-2xl text-pretty text-sm leading-relaxed text-muted">
-            {summary}
-          </p>
-        </div>
-      </section>
+          <div className="panel p-3.5 text-xs leading-relaxed text-muted">
+            <p className="font-medium text-paper">Contacto</p>
+            <a
+              href={`mailto:${SITE.email}`}
+              className="mt-1 block break-all font-mono text-[11px] text-paper underline"
+            >
+              {SITE.email}
+            </a>
+          </div>
+        </aside>
 
-      <div className="shell py-8 sm:py-10">
-        <div className="grid gap-8 lg:grid-cols-12">
-          <aside className="lg:col-span-3">
-            <nav aria-label="Documentos legales" className="border border-line bg-surface p-2">
-              {DOCS.map((doc) => (
-                <Link
-                  key={doc.href}
-                  href={doc.href}
-                  className="rail-link px-2.5 text-[10px]"
-                >
-                  {doc.label}
-                </Link>
-              ))}
-            </nav>
-
-            <div className="mt-4 border border-signal/60 bg-signal/5 p-4">
-              <p className="meta text-signal">Revisión pendiente</p>
-              <p className="mt-2 text-xs leading-relaxed text-paper/80">
-                Estos documentos son una base redactada para el proyecto. No
-                constituyen asesoría jurídica. Antes de publicarlos definitivamente,
-                deben revisarse con una persona abogada.
-              </p>
-            </div>
-
-            <div className="mt-4 border border-line p-4">
-              <p className="meta">Contacto</p>
-              <a
-                href={`mailto:${SITE.email}`}
-                className="mt-2 block break-all font-mono text-[11px] text-paper underline underline-offset-2"
-              >
-                {SITE.email}
-              </a>
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">
-                {SITE.responsible}
-                <br />
-                {SITE.origin}
-              </p>
-            </div>
-          </aside>
-
-          <article className="prose-fq lg:col-span-9">{children}</article>
-        </div>
+        <article className="prose-fq lg:col-span-9">{children}</article>
       </div>
-    </>
+    </div>
   );
 }

@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { RadioIcon } from "./icons";
+import { ThemeToggle } from "./theme-toggle";
 
-const links = [
-  { href: "/", label: "En vivo" },
+const LINKS = [
+  { href: "/", label: "Radio" },
   { href: "/artistas", label: "Artistas" },
-  { href: "/historia", label: "Historia" },
   { href: "/participa", label: "Participa" },
   { href: "/patrocinios", label: "Patrocinios" },
+  { href: "/historia", label: "Historia" },
   { href: "/admin", label: "Admin" },
 ];
 
@@ -28,12 +29,12 @@ function LiveClock() {
       );
     };
     tick();
-    const timer = window.setInterval(tick, 20000);
+    const timer = window.setInterval(tick, 20_000);
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <span className="font-mono text-xs tabular-nums text-muted">
-      {clock} <span className="text-[10px]">MX</span>
+    <span className="hidden font-mono text-xs tabular-nums text-muted md:inline">
+      {clock} MX
     </span>
   );
 }
@@ -42,27 +43,27 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-ink">
-      <div className="shell flex h-14 items-center justify-between gap-3 sm:h-16">
-        <Link href="/" className="group flex items-center gap-2.5" aria-label="La Frequencia, inicio">
-          <span className="grid h-9 w-9 place-items-center border border-signal text-signal transition-colors group-hover:bg-signal group-hover:text-ink">
-            <RadioIcon className="h-5 w-5" />
+    <header className="sticky top-0 z-50 border-b border-line bg-ink/95 backdrop-blur">
+      <div className="shell flex h-14 items-center justify-between gap-3">
+        <Link href="/" className="flex items-center gap-2" aria-label="La Frequencia, inicio">
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-signal text-[var(--on-signal)]">
+            <RadioIcon className="h-4 w-4" />
           </span>
-          <span className="display text-[24px] leading-none tracking-tight">LA FREQUENCIA</span>
-          <span className="hidden font-mono text-[10px] tracking-[0.2em] text-signal sm:inline">140.1</span>
+          <span className="text-base font-bold tracking-tight">La Frequencia</span>
+          <span className="font-mono text-[11px] text-muted">140.1</span>
         </Link>
 
         <nav aria-label="Principal" className="hidden items-center gap-1 sm:flex">
-          {links.map((link) => {
+          {LINKS.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`border px-3 py-2 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors ${
+                className={`rounded-lg px-3 py-1.5 text-sm transition-colors ${
                   active
-                    ? "border-paper bg-paper text-ink"
-                    : "border-transparent text-muted hover:border-line hover:text-paper"
+                    ? "bg-surface-2 font-medium text-paper"
+                    : "text-muted hover:bg-surface-2/60 hover:text-paper"
                 }`}
                 aria-current={active ? "page" : undefined}
               >
@@ -72,25 +73,24 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-2 border border-line px-2.5 py-1.5 sm:inline-flex">
-            <span className="live-dot" aria-hidden="true" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em]">Al aire</span>
-          </span>
+        <div className="flex items-center gap-2.5">
           <LiveClock />
+          <ThemeToggle />
         </div>
       </div>
 
       <nav aria-label="Principal móvil" className="border-t border-line sm:hidden">
-        <div className="shell flex items-center gap-2 overflow-x-auto py-2 no-scrollbar">
-          {links.map((link) => {
+        <div className="shell flex items-center gap-1.5 overflow-x-auto py-2 no-scrollbar">
+          {LINKS.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`whitespace-nowrap border px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] ${
-                  active ? "border-paper bg-paper text-ink" : "border-line text-muted"
+                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs ${
+                  active
+                    ? "bg-surface-2 font-medium text-paper"
+                    : "text-muted hover:text-paper"
                 }`}
                 aria-current={active ? "page" : undefined}
               >

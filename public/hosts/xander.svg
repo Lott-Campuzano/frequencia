@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Retrato de Xander">
+  <rect width="320" height="320" fill="#23252c"/>
+  <circle cx="160" cy="150" r="108" fill="#303440"/>
+  <!-- Hoodie -->
+  <path d="M62 320c12-58 48-84 98-84s86 26 98 84H62z" fill="#d9532f"/>
+  <rect x="142" y="206" width="36" height="36" rx="14" fill="#cfa080"/>
+  <!-- Cabello alborotado -->
+  <path d="M104 146c-4-34 20-66 56-68 38-2 62 28 56 68-12-20-34-28-56-28s-44 8-56 28z" fill="#18191f"/>
+  <path d="M126 84l14-14 14 10 18-12 14 14 16-6-6 22z" fill="#18191f"/>
+  <!-- Cara -->
+  <ellipse cx="160" cy="158" rx="52" ry="58" fill="#deb090"/>
+  <!-- Ojos con energía y sonrisa grande -->
+  <circle cx="139" cy="154" r="4.5" fill="#18191f"/>
+  <circle cx="181" cy="154" r="4.5" fill="#18191f"/>
+  <path d="M139 180c12 12 30 12 42 0" fill="none" stroke="#6b3d2c" stroke-width="4" stroke-linecap="round"/>
+  <!-- Audífonos de DJ -->
+  <path d="M96 150a64 64 0 0 1 128 0" fill="none" stroke="#f0ede6" stroke-width="8"/>
+  <rect x="86" y="138" width="20" height="44" rx="9" fill="#f06a43"/>
+  <rect x="214" y="138" width="20" height="44" rx="9" fill="#f06a43"/>
+  <rect x="16" y="276" width="124" height="28" rx="6" fill="#141519" opacity="0.9"/>
+  <text x="78" y="295" text-anchor="middle" fill="#f6f4ef" font-family="ui-monospace, monospace" font-size="13" font-weight="600" letter-spacing="1.5">XANDER · EDM</text>
+</svg>

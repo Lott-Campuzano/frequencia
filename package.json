@@ -13,7 +13,10 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "audio:demo": "node scripts/generate-demo-audio.mjs",
-    "reset:local": "node scripts/reset-local.mjs"
+    "reset:local": "node scripts/reset-local.mjs",
+    "test:unit": "node scripts/unit-tests.mjs",
+    "test:security": "node scripts/security-check.mjs",
+    "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

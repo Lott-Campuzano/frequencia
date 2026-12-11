@@ -35,7 +35,7 @@ export function ArtistExplorer({ entries }: { entries: Entry[] }) {
 
   return (
     <div>
-      <div className="flex flex-col gap-4 border-b border-line pb-4 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por género">
           {genres.map((option) => (
             <button
@@ -43,10 +43,10 @@ export function ArtistExplorer({ entries }: { entries: Entry[] }) {
               type="button"
               onClick={() => setGenre(option)}
               aria-pressed={genre === option}
-              className={`border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.12em] transition-colors ${
+              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
                 genre === option
-                  ? "border-acid bg-acid text-ink"
-                  : "border-line text-muted hover:border-paper hover:text-paper"
+                  ? "border-signal bg-signal text-[var(--on-signal)]"
+                  : "border-line bg-surface text-muted hover:border-line-strong hover:text-paper"
               }`}
             >
               {option}
@@ -54,54 +54,41 @@ export function ArtistExplorer({ entries }: { entries: Entry[] }) {
           ))}
         </div>
 
-        <div className="w-full lg:w-72">
-          <label htmlFor="artist-search" className="label mb-1.5 block">
-            Buscar artista o ciudad
-          </label>
-          <input
-            id="artist-search"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Ej. Chimalhuacán, rock, Luna…"
-            className="field"
-          />
-        </div>
+        <input
+          id="artist-search"
+          type="search"
+          aria-label="Buscar artista o ciudad"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Buscar por nombre o ciudad…"
+          className="field sm:w-64"
+        />
       </div>
 
-      <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-        {filtered.length} de {entries.length} artistas
-      </p>
-
       {filtered.length === 0 ? (
-        <div className="mt-6 border border-line bg-surface p-10 text-center">
-          <p className="display text-2xl">Sin resultados</p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            No hay artistas que coincidan con “{query || genre}”. Prueba con otra ciudad,
-            género o limpia el filtro.
-          </p>
+        <div className="panel mt-6 p-8 text-center">
+          <p className="text-sm font-medium text-paper">No encontramos artistas con ese filtro.</p>
           <button
             type="button"
             onClick={() => {
               setQuery("");
               setGenre("Todos");
             }}
-            className="btn btn-ghost mt-5"
+            className="btn mt-4"
           >
-            Limpiar filtros
+            Ver todos
           </button>
         </div>
       ) : (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((entry, index) => (
-            <div key={entry.artist.id} className={index % 7 === 0 ? "lg:col-span-2" : ""}>
-              <ArtistCard
-                artist={entry.artist}
-                plays={entry.plays}
-                retention={entry.retention}
-                songs={entry.songs}
-              />
-            </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((entry) => (
+            <ArtistCard
+              key={entry.artist.id}
+              artist={entry.artist}
+              plays={entry.plays}
+              retention={entry.retention}
+              songs={entry.songs}
+            />
           ))}
         </div>
       )}

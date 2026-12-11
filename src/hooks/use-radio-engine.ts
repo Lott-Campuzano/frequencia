@@ -57,10 +57,14 @@ export type RadioEngine = {
   dataMode: "supabase" | "local";
   toggle: () => void;
   skip: () => void;
+  previous: () => void;
+  playIndex: (targetIndex: number) => void;
+  seek: (seconds: number) => void;
   selectHost: (hostId: HostId) => void;
   setVolume: (value: number) => void;
   toggleMute: () => void;
   retry: () => void;
+  getFrequencyData: (target: Uint8Array<ArrayBuffer>) => boolean;
 };
 
 const HEARTBEAT_MS = 15000;
@@ -106,6 +110,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const gainARef = useRef<GainNode | null>(null);
   const gainBRef = useRef<GainNode | null>(null);
   const masterRef = useRef<GainNode | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
   const activeRef = useRef<"a" | "b">("a");
   const itemsRef = useRef<QueueItem[]>([]);
   const indexRef = useRef(0);
@@ -148,7 +153,12 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       const ctx = new Ctor();
       const master = ctx.createGain();
       master.gain.value = muted ? 0 : volume;
-      master.connect(ctx.destination);
+
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.78;
+      master.connect(analyser);
+      analyser.connect(ctx.destination);
 
       const gainA = ctx.createGain();
       const gainB = ctx.createGain();
@@ -161,6 +171,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
       ctxRef.current = ctx;
       masterRef.current = master;
+      analyserRef.current = analyser;
       gainARef.current = gainA;
       gainBRef.current = gainB;
     }
@@ -509,6 +520,49 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     void advance();
   }, [advance]);
 
+  const previous = useCallback(() => {
+    const el = elementFor(activeRef.current);
+    if (el && statusRef.current === "playing" && el.currentTime > 3) {
+      el.currentTime = 0;
+      setProgress((p) => ({ ...p, current: 0 }));
+      return;
+    }
+    const list = itemsRef.current;
+    if (!list.length) return;
+    let cursor = indexRef.current;
+    for (let hop = 0; hop < list.length; hop += 1) {
+      cursor = (cursor - 1 + list.length) % list.length;
+      if (list[cursor]?.type === "song") {
+        void playAt(cursor, 0.5);
+        return;
+      }
+    }
+  }, [playAt]);
+
+  const playIndex = useCallback(
+    (targetIndex: number) => {
+      const list = itemsRef.current;
+      if (targetIndex < 0 || targetIndex >= list.length) return;
+      void playAt(targetIndex, 0.45);
+    },
+    [playAt],
+  );
+
+  const seek = useCallback((seconds: number) => {
+    const el = elementFor(activeRef.current);
+    if (!el || !Number.isFinite(el.duration) || el.duration <= 0) return;
+    const clamped = Math.min(Math.max(0, seconds), el.duration);
+    el.currentTime = clamped;
+    setProgress({ current: clamped, duration: el.duration });
+  }, []);
+
+  const getFrequencyData = useCallback((target: Uint8Array<ArrayBuffer>): boolean => {
+    const analyser = analyserRef.current;
+    if (!analyser || statusRef.current !== "playing") return false;
+    analyser.getByteFrequencyData(target);
+    return true;
+  }, []);
+
   const retry = useCallback(() => {
     setWarning(null);
     void load();
@@ -706,12 +760,14 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       if (statusRef.current === "playing") toggle();
     });
     navigator.mediaSession.setActionHandler("nexttrack", () => skip());
+    navigator.mediaSession.setActionHandler("previoustrack", () => previous());
     return () => {
       navigator.mediaSession.setActionHandler("play", null);
       navigator.mediaSession.setActionHandler("pause", null);
       navigator.mediaSession.setActionHandler("nexttrack", null);
+      navigator.mediaSession.setActionHandler("previoustrack", null);
     };
-  }, [skip, toggle]);
+  }, [previous, skip, toggle]);
 
   // Limpieza
   useEffect(() => {
@@ -744,10 +800,14 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     dataMode,
     toggle,
     skip,
+    previous,
+    playIndex,
+    seek,
     selectHost,
     setVolume: changeVolume,
     toggleMute,
     retry,
+    getFrequencyData,
   };
 }
 

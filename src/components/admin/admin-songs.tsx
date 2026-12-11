@@ -11,6 +11,7 @@ type FormState = {
   genre: string;
   duration_sec: string;
   file_url: string;
+  cover_url: string;
 };
 
 const EMPTY: FormState = {
@@ -19,6 +20,7 @@ const EMPTY: FormState = {
   genre: "",
   duration_sec: "30",
   file_url: "",
+  cover_url: "",
 };
 
 function mmss(seconds: number): string {
@@ -38,10 +40,12 @@ export function AdminSongs({
   const [form, setForm] = useState<FormState>(EMPTY);
   const [editing, setEditing] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const coverRef = useRef<HTMLInputElement | null>(null);
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -51,8 +55,10 @@ export function AdminSongs({
     setForm(EMPTY);
     setEditing(null);
     setFile(null);
+    setCoverFile(null);
     setError(null);
     if (fileRef.current) fileRef.current.value = "";
+    if (coverRef.current) coverRef.current.value = "";
   }
 
   function startEdit(song: SongWithArtist) {
@@ -60,12 +66,14 @@ export function AdminSongs({
     setError(null);
     setOk(null);
     setFile(null);
+    setCoverFile(null);
     setForm({
       artist_id: song.artist_id,
       title: song.title,
       genre: song.genre,
       duration_sec: String(song.duration_sec),
       file_url: song.file_url,
+      cover_url: song.cover_url ?? "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -73,7 +81,6 @@ export function AdminSongs({
   function pickFile(selected: File | null) {
     setFile(selected);
     if (!selected) return;
-    // Detecta la duración real en el navegador para no pedirla a mano.
     try {
       const url = URL.createObjectURL(selected);
       const audio = new Audio();
@@ -90,7 +97,7 @@ export function AdminSongs({
         { once: true },
       );
     } catch {
-      /* la duración se puede escribir a mano */
+      /* duración manual */
     }
   }
 
@@ -101,6 +108,7 @@ export function AdminSongs({
     setOk(null);
     try {
       let fileUrl = form.file_url;
+      let coverUrl = form.cover_url.trim();
 
       if (file) {
         const body = new FormData();
@@ -112,6 +120,17 @@ export function AdminSongs({
         fileUrl = uploaded.url;
       }
 
+      if (coverFile) {
+        const imgBody = new FormData();
+        imgBody.append("file", coverFile);
+        imgBody.append("folder", "covers");
+        const uploadedImg = await adminFetch<{ url: string }>("/api/admin/upload-image", {
+          method: "POST",
+          body: imgBody,
+        });
+        coverUrl = uploadedImg.url;
+      }
+
       if (!fileUrl) throw new Error("Sube un archivo de audio o pega una URL.");
 
       const payload = {
@@ -120,6 +139,7 @@ export function AdminSongs({
         genre: form.genre,
         duration_sec: Number(form.duration_sec) || 30,
         file_url: fileUrl,
+        cover_url: coverUrl || null,
       };
 
       if (editing) {
@@ -162,7 +182,7 @@ export function AdminSongs({
     <div className="space-y-4">
       <AdminSection
         title={editing ? "Editar canción" : "Subir canción"}
-        description="MP3, WAV, M4A, OGG, FLAC o AAC hasta 40 MB. En producción conviene servirlas desde Cloudflare R2 para no gastar Storage."
+        description="MP3, WAV, M4A, OGG, FLAC o AAC hasta 40 MB (o URL de Cloudflare R2). Si no subes carátula, el reproductor genera una automáticamente."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -202,7 +222,7 @@ export function AdminSongs({
                 maxLength={80}
               />
             </Field>
-            <Field label="Duración (segundos)" hint="Se calcula sola al elegir el archivo.">
+            <Field label="Duración (segundos)" hint="Se calcula sola al elegir el audio.">
               <input
                 type="number"
                 min={1}
@@ -220,11 +240,9 @@ export function AdminSongs({
               label={editing ? "Reemplazar audio (opcional)" : "Archivo de audio"}
               hint={editing ? "Si no eliges archivo, se conserva el audio actual." : undefined}
             >
-              <label className="flex cursor-pointer items-center gap-2 border border-dashed border-line px-3 py-5 text-sm text-muted transition-colors hover:border-acid hover:text-paper">
-                <UploadIcon className="h-5 w-5 text-acid" />
-                <span className="truncate">
-                  {file ? file.name : "Elegir archivo de audio…"}
-                </span>
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
+                <UploadIcon className="h-4 w-4 text-signal" />
+                <span className="truncate">{file ? file.name : "Elegir archivo de audio…"}</span>
                 <input
                   ref={fileRef}
                   type="file"
@@ -237,20 +255,51 @@ export function AdminSongs({
 
             <Field
               label="O URL directa del audio"
-              hint="Para audios ya alojados en Cloudflare R2, S3 o Supabase Storage."
+              hint="Ideal para Cloudflare R2 o Supabase Storage."
             >
               <input
                 className="field"
                 value={form.file_url}
                 onChange={(e) => update("file_url", e.target.value)}
-                placeholder="https://…/cancion.mp3"
+                placeholder="https://musica.tudominio.com/cancion.mp3"
+                maxLength={1000}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-2">
+            <Field
+              label="Carátula opcional (JPG, PNG o WebP, máx. 5 MB)"
+              hint="Si queda vacío, el reproductor genera una carátula automática."
+            >
+              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
+                <UploadIcon className="h-4 w-4 text-acid" />
+                <span className="truncate">
+                  {coverFile ? coverFile.name : "Subir imagen de carátula…"}
+                </span>
+                <input
+                  ref={coverRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            </Field>
+
+            <Field label="O URL directa de carátula (opcional)">
+              <input
+                className="field"
+                value={form.cover_url}
+                onChange={(e) => update("cover_url", e.target.value)}
+                placeholder="https://…/portada.jpg"
                 maxLength={1000}
               />
             </Field>
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn btn-acid" disabled={busy}>
+            <button type="submit" className="btn btn-signal" disabled={busy}>
               <PlusIcon className="h-4 w-4" />
               {busy ? "Guardando…" : editing ? "Guardar cambios" : "Agregar canción"}
             </button>
@@ -265,7 +314,7 @@ export function AdminSongs({
 
       <AdminSection
         title={`Canciones (${songs.length})`}
-        description="Cada play se cuenta cuando un oyente empieza la canción, con un candado de 3 minutos por sesión."
+        description="Cada play se cuenta al iniciar la canción (candado de 3 minutos por sesión)."
       >
         <div className="overflow-x-auto">
           <table className="admin-table min-w-[720px]">
@@ -289,22 +338,18 @@ export function AdminSongs({
               ) : (
                 sorted.map((song) => (
                   <tr key={song.id}>
-                    <td className="text-paper">{song.title}</td>
+                    <td className="font-medium text-paper">{song.title}</td>
                     <td className="text-muted">{song.artist?.name ?? "—"}</td>
-                    <td className="font-mono text-[11px] uppercase tracking-[0.1em] text-signal">
-                      {song.genre}
-                    </td>
-                    <td className="font-mono text-[11px] text-muted">
-                      {mmss(song.duration_sec)}
-                    </td>
-                    <td className="font-mono text-[11px] text-paper">
+                    <td className="font-mono text-xs text-signal">{song.genre}</td>
+                    <td className="font-mono text-xs text-muted">{mmss(song.duration_sec)}</td>
+                    <td className="font-mono text-xs text-paper">
                       {song.plays_count.toLocaleString("es-MX")}
                     </td>
                     <td>
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
-                          className="btn btn-ghost px-2.5 py-1.5 text-[10px]"
+                          className="btn btn-ghost min-h-8 px-2.5 py-1 text-xs"
                           onClick={() => startEdit(song)}
                         >
                           Editar

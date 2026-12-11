@@ -2,34 +2,30 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, WarningIcon } from "./icons";
+import { WarningIcon } from "./icons";
 
 type Kind = "artist" | "sponsor";
 
 const COPY = {
   artist: {
-    name: "Nombre o alias",
+    name: "Nombre o proyecto",
     namePlaceholder: "Cómo te llamas o cómo firmas",
-    message: "Cuéntanos qué haces",
-    messagePlaceholder:
-      "Género, ciudad, cuántas rolas tienes, si tocas en vivo, qué quieres compartir con La Frequencia…",
-    submit: "Enviar mi música",
+    message: "Cuéntanos sobre tu música",
+    messagePlaceholder: "Género, cuántas rolas tienes y una bio corta real…",
+    submit: "Enviar solicitud",
     source: "/participa",
-    successTitle: "Solicitud recibida.",
-    successBody:
-      "El equipo revisará tu material y te contactará al correo que dejaste. No hay fechas garantizadas: la programación se arma por bloques.",
+    successTitle: "Solicitud guardada",
+    successBody: "Recibimos tus datos. Si tu material encaja con la radio, te escribimos por correo.",
   },
   sponsor: {
     name: "Nombre del negocio",
-    namePlaceholder: "Cómo se llama tu negocio o proyecto",
-    message: "Cuéntanos qué tipo de patrocinio te interesa",
-    messagePlaceholder:
-      "Qué negocio tienes, a quién quieres llegar, qué bloque te interesa y qué presupuesto tienes en mente…",
+    namePlaceholder: "Ej. Café Tepetl",
+    message: "Qué bloque y mensaje te interesan",
+    messagePlaceholder: "Cuéntanos brevemente de tu negocio y en qué horario te gustaría salir…",
     submit: "Enviar propuesta",
     source: "/patrocinios",
-    successTitle: "Propuesta recibida.",
-    successBody:
-      "El equipo revisará tu propuesta y te contactará al correo que dejaste. Los patrocinios se acuerdan por bloque y no cambian la selección musical.",
+    successTitle: "Propuesta guardada",
+    successBody: "Recibimos tu mensaje y te respondemos al correo que dejaste.",
   },
 } as const;
 
@@ -55,6 +51,10 @@ const EMPTY: FormState = {
   website: "",
 };
 
+/**
+ * Formulario compartido para /participa y /patrocinios.
+ * Envía a POST /api/submissions → guarda en Supabase (public.submissions) o store local.
+ */
 export function SubmissionForm({ kind }: { kind: Kind }) {
   const copy = COPY[kind];
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -88,11 +88,11 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(data.error ?? "No se pudo enviar la solicitud.");
+      if (!response.ok) throw new Error(data.error ?? "No se pudo enviar.");
       setDone(true);
       setForm(EMPTY);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo enviar la solicitud.");
+      setError(err instanceof Error ? err.message : "No se pudo enviar.");
     } finally {
       setBusy(false);
     }
@@ -100,25 +100,14 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
 
   if (done) {
     return (
-      <div
-        className="flex min-h-[420px] flex-col justify-between border border-acid/60 bg-acid/5 p-6"
-        role="status"
-        aria-live="polite"
-      >
-        <div>
-          <p className="meta text-acid">Listo</p>
-          <p className="display mt-3 text-[clamp(2.4rem,5vw,3.6rem)] leading-[0.84]">
-            {copy.successTitle}
-          </p>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-paper/85">
-            {copy.successBody}
-          </p>
-        </div>
-        <div className="mt-6 flex flex-wrap gap-2 border-t border-line pt-4">
-          <button type="button" className="btn btn-ghost" onClick={() => setDone(false)}>
-            Enviar otra solicitud
+      <div className="panel space-y-4 p-5 sm:p-6" role="status" aria-live="polite">
+        <p className="text-base font-semibold text-acid">{copy.successTitle}</p>
+        <p className="text-sm text-muted">{copy.successBody}</p>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button type="button" className="btn" onClick={() => setDone(false)}>
+            Enviar otra
           </button>
-          <Link href="/" className="btn btn-ghost">
+          <Link href="/" className="btn btn-signal">
             Volver a la radio
           </Link>
         </div>
@@ -127,21 +116,10 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
   }
 
   return (
-    <form
-      onSubmit={submit}
-      className="border border-line bg-surface p-5 sm:p-6"
-      aria-labelledby={`${kind}-form-title`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <h2 id={`${kind}-form-title`} className="display text-3xl leading-none">
-          {kind === "artist" ? "Tus datos" : "Tu propuesta"}
-        </h2>
-        <span className="meta">Respuesta por correo</span>
-      </div>
-
+    <form onSubmit={submit} className="panel p-5 sm:p-6">
       {error ? (
         <div
-          className="mt-4 flex items-start gap-2 border border-live/60 bg-live/5 px-3 py-2 text-xs leading-relaxed text-live"
+          className="mb-4 flex items-start gap-2 rounded-lg border border-live/50 bg-live/5 px-3 py-2 text-xs text-live"
           role="alert"
         >
           <WarningIcon className="mt-0.5 h-4 w-4 shrink-0" />
@@ -149,9 +127,9 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </div>
       ) : null}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="meta mb-1.5 block">{copy.name} *</span>
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">{copy.name} *</span>
           <input
             className="field"
             value={form.name}
@@ -164,13 +142,13 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </label>
 
         <label className="block">
-          <span className="meta mb-1.5 block">Correo *</span>
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">Correo *</span>
           <input
             className="field"
             type="email"
             value={form.email}
             onChange={(event) => update("email", event.target.value)}
-            placeholder="tucorreo@ejemplo.com"
+            placeholder="correo@ejemplo.com"
             required
             maxLength={160}
             autoComplete="email"
@@ -178,20 +156,20 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </label>
 
         <label className="block">
-          <span className="meta mb-1.5 block">Teléfono (opcional)</span>
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">Teléfono (opcional)</span>
           <input
             className="field"
             type="tel"
             value={form.phone}
             onChange={(event) => update("phone", event.target.value)}
-            placeholder="Con lada, por si hace falta"
+            placeholder="Con lada"
             maxLength={40}
             autoComplete="tel"
           />
         </label>
 
         <label className="block">
-          <span className="meta mb-1.5 block">
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">
             {kind === "artist" ? "Ciudad *" : "Ciudad (opcional)"}
           </span>
           <input
@@ -206,8 +184,8 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </label>
 
         <label className="block sm:col-span-2">
-          <span className="meta mb-1.5 block">
-            {kind === "artist" ? "Enlaces a tu música" : "Sitio o redes"}
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">
+            {kind === "artist" ? "Enlaces a tu música" : "Sitio web o redes"}
           </span>
           <input
             className="field"
@@ -219,9 +197,9 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </label>
 
         <label className="block sm:col-span-2">
-          <span className="meta mb-1.5 block">{copy.message} *</span>
+          <span className="mb-1.5 block text-xs font-medium text-paper-dim">{copy.message} *</span>
           <textarea
-            className="field min-h-32 resize-y"
+            className="field min-h-28 resize-y"
             value={form.message}
             onChange={(event) => update("message", event.target.value)}
             placeholder={copy.messagePlaceholder}
@@ -229,12 +207,12 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
             minLength={10}
             maxLength={2000}
           />
-          <span className="mt-1 block text-right font-mono text-[10px] text-muted">
+          <span className="mt-1 block text-right font-mono text-[11px] text-muted">
             {form.message.length}/2000
           </span>
         </label>
 
-        {/* Honeypot: fuera de la vista y del flujo de teclado. */}
+        {/* Honeypot anti-bots */}
         <label className="hidden" aria-hidden="true">
           <span>No llenar</span>
           <input
@@ -246,31 +224,26 @@ export function SubmissionForm({ kind }: { kind: Kind }) {
         </label>
       </div>
 
-      <label className="mt-4 flex items-start gap-3 border border-line px-3 py-3 text-sm leading-relaxed text-muted">
+      <label className="mt-4 flex items-start gap-2.5 text-xs leading-relaxed text-muted">
         <input
           type="checkbox"
           checked={form.consent}
           onChange={(event) => update("consent", event.target.checked)}
           required
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--acid)]"
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--signal)]"
         />
         <span>
           Acepto el{" "}
-          <Link href="/legal/aviso-de-privacidad" className="text-paper underline underline-offset-2">
+          <Link href="/legal/aviso-de-privacidad" className="underline hover:text-paper">
             aviso de privacidad
           </Link>{" "}
-          y el tratamiento de mis datos para que el equipo de La Frequencia me contacte.
+          para que el equipo de La Frequencia me contacte.
         </span>
       </label>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="max-w-xs text-[11px] leading-relaxed text-muted">
-          No publicamos tu correo ni tu teléfono. Puedes pedir la eliminación de tus
-          datos en cualquier momento.
-        </p>
+      <div className="mt-5 flex justify-end border-t border-line pt-4">
         <button type="submit" className="btn btn-signal" disabled={busy}>
           {busy ? "Enviando…" : copy.submit}
-          {!busy ? <ArrowUpRight className="h-4 w-4" /> : null}
         </button>
       </div>
     </form>

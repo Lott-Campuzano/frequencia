@@ -326,6 +326,7 @@ export type SongInput = {
   artist_id: string;
   title: string;
   file_url: string;
+  cover_url?: string | null;
   duration_sec: number;
   genre: string;
 };
@@ -337,6 +338,7 @@ export async function createSong(input: SongInput): Promise<Song> {
     plays_count: 0,
     created_at: new Date().toISOString(),
     ...input,
+    cover_url: input.cover_url ?? null,
   };
   if (!client) {
     return mutateDB((db) => {
@@ -383,6 +385,7 @@ export type HostInput = {
   genre_focus: string;
   catchphrase: string;
   block_hours: string;
+  photo_url?: string | null;
 };
 
 export async function updateHost(id: HostId, patch: Partial<HostInput>): Promise<Host> {

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" role="img" aria-label="Retrato de Sari">
+  <rect width="320" height="320" fill="#e8dfd2"/>
+  <circle cx="160" cy="148" r="108" fill="#d9cab4"/>
+  <!-- Cabello -->
+  <path d="M88 156c0-48 31-82 72-82s72 34 72 82v62H88v-62z" fill="#3a2b24"/>
+  <!-- Cuello y suéter -->
+  <path d="M68 320c10-58 46-84 92-84s82 26 92 84H68z" fill="#6d7f5e"/>
+  <rect x="142" y="206" width="36" height="36" rx="14" fill="#d9a684"/>
+  <!-- Cara -->
+  <ellipse cx="160" cy="156" rx="52" ry="60" fill="#e5b899"/>
+  <!-- Fleco -->
+  <path d="M108 134c16-24 44-34 74-30 18 2 30 12 34 26-20-8-40-10-62-6-18 3-34 8-46 10z" fill="#3a2b24"/>
+  <!-- Lentes redondos -->
+  <g fill="none" stroke="#26211e" stroke-width="4">
+    <circle cx="139" cy="156" r="16"/>
+    <circle cx="181" cy="156" r="16"/>
+    <path d="M155 156h10"/>
+  </g>
+  <circle cx="139" cy="156" r="3.5" fill="#26211e"/>
+  <circle cx="181" cy="156" r="3.5" fill="#26211e"/>
+  <!-- Sonrisa tranquila -->
+  <path d="M148 184c8 6 16 6 24 0" fill="none" stroke="#7c4c38" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Diadema de audífonos -->
+  <path d="M96 148a64 64 0 0 1 128 0" fill="none" stroke="#2d2926" stroke-width="8" stroke-linecap="round"/>
+  <rect x="86" y="138" width="18" height="42" rx="8" fill="#c95b38"/>
+  <rect x="216" y="138" width="18" height="42" rx="8" fill="#c95b38"/>
+  <!-- Etiqueta -->
+  <rect x="16" y="276" width="96" height="28" rx="6" fill="#26211e" opacity="0.88"/>
+  <text x="64" y="295" text-anchor="middle" fill="#f6f4ef" font-family="ui-monospace, monospace" font-size="13" font-weight="600" letter-spacing="1.5">SARI · AM</text>
+</svg>

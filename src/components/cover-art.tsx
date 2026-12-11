@@ -1,11 +1,10 @@
 import type { SVGProps } from "react";
 
 /**
- * Portada geométrica determinista.
+ * Carátula geométrica determinista para canciones sin portada propia.
  *
- * No usamos fotos ni imágenes inventadas de artistas reales. Cada nombre
- * produce siempre la misma composición, así que la portada funciona como
- * identidad visual estable en toda la app.
+ * Cada combinación de título y artista produce siempre el mismo diseño y
+ * paleta, funcionando igual de bien en tema claro y tema oscuro.
  */
 
 function hash(name: string): number {
@@ -28,7 +27,14 @@ function rng(seed: number): () => number {
   };
 }
 
-const FOREGROUNDS = ["var(--signal)", "var(--acid)", "var(--paper)", "var(--live)"];
+const PALETTES: readonly [string, string, string, string][] = [
+  ["#22262e", "#d44d28", "#e8c49a", "#f4efe6"],
+  ["#1f2d27", "#48996e", "#d8b467", "#eef2ec"],
+  ["#2c2420", "#d96b43", "#7ea1a3", "#f6f1ea"],
+  ["#252333", "#c95d4c", "#86a889", "#edeaf5"],
+  ["#2d2a24", "#c78532", "#4e7c85", "#f5f1e6"],
+  ["#1e2733", "#e06444", "#9db4c0", "#edf1f5"],
+];
 
 export function CoverArt({
   name,
@@ -41,102 +47,78 @@ export function CoverArt({
 } & SVGProps<SVGSVGElement>) {
   const seed = hash(name || "La Frequencia");
   const random = rng(seed);
-  const variant = seed % 5;
-  const fg = FOREGROUNDS[seed % FOREGROUNDS.length];
-  const second = FOREGROUNDS[(seed + 2) % FOREGROUNDS.length];
-  const rotate = Math.round(random() * 40) - 20;
+  const variant = seed % 4;
+  const [bg, accent, secondary, light] = PALETTES[seed % PALETTES.length];
+  const rotate = Math.round(random() * 36) - 18;
 
   return (
     <svg
       viewBox="0 0 100 100"
       role="img"
-      aria-label={title ?? `Portada abstracta de ${name}`}
+      aria-label={title ?? `Carátula de ${name}`}
       preserveAspectRatio="xMidYMid slice"
       className={className}
     >
-      <rect width="100" height="100" fill="var(--surface-2)" />
+      <rect width="100" height="100" fill={bg} />
 
       {variant === 0 ? (
         <g>
-          {[44, 34, 25, 16].map((radius, index) => (
-            <circle
-              key={radius}
-              cx={48 + (seed % 7)}
-              cy={52 - (seed % 5)}
-              r={radius}
-              fill="none"
-              stroke={index % 2 === 0 ? fg : "var(--paper)"}
-              strokeWidth={index === 0 ? 3 : 1.6}
-              opacity={0.9 - index * 0.15}
-            />
-          ))}
-          <circle cx={74} cy={26} r={8} fill={second} />
+          {/* Vinilo clásico minimalista */}
+          <circle cx="50" cy="50" r="40" fill="none" stroke={light} strokeWidth="0.7" opacity="0.22" />
+          <circle cx="50" cy="50" r="32" fill="none" stroke={light} strokeWidth="0.7" opacity="0.28" />
+          <circle cx="50" cy="50" r="24" fill="none" stroke={accent} strokeWidth="2.5" opacity="0.9" />
+          <circle cx="50" cy="50" r="14" fill={accent} />
+          <circle cx="50" cy="50" r="4" fill={bg} />
+          <circle cx={22 + (seed % 14)} cy={22 + (seed % 10)} r="7" fill={secondary} opacity="0.85" />
         </g>
       ) : null}
 
       {variant === 1 ? (
         <g transform={`rotate(${rotate} 50 50)`}>
-          {Array.from({ length: 9 }, (_, index) => (
+          {Array.from({ length: 8 }, (_, index) => (
             <rect
               key={index}
-              x="-25"
-              y={index * 13 - 8}
-              width="150"
-              height={index % 3 === 0 ? 7 : 3}
-              fill={index % 3 === 0 ? fg : "var(--paper)"}
-              opacity={index % 3 === 0 ? 0.92 : 0.22}
+              x="-20"
+              y={index * 14 - 4}
+              width="140"
+              height={index % 2 === 0 ? 7 : 3}
+              fill={index % 3 === 0 ? accent : light}
+              opacity={index % 3 === 0 ? 0.9 : 0.16}
             />
           ))}
-          <rect x="58" y="10" width="30" height="30" fill={second} opacity="0.9" />
+          <circle cx="66" cy="30" r="15" fill={secondary} opacity="0.92" />
         </g>
       ) : null}
 
       {variant === 2 ? (
         <g>
-          <path d="M0 0 H62 A62 62 0 0 1 0 62 Z" fill={fg} />
-          <path d="M100 100 H38 A62 62 0 0 1 100 38 Z" fill={second} opacity="0.9" />
-          <circle cx="50" cy="50" r="12" fill="var(--ink)" />
-          <circle cx="50" cy="50" r="5" fill="var(--paper)" />
+          <path d="M0 0 H64 A64 64 0 0 1 0 64 Z" fill={accent} />
+          <path d="M100 100 H36 A64 64 0 0 1 100 36 Z" fill={secondary} opacity="0.88" />
+          <circle cx="50" cy="50" r="13" fill={bg} />
+          <circle cx="50" cy="50" r="5" fill={light} />
         </g>
       ) : null}
 
       {variant === 3 ? (
         <g>
-          {Array.from({ length: 12 }, (_, index) => {
-            const height = 14 + Math.round(random() * 64);
+          {Array.from({ length: 10 }, (_, index) => {
+            const height = 18 + Math.round(random() * 58);
             return (
               <rect
                 key={index}
-                x={index * 8.5 + 1.5}
+                x={index * 9.5 + 3}
                 y={100 - height}
-                width="5"
+                width="6"
+                rx="2"
                 height={height}
-                fill={index % 4 === 0 ? fg : "var(--paper)"}
-                opacity={index % 4 === 0 ? 0.95 : 0.34}
+                fill={index % 3 === 0 ? accent : secondary}
+                opacity={index % 3 === 0 ? 0.92 : 0.45}
               />
             );
           })}
-          <rect x="16" y="12" width="26" height="12" fill={second} />
+          <circle cx="24" cy="22" r="10" fill={light} opacity="0.85" />
         </g>
       ) : null}
-
-      {variant === 4 ? (
-        <g>
-          <g fill="none" stroke="var(--paper)" strokeWidth="0.8" opacity="0.4">
-            {[20, 40, 60, 80].map((value) => (
-              <g key={value}>
-                <line x1={value} y1="0" x2={value} y2="100" />
-                <line x1="0" y1={value} x2="100" y2={value} />
-              </g>
-            ))}
-          </g>
-          <circle cx={30 + (seed % 14)} cy={34 + (seed % 10)} r="15" fill={fg} />
-          <circle cx={68} cy={66} r="24" fill="none" stroke={second} strokeWidth="4" />
-          <rect x="58" y="18" width="18" height="18" fill="var(--acid)" opacity="0.85" />
-        </g>
-      ) : null}
-
-      <rect x="0.5" y="0.5" width="99" height="99" fill="none" stroke="var(--line-strong)" strokeWidth="1" />
     </svg>
   );
 }

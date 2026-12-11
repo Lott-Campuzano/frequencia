@@ -5,14 +5,15 @@ import { serverSupabase } from "./supabase";
 
 const VOICE_BUCKET = process.env.SUPABASE_VOICE_BUCKET || "voice_segments";
 const MUSIC_BUCKET = process.env.SUPABASE_MUSIC_BUCKET || "songs";
+const MEDIA_BUCKET = process.env.SUPABASE_MEDIA_BUCKET || "media";
 
-type SniffedAudio = { ext: string; mime: string };
+type SniffedFile = { ext: string; mime: string };
 
 /**
- * Verifica el contenido real del archivo, no la extensión ni el MIME que manda
- * el navegador. Un .mp3 que en realidad es HTML se rechaza aquí.
+ * Verifica el contenido real del audio (magic bytes), no la extensión ni el
+ * Content-Type que envía el navegador.
  */
-function sniffAudio(buffer: Buffer): SniffedAudio | null {
+function sniffAudio(buffer: Buffer): SniffedFile | null {
   if (buffer.length < 12) return null;
   const ascii = (start: number, end: number) => buffer.subarray(start, end).toString("latin1");
 
@@ -33,6 +34,31 @@ function sniffAudio(buffer: Buffer): SniffedAudio | null {
   }
   if (ascii(4, 8) === "ftyp") return { ext: ".m4a", mime: "audio/mp4" };
 
+  return null;
+}
+
+/**
+ * Verifica magic bytes reales de imágenes permitidas (JPEG, PNG, WebP).
+ * No aceptamos SVG por subida para evitar XSS almacenado.
+ */
+function sniffImage(buffer: Buffer): SniffedFile | null {
+  if (buffer.length < 12) return null;
+  const ascii = (start: number, end: number) => buffer.subarray(start, end).toString("latin1");
+
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { ext: ".jpg", mime: "image/jpeg" };
+  }
+  if (
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47
+  ) {
+    return { ext: ".png", mime: "image/png" };
+  }
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
+    return { ext: ".webp", mime: "image/webp" };
+  }
   return null;
 }
 
@@ -103,5 +129,48 @@ export async function storeSongAudio(
     return { url: `/uploads/${filename}`, bytes: file.size };
   } catch {
     return { error: "No se pudo guardar el audio." };
+  }
+}
+
+export async function storeImageFile(
+  file: File,
+  folder: "covers" | "hosts" = "covers",
+): Promise<{ url: string; bytes: number } | { error: string }> {
+  const maxBytes = 5 * 1024 * 1024;
+  if (file.size <= 0) return { error: "Imagen vacía." };
+  if (file.size > maxBytes) return { error: "La imagen supera 5 MB." };
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const sniffed = sniffImage(buffer);
+  if (!sniffed) {
+    return { error: "Formato no permitido. Usa JPG, PNG o WebP." };
+  }
+
+  const id = randomUUID();
+  const objectPath = `${folder}/${id}${sniffed.ext}`;
+  const client = serverSupabase();
+
+  if (client) {
+    const { error } = await client.storage
+      .from(MEDIA_BUCKET)
+      .upload(objectPath, buffer, {
+        contentType: sniffed.mime,
+        upsert: false,
+      });
+    if (!error) {
+      return {
+        url: client.storage.from(MEDIA_BUCKET).getPublicUrl(objectPath).data.publicUrl,
+        bytes: file.size,
+      };
+    }
+  }
+
+  try {
+    const dir = path.join(process.cwd(), "public", "uploads", folder);
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, `${id}${sniffed.ext}`), buffer);
+    return { url: `/uploads/${folder}/${id}${sniffed.ext}`, bytes: file.size };
+  } catch {
+    return { error: "No se pudo guardar la imagen." };
   }
 }

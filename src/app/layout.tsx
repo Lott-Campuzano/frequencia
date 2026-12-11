@@ -6,49 +6,62 @@ import { SiteFooter } from "@/components/site-footer";
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: {
-    default: "La Frequencia — Radio musical desde San José Tenería",
+    default: "La Frequencia 140.1 — Radio local",
     template: "%s · La Frequencia",
   },
   description:
-    "La Frequencia (La Freq): radio musical automatizada desde San José Tenería, Estado de México, para exponer la escena musical local. Cuatro locutores sintéticos, su propio mixtape y una voz cada tres canciones.",
+    "Radio online hecha en San José Tenería para escuchar música de artistas locales con cuatro locutores automáticos.",
   applicationName: "La Frequencia",
-  keywords: ["radio", "San José Tenería", "Tenancingo", "música local", "radio online", "La Frequencia", "La Freq"],
+  keywords: ["radio", "San José Tenería", "Tenancingo", "música local", "La Frequencia"],
   icons: { icon: "/favicon.svg" },
   openGraph: {
-    title: "La Frequencia",
-    description: "Cuatro locutores sintéticos y su propio mixtape. Música local, cero programas en vivo.",
+    title: "La Frequencia 140.1",
+    description: "Música local todo el día y cuatro locutores por horario.",
     type: "website",
     locale: "es_MX",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0a09",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f3ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#121316" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
 };
 
+/**
+ * Script inline mínimo para evitar parpadeo de tema antes de hidratar React:
+ * - Si el usuario guardó "light" o "dark" en localStorage, respeta su elección.
+ * - Si está en "auto" (por defecto), aplica claro de 07:00 a 18:59 y oscuro de noche.
+ */
+const THEME_INIT_SCRIPT = `(function(){try{var pref=localStorage.getItem('fq_theme')||'auto';var h=new Date().getHours();var resolved=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');document.documentElement.dataset.theme=resolved;document.documentElement.dataset.themePref=pref;}catch(e){document.documentElement.dataset.theme='light';}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-MX">
+    <html lang="es-MX" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap"
         />
       </head>
-      <body>
+      <body className="flex min-h-screen flex-col">
         <a
           href="#contenido"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:border focus:border-acid focus:bg-ink focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:uppercase"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:border focus:border-signal focus:bg-surface focus:px-3 focus:py-2 focus:text-xs"
         >
           Saltar al contenido
         </a>
         <SiteHeader />
-        <main id="contenido">{children}</main>
+        <main id="contenido" className="flex-1">
+          {children}
+        </main>
         <SiteFooter />
       </body>
     </html>
