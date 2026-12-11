@@ -1,0 +1,9 @@
+Release v2.2.0 — La Freqüencia (por Lott Campuzano)
+
+Cambios principales:
+- Se eliminó 140.1, el ícono de radio (RadioIcon), textura PCB/tornillos y nombres de bloques.
+- Tipografía: Times New Roman para titulares, Inter/Helvetica para texto normal.
+- Color de acento dinámico global según el locutor elegido (data-host en <html>, claro y oscuro).
+- Retratos cuadrados consistentes en la lista de locutores (nuevo public/hosts/xander-avatar.jpg).
+- README.md reescrito aclarando autoría de Lott Campuzano, ficción de personajes/historia, arquitectura y versionado; CHANGELOG.md y package.json actualizados a v2.2.0.
+- Créditos: Lott Campuzano, con Antigravity (Gemini) y OpenCode con DeepSeek v4.0 free.
