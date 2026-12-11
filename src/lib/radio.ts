@@ -63,8 +63,24 @@ export function resolveBlock(hosts: Host[], now = new Date()): RadioBlock {
 }
 
 /**
- * El navegador solo necesita nombre, horario y frase del locutor. Los prompts y
- * los Voice IDs se quedan en el servidor.
+ * Resuelve el bloque correspondiente a un locutor específico.
+ * Así, cuando el oyente cambia manualmente de locutor, también cambian
+ * la etiqueta del bloque y el patrocinador asociado.
+ */
+export function resolveBlockForHost(
+  hosts: Host[],
+  hostId: HostId,
+  fallbackNow = new Date(),
+): RadioBlock {
+  const host = hosts.find((h) => h.id === hostId);
+  if (!host) return resolveBlock(hosts, fallbackNow);
+  const meta = BLOCKS[host.id] ?? BLOCKS.xander;
+  return { host, ...meta };
+}
+
+/**
+ * El navegador solo necesita nombre, horario, foto y frase del locutor.
+ * Los prompts internos y los Voice IDs se quedan en el servidor.
  */
 export function publicBlock(block: RadioBlock): PublicBlock {
   const { host, ...rest } = block;
@@ -76,6 +92,7 @@ export function publicBlock(block: RadioBlock): PublicBlock {
       genre_focus: host.genre_focus,
       catchphrase: host.catchphrase,
       block_hours: host.block_hours,
+      photo_url: host.photo_url ?? null,
     },
   };
 }
@@ -120,30 +137,50 @@ function shuffle<T>(items: T[], seed: number): T[] {
 
 /**
  * Tres canciones y un segmento de voz. La voz nunca va en cada canción.
- * Se evita repetir artista en canciones consecutivas cuando es posible.
+ * Si se pasa el host activo, prioriza canciones acordes a su enfoque musical
+ * sin repetir artista en canciones consecutivas.
  */
 export function buildQueue(
   songs: SongWithArtist[],
   hostId: HostId,
   blocks = 3,
   seed = Date.now(),
+  hostFocus?: string,
 ): QueueItem[] {
   const valid = songs.filter((s) => s.artist && s.artist.is_active && s.artist.bio_short);
   const pool = valid.length >= 6 ? valid : songs.filter((s) => s.artist);
   if (!pool.length) return [];
 
+  const tokens = hostFocus ? genreTokens(hostFocus) : [];
+  const preferred = tokens.length
+    ? pool.filter((song) => {
+        const haystack = `${song.genre} ${song.artist?.genre ?? ""}`.toLowerCase();
+        return tokens.some((token) => haystack.includes(token) || token.includes(haystack));
+      })
+    : [];
+  const others = preferred.length
+    ? pool.filter((song) => !preferred.some((p) => p.id === song.id))
+    : pool;
+
+  // Ordena priorizando primero canciones del género del locutor y luego el resto.
+  const orderedPool = preferred.length
+    ? [...shuffle(preferred, seed), ...shuffle(others, seed + 17)]
+    : shuffle(pool, seed);
+
   const items: QueueItem[] = [];
   let cursor = 0;
   let lastArtist = "";
   let lastSong = "";
-  let shuffled = shuffle(pool, seed);
+  let shuffled = orderedPool;
 
   for (let block = 0; block < blocks; block += 1) {
     const chosen: SongWithArtist[] = [];
     let guard = 0;
     while (chosen.length < 3 && guard < pool.length * 4) {
       if (cursor >= shuffled.length) {
-        shuffled = shuffle(pool, seed + block * 97 + cursor);
+        shuffled = preferred.length
+          ? [...shuffle(preferred, seed + block * 97 + cursor), ...shuffle(others, seed + block * 53 + cursor)]
+          : shuffle(pool, seed + block * 97 + cursor);
         cursor = 0;
       }
       const candidate = shuffled[cursor];

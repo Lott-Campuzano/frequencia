@@ -87,7 +87,7 @@ as $$
   );
 $$;
 
-revoke all on function public.refresh_artist_stats() from public;
+revoke all on function public.refresh_artist_stats() from public, anon, authenticated;
 grant execute on function public.refresh_artist_stats() to service_role;
 
 -- Primera pasada para que /artistas no arranque en cero.

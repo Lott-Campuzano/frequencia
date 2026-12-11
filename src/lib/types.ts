@@ -15,12 +15,13 @@ export type Host = {
   voice_settings: VoiceSettings;
   catchphrase: string;
   block_hours: string;
+  photo_url?: string | null;
 };
 
 /** Datos de host seguros para el cliente: sin Voice IDs ni prompts internos. */
 export type HostSummary = Pick<
   Host,
-  "id" | "name" | "genre_focus" | "catchphrase" | "block_hours"
+  "id" | "name" | "genre_focus" | "catchphrase" | "block_hours" | "photo_url"
 >;
 
 export type Artist = {
@@ -40,6 +41,7 @@ export type Song = {
   artist_id: string;
   title: string;
   file_url: string;
+  cover_url?: string | null;
   duration_sec: number;
   plays_count: number;
   genre: string;

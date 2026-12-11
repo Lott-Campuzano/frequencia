@@ -5,6 +5,9 @@ import { useState } from "react";
 
 type State = "idle" | "sending" | "sent" | "error";
 
+/**
+ * Formulario simple de dedicatorias conectado a POST /api/messages (Supabase: public.messages).
+ */
 export function ListenerMessageForm() {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
@@ -32,7 +35,7 @@ export function ListenerMessageForm() {
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        setError(data.error ?? "No se pudo mandar el mensaje.");
+        setError(data.error ?? "No se pudo enviar el mensaje.");
         setState("error");
         return;
       }
@@ -40,30 +43,26 @@ export function ListenerMessageForm() {
       setName("");
       setMessage("");
     } catch {
-      setError("Sin conexión con la cabina. Intenta otra vez.");
+      setError("Sin conexión. Intenta de nuevo.");
       setState("error");
     }
   }
 
   if (state === "sent") {
     return (
-      <div className="flex h-full min-h-52 flex-col justify-between border border-acid/40 bg-surface p-5">
+      <div className="panel flex flex-col justify-between gap-4 p-4 sm:p-5" role="status">
         <div>
-          <p className="meta text-acid">Recibido</p>
-          <p className="display mt-3 text-4xl leading-[0.9]">
-            Ya está en la cabina<span className="text-signal">.</span>
-          </p>
-          <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
-            Se lee en el siguiente corte, si pasa la moderación. No es una promesa
-            de salir al aire: la cabina decide.
+          <p className="text-sm font-semibold text-acid">Dedicatoria enviada</p>
+          <p className="mt-1 text-sm text-muted">
+            Quedó guardada para el siguiente corte de voz (sujeta a revisión).
           </p>
         </div>
         <button
           type="button"
-          className="btn btn-ghost mt-5 self-start"
+          className="btn self-start"
           onClick={() => setState("idle")}
         >
-          Mandar otro mensaje
+          Mandar otra
         </button>
       </div>
     );
@@ -72,60 +71,39 @@ export function ListenerMessageForm() {
   return (
     <form
       onSubmit={submit}
-      className="flex h-full flex-col border border-line bg-surface p-5"
-      aria-label="Mandar una dedicatoria a la cabina"
+      className="panel p-4 sm:p-5"
+      aria-label="Mandar una dedicatoria"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="meta">Buzón de la cabina</p>
-          <h3 className="display mt-2 text-[clamp(2rem,4vw,3rem)] leading-[0.84]">
-            Dedicatorias<span className="text-signal">.</span>
-          </h3>
-        </div>
-        <span className="pill shrink-0 border-acid/40 text-acid">Moderado</span>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-paper">Manda un saludo o pide una rola</h2>
+        <span className="font-mono text-[11px] text-muted">{message.length}/500</span>
       </div>
 
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-muted">
-        Un saludo, una rola que pidas o un mensaje para alguien del barrio. Los
-        locutores lo leen si les late.
-      </p>
+      <div className="space-y-3">
+        <input
+          id="listener-name"
+          aria-label="Tu nombre o alias (opcional)"
+          className="field"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={60}
+          autoComplete="nickname"
+          placeholder="Tu nombre o alias (opcional)"
+        />
 
-      <div className="mt-4 space-y-3">
-        <div>
-          <label className="label" htmlFor="listener-name">
-            Tu nombre o alias <span className="normal-case tracking-normal">(opcional)</span>
-          </label>
-          <input
-            id="listener-name"
-            className="field mt-1.5"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={60}
-            autoComplete="nickname"
-            placeholder="Sin nombre también vale"
-          />
-        </div>
+        <textarea
+          id="listener-message"
+          aria-label="Mensaje para la cabina"
+          className="field min-h-20 resize-y"
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+          maxLength={500}
+          minLength={5}
+          required
+          placeholder="Escribe tu saludo o dedicatoria para que la lean al aire…"
+        />
 
-        <div>
-          <label className="label" htmlFor="listener-message">
-            Mensaje
-          </label>
-          <textarea
-            id="listener-message"
-            className="field mt-1.5 min-h-24 resize-y"
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={500}
-            minLength={5}
-            required
-            placeholder="Oite, ponle algo para la banda de San José Tenería…"
-          />
-          <p className="mt-1 text-right font-mono text-[10px] text-muted">
-            {message.length}/500
-          </p>
-        </div>
-
-        {/* Honeypot */}
+        {/* Honeypot anti-bots */}
         <div className="hidden" aria-hidden="true">
           <label htmlFor="listener-website">No llenar</label>
           <input
@@ -139,28 +117,25 @@ export function ListenerMessageForm() {
       </div>
 
       {error ? (
-        <p className="mt-3 border border-live/50 bg-live/5 px-3 py-2 text-xs text-live">
+        <p className="mt-2.5 text-xs text-live" role="alert">
           {error}
         </p>
       ) : null}
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="max-w-[26ch] text-[11px] leading-relaxed text-muted">
-          Al mandarlo aceptas el{" "}
-          <Link
-            href="/legal/aviso-de-privacidad"
-            className="text-paper underline underline-offset-2"
-          >
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted">
+          Al enviar aceptas el{" "}
+          <Link href="/legal/aviso-de-privacidad" className="underline hover:text-paper">
             aviso de privacidad
           </Link>
           .
         </p>
         <button
           type="submit"
-          className="btn btn-acid"
+          className="btn btn-signal"
           disabled={state === "sending" || message.trim().length < 5}
         >
-          {state === "sending" ? "Mandando…" : "Mandar a cabina"}
+          {state === "sending" ? "Enviando…" : "Enviar"}
         </button>
       </div>
     </form>

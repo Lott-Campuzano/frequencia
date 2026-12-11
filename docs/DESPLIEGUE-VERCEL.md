@@ -14,23 +14,21 @@ Tailscale (ver el README).
 ## 1. Antes de desplegar
 
 1. Ten el repositorio en GitHub: `Lott-Campuzano/frequencia`.
-2. Ejecuta las migraciones en Supabase (ver [`SUPABASE-SETUP.md`](./SUPABASE-SETUP.md)):
-   `0001_init.sql`, `0002_hardening.sql`, `0003_submissions.sql` y
-   `0004_messages.sql`.
+2. Las migraciones `0001_init.sql` a `0005_covers_and_photos.sql` ya están aplicadas en el proyecto `llhtwmbtpuzjuzijufnl` (si levantas una base nueva, ejecútalas en orden siguiendo [`SUPABASE-SETUP.md`](./SUPABASE-SETUP.md)).
 3. Ten a mano la **service_role key** de Supabase.
 4. Si quieres correo de solicitudes, crea una cuenta en [Resend](https://resend.com)
    y verifica un dominio o usa el remitente de pruebas.
 
 ---
 
-## 2. Importar el proyecto
+## 2. Importar o actualizar el proyecto
 
-1. Entra a <https://vercel.com/new>.
+1. Entra a <https://vercel.com/new> (o abre tu proyecto existente `java-radio`).
 2. Conecta tu cuenta de GitHub y elige `Lott-Campuzano/frequencia`.
-3. Framework preset: **Next.js** (Vercel lo detecta solo).
+3. **Framework Preset:** debe estar en **Next.js**.
+   > El repo ya incluye [`vercel.json`](../vercel.json) con `"framework": "nextjs"` para evitar el error `No entrypoint found in "/vercel/build"` en proyectos creados desde la versión v1 (`server.js`). Si en **Settings → General → Build & Development Settings** tenías algún *Output Directory* personalizado, déjalo vacío (default).
 4. Root directory: `./` (el `package.json` está en la raíz del repo).
-5. No cambies el build command: `pnpm build`. Vercel detecta pnpm por el
-   `packageManager` del `package.json`.
+5. Build command: `pnpm build` (Vercel detecta `pnpm` automáticamente).
 
 ---
 

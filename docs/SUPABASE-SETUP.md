@@ -7,47 +7,38 @@ La app funciona sin Supabase (store local en `.data/db.json`), pero la versión
 "de verdad" —con cron, Storage, Edge Functions y métricas compartidas— vive en
 este proyecto. Nada de esto toca otro proyecto.
 
-> **Estado detectado durante la implementación:** el acceso SQL por MCP/psql
-> falló con `FATAL: 28P01: password authentication failed for user "postgres"`.
-> Por eso el esquema **no se aplicó automáticamente**. Tienes que hacer uno de
-> estos dos:
->
-> 1. Restablecer la contraseña de la base (Dashboard → Project Settings →
->    Database → Reset database password) y volver a intentar con psql/CLI, o
-> 2. Pegar `supabase/migrations/0001_init.sql` en el **SQL Editor** del
->    dashboard y ejecutarlo (es idempotente).
->
-> Mientras eso no pase, la app corre en modo local y lo indica en la interfaz
-> con la etiqueta `Local`.
+> **Estado actual:** las 5 migraciones (`0001_init.sql` a `0005_covers_and_photos.sql`)
+> **ya fueron aplicadas** en `llhtwmbtpuzjuzijufnl` (11 tablas con RLS activo, 3 buckets
+> de Storage y permisos de funciones RPC verificados sin alertas de seguridad).
+> Solo falta pegar tus claves (`SUPABASE_SERVICE_ROLE_KEY`, etc.) en Vercel o en tu `.env`.
 
 ---
 
-## 1. Lo que solo tú puedes hacer en el dashboard
+## 1. Lo que solo tú debes configurar
 
 1. Entra a <https://supabase.com/dashboard/project/llhtwmbtpuzjuzijufnl>.
 2. **Project Settings → API**:
-   - Copia la **service_role / secret key**. Va en `SUPABASE_SERVICE_ROLE_KEY`
-     del `.env` del servidor. **Nunca** la pongas en una variable `NEXT_PUBLIC_*`
-     ni la subas al repo.
-   - La publishable/anon key no la necesita esta app: todas las lecturas pasan
-     por route handlers del servidor.
-3. **Project Settings → Database**: si el SQL Editor también falla, restablece
-   la contraseña de `postgres`.
-4. **SQL Editor**: pega y ejecuta, en este orden:
+   - Copia la **service_role / secret key** y pégala en `SUPABASE_SERVICE_ROLE_KEY`
+     en Vercel (o en `.env` si usas Docker). **Nunca** la pongas en `NEXT_PUBLIC_*`
+     ni la subas al repositorio.
+   - Opcionalmente, copia la **anon / publishable key** en `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+     si quieres usar el conector de navegador (`src/lib/supabase-browser.ts`).
+3. Si alguna vez clonas el proyecto hacia una base Supabase nueva, ejecuta en el **SQL Editor**, en orden:
    - `supabase/migrations/0001_init.sql`
    - `supabase/migrations/0002_hardening.sql`
    - `supabase/migrations/0003_submissions.sql`
    - `supabase/migrations/0004_messages.sql`
+   - `supabase/migrations/0005_covers_and_photos.sql`
 
-Los cuatro scripts son idempotentes: puedes correrlos más de una vez.
+Todos los scripts son idempotentes: se pueden correr más de una vez sin romper datos.
 
-El script base crea:
+Resumen de tablas y almacenamiento creados:
 
 | Tabla | Para qué |
 | --- | --- |
-| `hosts` | Los 4 locutores, su personalidad y Voice ID |
-| `artists` | Artistas locales (bio obligatoria para sonar con voz) |
-| `songs` | Catálogo, URL del audio y contador de plays |
+| `hosts` | Los 4 locutores, su personalidad, Voice ID y `photo_url` |
+| `artists` | Artistas locales (`bio_short` obligatoria para intervenciones con voz) |
+| `songs` | Catálogo, `file_url`, `cover_url` y `plays_count` |
 | `local_context` | Clima + noticia local verificados (histórico) |
 | `listening_sessions` | Heartbeats de oyentes (privado) |
 | `artist_stats` | Agregados de plays, oyentes y retención |
@@ -57,9 +48,12 @@ El script base crea:
 | `submissions` | Solicitudes de artistas y patrocinios (migración 0003) |
 | `messages` | Dedicatorias de oyentes (migración 0004) |
 
-También crea los buckets públicos `songs` y `voice_segments`, la función
-`increment_song_plays(uuid)`, `refresh_artist_stats()` y los jobs de `pg_cron`
-(contexto, métricas, limpieza de auditoría y retención de solicitudes).
+Buckets públicos de Storage (escritura solo desde servidor con `service_role`):
+- `songs` (audio hasta 40 MB)
+- `voice_segments` (MP3 de voz hasta 10 MB)
+- `media` (carátulas y fotos de locutores en JPG/PNG/WebP hasta 5 MB, migración 0005)
+
+También quedan creadas las funciones RPC `increment_song_plays(uuid)` y `refresh_artist_stats()` (revocadas de `anon`/`authenticated`, solo `service_role`) y los jobs de `pg_cron`.
 
 ---
 

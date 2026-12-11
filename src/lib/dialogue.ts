@@ -11,7 +11,7 @@ import {
   locutorForHost,
   locutorsFor,
 } from "./locutors";
-import { activeSponsor, resolveBlock, hostRotationSeed } from "./radio";
+import { activeSponsor, resolveBlock, resolveBlockForHost, hostRotationSeed } from "./radio";
 import {
   getLatestContext,
   listHosts,
@@ -315,7 +315,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     throw new Error("No hay canciones con artista para generar el diálogo.");
   }
 
-  const block = resolveBlock(hosts);
+  const block = options.hostId ? resolveBlockForHost(hosts, options.hostId) : resolveBlock(hosts);
   const primaryHost = options.hostId ?? block.host.id;
   const mode = options.mode;
 

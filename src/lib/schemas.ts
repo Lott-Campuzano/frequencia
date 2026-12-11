@@ -36,10 +36,28 @@ export const artistSchema = z.object({
 
 export const artistPatchSchema = artistSchema.partial();
 
+const safeMediaUrl = z
+  .string()
+  .trim()
+  .max(1000)
+  .refine(
+    (value) =>
+      value === "" ||
+      value.startsWith("/") ||
+      /^https?:\/\//i.test(value),
+    "La URL debe empezar con https://, http:// o /",
+  );
+
+const optionalMediaUrl = safeMediaUrl
+  .nullable()
+  .optional()
+  .transform((value) => (value && value.length > 0 ? value : null));
+
 export const songSchema = z.object({
   artist_id: z.string().uuid("Artista inválido"),
   title: z.string().trim().min(1, "El título es obligatorio").max(160),
-  file_url: z.string().trim().min(1, "Falta el archivo").max(1000),
+  file_url: safeMediaUrl.refine((v) => v.length > 0, "Falta el archivo"),
+  cover_url: optionalMediaUrl,
   duration_sec: z.coerce.number().int().min(1).max(60 * 60 * 3),
   genre: z.string().trim().min(1, "El género es obligatorio").max(80),
 });
@@ -56,6 +74,7 @@ export const hostSchema = z.object({
   genre_focus: z.string().trim().min(1).max(160),
   catchphrase: z.string().trim().min(1).max(80),
   block_hours: z.string().trim().min(1).max(40),
+  photo_url: optionalMediaUrl,
 });
 
 export const hostPatchSchema = hostSchema.partial();

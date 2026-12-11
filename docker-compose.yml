@@ -6,13 +6,14 @@ services:
     container_name: frequencia
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       NODE_ENV: production
       PORT: "3000"
       HOSTNAME: 0.0.0.0
-    # Solo accesible desde la máquina anfitriona. Tailscale Serve publica la
-    # señal dentro de la tailnet, sin abrir puertos en el router.
+    # Solo escucha en localhost por seguridad. Publica con Tailscale Serve
+    # dentro de tu tailnet (o Tailscale Funnel si la quieres pública) sin abrir puertos en el router.
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -20,7 +21,7 @@ services:
       - frequencia-uploads:/app/public/uploads
       - frequencia-voice:/app/public/voice
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/now-playing"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 30s
       timeout: 5s
       retries: 3

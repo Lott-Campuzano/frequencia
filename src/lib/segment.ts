@@ -9,7 +9,7 @@ import {
   nextPendingMessage,
   updateMessageStatus,
 } from "./repo";
-import { activeSponsor, buildQueue, resolveBlock, hostRotationSeed } from "./radio";
+import { activeSponsor, buildQueue, resolveBlock, resolveBlockForHost, hostRotationSeed } from "./radio";
 import { generateScript, synthesizeVoice } from "./ai";
 import type { HostId, SegmentResult, SongWithArtist } from "./types";
 
@@ -46,7 +46,7 @@ export async function generateSegment(options: {
   const block = resolveBlock(hosts);
   const explicitHost = options.hostId ? await getHost(options.hostId) : null;
   const host = explicitHost ?? block.host;
-  const blockForHost = explicitHost ? resolveBlock(hosts) : block;
+  const blockForHost = explicitHost ? resolveBlockForHost(hosts, explicitHost.id) : block;
   const sponsor = activeSponsor(sponsors, blockForHost);
 
   const seed = hostRotationSeed(host.id, options.nextSongId ?? "x");

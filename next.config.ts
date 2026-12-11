@@ -20,8 +20,12 @@ const csp = [
   "form-action 'self'",
 ].join("; ");
 
+const isVercel = Boolean(process.env.VERCEL);
+
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // En Docker necesitamos standalone (.next/standalone/server.js). En Vercel
+  // dejamos que Vercel empaquete Next.js de forma nativa.
+  ...(isVercel ? {} : { output: "standalone" as const }),
   outputFileTracingRoot: process.cwd(),
   poweredByHeader: false,
   reactStrictMode: true,

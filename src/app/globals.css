@@ -3,42 +3,91 @@
 @tailwind utilities;
 
 /* ===========================================================================
-   FREQUENCIA 140.1 — sistema visual
-   Broadcast control room + fanzine local. Tinta oscura, papel cálido,
-   naranja de señal y verde ácido solo para datos vivos.
+   LA FREQÜENCIA 140.1 — hardware / placa PCB / manual técnico
+   Tema dinámico por hora:
+   - Día (07:00–18:59): manual impreso / chasis aluminio claro.
+   - Noche (19:00–06:59): placa oscura / rack de audio / osciloscopio.
    =========================================================================== */
 
-:root {
-  --ink: #0a0908;
-  --paper: #f4efe4;
-  --paper-dim: #cbc2b3;
-  --surface: #12100d;
-  --surface-2: #1a1612;
-  --surface-3: #221c17;
-  --line: #322b24;
-  --line-strong: #57493c;
-  --muted: #9c9082;
-  --signal: #ff4d12;
-  --acid: #d9ff3d;
-  --live: #ff3b30;
+:root,
+[data-theme="light"] {
+  color-scheme: light;
 
-  /* Canales RGB para que Tailwind pueda aplicar opacidad (text-paper/80). */
-  --ink-rgb: 10 9 8;
-  --paper-rgb: 244 239 228;
-  --paper-dim-rgb: 203 194 179;
-  --surface-rgb: 18 16 13;
-  --surface-2-rgb: 26 22 18;
-  --surface-3-rgb: 34 28 23;
-  --line-rgb: 50 43 36;
-  --line-strong-rgb: 87 73 60;
-  --muted-rgb: 156 144 130;
-  --signal-rgb: 255 77 18;
-  --acid-rgb: 217 255 61;
-  --live-rgb: 255 59 48;
+  --ink: #f2efe8;
+  --paper: #171614;
+  --paper-dim: #3d3a35;
+  --surface: #fbf9f4;
+  --surface-2: #e8e4da;
+  --surface-3: #ded9cc;
+  --line: #cfc9bc;
+  --line-strong: #9e9688;
+  --muted: #655f56;
+  --signal: #d14924;
+  --acid: #1f6b47;
+  --live: #cc2f26;
+  --on-signal: #ffffff;
+  --on-acid: #ffffff;
 
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* Carcasa hardware / iPod en modo día: aluminio cepillado */
+  --ipod-shell: #e3e0d8;
+  --ipod-shell-edge: #b7b1a4;
+  --ipod-screen: #fcfbf7;
+  --ipod-wheel: #f1eee7;
+
+  --ink-rgb: 242 239 232;
+  --paper-rgb: 23 22 20;
+  --paper-dim-rgb: 61 58 53;
+  --surface-rgb: 251 249 244;
+  --surface-2-rgb: 232 228 218;
+  --surface-3-rgb: 222 217 204;
+  --line-rgb: 207 201 188;
+  --line-strong-rgb: 158 150 136;
+  --muted-rgb: 101 95 86;
+  --signal-rgb: 209 73 36;
+  --acid-rgb: 31 107 71;
+  --live-rgb: 204 47 38;
+
+  --font-display: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink: #111315;
+  --paper: #ece9e1;
+  --paper-dim: #c3bfb5;
+  --surface: #181b1f;
+  --surface-2: #21252b;
+  --surface-3: #2a2f37;
+  --line: #2e333c;
+  --line-strong: #49505e;
+  --muted: #8f959f;
+  --signal: #ef663c;
+  --acid: #3cc782;
+  --live: #f04c42;
+  --on-signal: #111315;
+  --on-acid: #0c1912;
+
+  /* Carcasa hardware / iPod en modo noche: rack grafito mate */
+  --ipod-shell: #1b1f25;
+  --ipod-shell-edge: #363d49;
+  --ipod-screen: #101317;
+  --ipod-wheel: #242932;
+
+  --ink-rgb: 17 19 21;
+  --paper-rgb: 236 233 225;
+  --paper-dim-rgb: 195 191 181;
+  --surface-rgb: 24 27 31;
+  --surface-2-rgb: 33 37 43;
+  --surface-3-rgb: 42 47 55;
+  --line-rgb: 46 51 60;
+  --line-strong-rgb: 73 80 94;
+  --muted-rgb: 143 149 159;
+  --signal-rgb: 239 102 60;
+  --acid-rgb: 60 199 130;
+  --live-rgb: 240 76 66;
 }
 
 * {
@@ -47,49 +96,29 @@
 
 html {
   scroll-behavior: smooth;
-  color-scheme: dark;
 }
 
 body {
-  background: var(--ink);
+  background-color: var(--ink);
+  /* Trama sutil de placa / papel milimétrico de taller */
+  background-image: radial-gradient(rgb(var(--line-strong-rgb) / 0.28) 1px, transparent 1px);
+  background-size: 20px 20px;
   color: var(--paper);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overflow-x: hidden;
-}
-
-/* Grano de imprenta: textura, no vidrio. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+  transition: background-color 180ms ease, color 180ms ease;
 }
 
 ::selection {
-  background: var(--acid);
-  color: var(--ink);
+  background: var(--signal);
+  color: var(--on-signal);
 }
 
 :focus-visible {
-  outline: 2px solid var(--acid);
-  outline-offset: 3px;
-}
-
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-::-webkit-scrollbar-track {
-  background: var(--ink);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border: 2px solid var(--ink);
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }
 
 @layer base {
@@ -106,34 +135,22 @@ body::before {
 
 @layer components {
   .shell {
-    @apply mx-auto w-full max-w-shell px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-5xl px-4 sm:px-6;
   }
 
-  /* Metadatos funcionales: hora, coordenadas, conteos. No son kickers. */
   .meta {
-    @apply font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-muted;
+    @apply font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-muted;
   }
 
   .label {
-    @apply font-mono text-[10px] uppercase leading-none tracking-[0.18em] text-muted;
+    @apply font-mono text-[11px] uppercase leading-none tracking-[0.08em] text-muted;
   }
 
   .display {
     font-family: var(--font-display);
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: -0.025em;
-    line-height: 0.84;
-    text-transform: uppercase;
-  }
-
-  .display-outline {
-    font-family: var(--font-display);
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    line-height: 0.84;
-    text-transform: uppercase;
-    color: transparent;
-    -webkit-text-stroke: 1.5px var(--line-strong);
+    line-height: 1.08;
   }
 
   .rule {
@@ -141,9 +158,9 @@ body::before {
   }
 
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 border px-4 font-mono text-[11px] uppercase tracking-[0.16em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 font-mono text-xs font-medium uppercase tracking-[0.05em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
     border-color: var(--line-strong);
-    background: transparent;
+    background: var(--surface);
     color: var(--paper);
   }
   .btn:hover:not(:disabled) {
@@ -154,23 +171,25 @@ body::before {
   .btn-signal {
     background: var(--signal);
     border-color: var(--signal);
-    color: #150703;
+    color: var(--on-signal);
   }
   .btn-signal:hover:not(:disabled) {
-    background: #ff6a35;
-    border-color: #ff6a35;
-    color: #150703;
+    filter: brightness(1.07);
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--on-signal);
   }
 
   .btn-acid {
     background: var(--acid);
     border-color: var(--acid);
-    color: var(--ink);
+    color: var(--on-acid);
   }
   .btn-acid:hover:not(:disabled) {
-    background: #e7ff72;
-    border-color: #e7ff72;
-    color: var(--ink);
+    filter: brightness(1.06);
+    background: var(--acid);
+    border-color: var(--acid);
+    color: var(--on-acid);
   }
 
   .btn-ghost {
@@ -178,53 +197,31 @@ body::before {
   }
 
   .field {
-    @apply w-full border bg-transparent px-3 py-2.5 font-sans text-sm text-paper outline-none transition-colors;
+    @apply w-full rounded-md border bg-surface px-3 py-2 text-sm text-paper outline-none transition-colors;
     border-color: var(--line-strong);
   }
   .field:focus {
-    border-color: var(--acid);
+    border-color: var(--signal);
   }
   .field::placeholder {
-    color: #6f665b;
+    color: var(--muted);
   }
 
+  /* Panel tipo módulo de equipo / ficha técnica */
   .panel {
-    border: 1px solid var(--line);
-    background: var(--surface);
+    @apply rounded-lg border border-line-strong/70 bg-surface;
+    box-shadow: 0 1px 0 rgb(var(--paper-rgb) / 0.04);
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[10px] uppercase leading-none tracking-[0.14em];
+    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10px] uppercase leading-none tracking-[0.08em];
     border-color: var(--line-strong);
   }
 
   .live-dot {
     @apply inline-block h-2 w-2 rounded-full;
     background: var(--live);
-    box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.5);
-    animation: pulseLive 1.6s ease-in-out infinite;
-  }
-
-  /* Retícula de consola: líneas verticales finas para alinear datos. */
-  .console-grid {
-    background-image: repeating-linear-gradient(
-      90deg,
-      transparent 0,
-      transparent calc(100% - 1px),
-      rgba(244, 239, 228, 0.045) calc(100% - 1px),
-      rgba(244, 239, 228, 0.045) 100%
-    );
-    background-size: 25% 100%;
-  }
-
-  .grain-line {
-    background-image: repeating-linear-gradient(
-      90deg,
-      transparent 0,
-      transparent 7px,
-      rgba(244, 239, 228, 0.05) 7px,
-      rgba(244, 239, 228, 0.05) 8px
-    );
+    animation: pulseLive 1.8s ease-in-out infinite;
   }
 
   .art-tile {
@@ -233,38 +230,48 @@ body::before {
     background: var(--surface-2);
   }
 
-  .dial {
-    background-image: repeating-linear-gradient(
-      90deg,
-      var(--line) 0,
-      var(--line) 1px,
-      transparent 1px,
-      transparent 14px
-    );
+  /* Carcasa física estilo iPod / panel de radio hardware */
+  .ipod-chassis {
+    background: var(--ipod-shell);
+    border: 1.5px solid var(--ipod-shell-edge);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 4px 0 rgb(var(--line-strong-rgb) / 0.35),
+      0 14px 32px -18px rgba(0, 0, 0, 0.38);
   }
 
-  .marquee-track {
-    display: flex;
-    width: max-content;
-    animation: marquee 42s linear infinite;
-  }
-  .marquee-track:hover {
-    animation-play-state: paused;
+  .ipod-screen {
+    background: var(--ipod-screen);
+    border: 1.5px solid var(--line-strong);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.08);
   }
 
-  .wave-bar {
-    display: block;
-    width: 3px;
-    height: 22px;
-    background: var(--acid);
-    transform-origin: bottom;
-    animation: bar 900ms ease-in-out infinite;
+  .ipod-btn {
+    background: var(--ipod-wheel);
+    border: 1.5px solid var(--ipod-shell-edge);
+    color: var(--paper);
+    box-shadow: 0 2px 0 rgb(var(--line-strong-rgb) / 0.45);
+  }
+  .ipod-btn:hover:not(:disabled) {
+    border-color: var(--paper);
+    background: var(--surface-2);
+  }
+  .ipod-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    box-shadow: none;
+  }
+
+  /* Tornillo decorativo de carcasa hardware */
+  .pcb-screw {
+    @apply inline-block h-2.5 w-2.5 rounded-full border border-line-strong/80 bg-surface-2;
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.25);
   }
 
   .input-range {
     -webkit-appearance: none;
     appearance: none;
-    height: 3px;
+    height: 4px;
+    border-radius: 999px;
     background: var(--line-strong);
     cursor: pointer;
   }
@@ -274,33 +281,30 @@ body::before {
     height: 14px;
     width: 14px;
     border-radius: 999px;
-    background: var(--paper);
-    border: 2px solid var(--ink);
+    background: var(--signal);
+    border: 2px solid var(--surface);
   }
   .input-range::-moz-range-thumb {
     height: 14px;
     width: 14px;
-    border: 2px solid var(--ink);
+    border: 2px solid var(--surface);
     border-radius: 999px;
-    background: var(--paper);
+    background: var(--signal);
   }
 
   /* Texto largo de páginas legales e historia. */
   .prose-fq {
-    @apply text-sm leading-relaxed text-paper/80;
+    @apply text-sm leading-relaxed text-paper-dim;
   }
   .prose-fq > * + * {
-    margin-top: 1rem;
+    margin-top: 0.9rem;
   }
   .prose-fq h2 {
-    font-family: var(--font-display);
-    font-weight: 800;
-    text-transform: uppercase;
+    font-weight: 700;
     letter-spacing: -0.02em;
-    line-height: 0.9;
-    font-size: 1.8rem;
+    font-size: 1.2rem;
     color: var(--paper);
-    margin-top: 2rem;
+    margin-top: 1.75rem;
   }
   .prose-fq h3 {
     font-size: 1rem;
@@ -310,25 +314,16 @@ body::before {
   }
   .prose-fq ul,
   .prose-fq ol {
-    padding-left: 0;
+    padding-left: 1.25rem;
   }
   .prose-fq ul {
-    list-style: none;
-  }
-  .prose-fq li {
-    position: relative;
-    padding-left: 1rem;
-    margin-top: 0.5rem;
-  }
-  .prose-fq ul > li::before {
-    content: "—";
-    position: absolute;
-    left: 0;
-    color: var(--signal);
+    list-style: disc;
   }
   .prose-fq ol {
     list-style: decimal;
-    padding-left: 1.25rem;
+  }
+  .prose-fq li {
+    margin-top: 0.35rem;
   }
   .prose-fq a {
     color: var(--paper);
@@ -341,15 +336,15 @@ body::before {
   }
   .prose-fq code {
     font-family: var(--font-mono);
-    font-size: 0.8em;
-    color: var(--acid);
+    font-size: 0.85em;
+    color: var(--signal);
   }
 
   .admin-table {
     @apply w-full border-collapse text-left text-sm;
   }
   .admin-table th {
-    @apply border-b px-3 py-2 font-mono text-[10px] font-normal uppercase tracking-[0.14em] text-muted;
+    @apply border-b px-3 py-2 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-muted;
     border-color: var(--line);
   }
   .admin-table td {
@@ -357,28 +352,25 @@ body::before {
     border-color: var(--line);
   }
   .admin-table tr:hover td {
-    background: rgba(244, 239, 228, 0.02);
+    background: rgb(var(--paper-rgb) / 0.03);
   }
 
   .tab-btn {
-    @apply flex items-center justify-between gap-3 border-b px-3 py-2.5 text-left font-mono text-[11px] uppercase tracking-[0.12em] transition-colors;
-    border-color: transparent;
+    @apply flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left font-mono text-xs uppercase tracking-[0.04em] transition-colors;
     color: var(--muted);
   }
   .tab-btn:hover {
     color: var(--paper);
+    background: var(--surface-2);
   }
   .tab-btn[data-active="true"] {
-    border-color: var(--acid);
     color: var(--paper);
     background: var(--surface-2);
+    box-shadow: inset 3px 0 0 var(--signal);
   }
 
   .rail-link {
-    @apply flex items-center justify-between gap-3 border-b border-line py-3 font-mono text-[11px] uppercase tracking-[0.12em] text-muted transition-colors hover:text-paper;
-  }
-  .rail-link:last-child {
-    border-bottom: 0;
+    @apply inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-paper;
   }
 }
 
@@ -405,8 +397,5 @@ body::before {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
-  }
-  .marquee-track {
-    animation: none !important;
   }
 }

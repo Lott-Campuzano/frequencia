@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Host, SegmentResult } from "@/lib/types";
-import { MicIcon } from "@/components/icons";
+import { MicIcon, UploadIcon } from "@/components/icons";
 import { AdminSection, Field, Notice, adminFetch } from "./admin-ui";
 
 function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> }) {
@@ -14,14 +14,18 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
     personality_prompt: host.personality_prompt,
     stability: host.voice_settings.stability,
     style_exaggeration: host.voice_settings.style_exaggeration,
+    photo_url: host.photo_url ?? "",
   });
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [segment, setSegment] = useState<SegmentResult | null>(null);
+  const photoRef = useRef<HTMLInputElement | null>(null);
 
   const demoVoice = form.elevenlabs_voice_id.startsWith("REEMPLAZAR");
+  const previewSrc = form.photo_url.trim() || `/hosts/${host.id}-square.jpg`;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -29,6 +33,21 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
     setError(null);
     setOk(null);
     try {
+      let photoUrl = form.photo_url.trim();
+      if (photoFile) {
+        const body = new FormData();
+        body.append("file", photoFile);
+        body.append("folder", "hosts");
+        const uploaded = await adminFetch<{ url: string }>("/api/admin/upload-image", {
+          method: "POST",
+          body,
+        });
+        photoUrl = uploaded.url;
+        setForm((prev) => ({ ...prev, photo_url: photoUrl }));
+        setPhotoFile(null);
+        if (photoRef.current) photoRef.current.value = "";
+      }
+
       await adminFetch(`/api/admin/hosts/${host.id}`, {
         method: "PATCH",
         body: JSON.stringify({
@@ -37,16 +56,17 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
           block_hours: form.block_hours,
           elevenlabs_voice_id: form.elevenlabs_voice_id,
           personality_prompt: form.personality_prompt,
+          photo_url: photoUrl || null,
           voice_settings: {
             stability: Number(form.stability),
             style_exaggeration: Number(form.style_exaggeration),
           },
         }),
       });
-      setOk("Host actualizado. El próximo segmento ya usa esta personalidad.");
+      setOk("Locutor actualizado. El próximo segmento ya usa esta configuración.");
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el host.");
+      setError(err instanceof Error ? err.message : "No se pudo guardar el locutor.");
     } finally {
       setBusy(false);
     }
@@ -69,15 +89,17 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
   }
 
   return (
-    <form onSubmit={save} className="border border-line bg-surface">
+    <form onSubmit={save} className="panel overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center border border-signal font-mono text-xs text-signal">
-            {host.id.slice(0, 1).toUpperCase()}
-          </span>
+          <img
+            src={previewSrc}
+            alt={`Foto de ${host.name}`}
+            className="h-11 w-11 rounded-lg border border-line object-cover"
+          />
           <div>
-            <p className="display text-2xl leading-none">{host.name}</p>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+            <p className="font-semibold text-paper">{host.name}</p>
+            <p className="font-mono text-[11px] text-muted">
               {form.block_hours} · {host.id}
             </p>
           </div>
@@ -95,8 +117,7 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
         {demoVoice ? (
           <Notice tone="warn">
             El ID de voz sigue en <code className="font-mono">REEMPLAZAR_VOZ_{host.id.toUpperCase()}</code>.
-            Mientras no pongas el ID real de ElevenLabs, el segmento suena con la cortinilla de la
-            estación y se marca como demo.
+            Pon aquí el Voice ID real de ElevenLabs cuando lo tengas.
           </Notice>
         ) : null}
 
@@ -130,7 +151,38 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
           </Field>
         </div>
 
-        <Field label="Voice ID de ElevenLabs" hint="Se usa tal cual en la API. Un ID por host, fijo.">
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Field
+            label="Fotografía del locutor (subir JPG/PNG/WebP)"
+            hint="Aparece en el reproductor cuando el locutor está hablando."
+          >
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-2.5 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
+              <UploadIcon className="h-4 w-4 text-signal" />
+              <span className="truncate">
+                {photoFile ? photoFile.name : "Subir fotografía del locutor…"}
+              </span>
+              <input
+                ref={photoRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+              />
+            </label>
+          </Field>
+
+          <Field label="O URL directa de fotografía (opcional)">
+            <input
+              className="field"
+              value={form.photo_url}
+              onChange={(e) => setForm((f) => ({ ...f, photo_url: e.target.value }))}
+              placeholder="https://…/locutor.jpg (vacío = ilustración por defecto)"
+              maxLength={1000}
+            />
+          </Field>
+        </div>
+
+        <Field label="Voice ID de ElevenLabs" hint="Un ID fijo por locutor.">
           <input
             className="field font-mono text-xs"
             value={form.elevenlabs_voice_id}
@@ -142,10 +194,10 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
 
         <Field
           label={`Personalidad (${form.personality_prompt.length}/4000)`}
-          hint="Describe tono, obsesiones y relación con los otros hosts. Los cambios aplican al siguiente segmento."
+          hint="Se lee desde la base en cada generación; aplica al siguiente segmento."
         >
           <textarea
-            className="field min-h-32 resize-y"
+            className="field min-h-28 resize-y"
             value={form.personality_prompt}
             onChange={(e) => setForm((f) => ({ ...f, personality_prompt: e.target.value }))}
             required
@@ -182,12 +234,12 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button type="submit" className="btn btn-acid" disabled={busy}>
-            {busy ? "Guardando…" : "Guardar host"}
+          <button type="submit" className="btn btn-signal" disabled={busy}>
+            {busy ? "Guardando…" : "Guardar locutor"}
           </button>
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn"
             onClick={testSegment}
             disabled={testing}
           >
@@ -197,9 +249,9 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
         </div>
 
         {segment ? (
-          <div className="border border-acid/40 bg-ink/50 p-4">
+          <div className="rounded-lg border border-acid/40 bg-surface-2/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="label">Segmento generado · {segment.hostName}</p>
+              <p className="text-xs font-medium text-paper">Segmento · {segment.hostName}</p>
               <span
                 className={`pill ${
                   segment.mode === "live" ? "border-acid/50 text-acid" : "border-signal/50 text-signal"
@@ -208,17 +260,11 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
                 {segment.mode === "live" ? "Voz real" : "Modo demo"}
               </span>
             </div>
-            <p className="mt-2 text-pretty text-sm leading-relaxed text-paper/85">{segment.text}</p>
+            <p className="mt-2 text-sm leading-relaxed text-paper-dim">{segment.text}</p>
             {segment.audioUrl ? (
               <audio controls src={segment.audioUrl} className="mt-3 w-full">
                 Tu navegador no soporta audio.
               </audio>
-            ) : null}
-            {segment.mode === "demo" ? (
-              <p className="mt-2 text-[11px] leading-relaxed text-muted">
-                La voz real no se generó: falta la clave de ElevenLabs o el Voice ID. El guion sí
-                viene del modelo (o del modo demo local).
-              </p>
             ) : null}
           </div>
         ) : null}
@@ -236,8 +282,8 @@ export function AdminHosts({
 }) {
   return (
     <AdminSection
-      title="Hosts"
-      description="Cuatro voces fijas. La personalidad se inyecta al prompt; el horario decide quién está al aire."
+      title="Locutores"
+      description="Personalidad, Voice ID de ElevenLabs y fotografía que aparece en el reproductor cuando hablan."
     >
       <div className="space-y-4">
         {hosts.map((host) => (

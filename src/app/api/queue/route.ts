@@ -1,7 +1,15 @@
 import { clientIp, json, tooMany } from "@/lib/api";
 import { rateLimit } from "@/lib/rate-limit";
 import { getLatestContext, listHosts, listSongs, listSponsors } from "@/lib/repo";
-import { activeSponsor, buildQueue, mexicoClock, publicBlock, resolveBlock } from "@/lib/radio";
+import {
+  activeSponsor,
+  buildQueue,
+  isHostId,
+  mexicoClock,
+  publicBlock,
+  resolveBlock,
+  resolveBlockForHost,
+} from "@/lib/radio";
 import { dataMode } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +27,10 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const requested = url.searchParams.get("host");
-  const baseBlock = resolveBlock(hosts);
   const block =
-    requested && hosts.some((h) => h.id === requested)
-      ? { ...baseBlock, host: hosts.find((h) => h.id === requested)! }
-      : baseBlock;
+    requested && isHostId(requested)
+      ? resolveBlockForHost(hosts, requested)
+      : resolveBlock(hosts);
 
   // La cola cambia cada 10 minutos para que dos oyentes no escuchen lo mismo.
   // `mix` permite forzar una selección nueva cuando el oyente cambia de locutor.
@@ -32,18 +39,19 @@ export async function GET(request: Request) {
     Number.isFinite(mixParam) && mixParam > 0
       ? Math.floor(mixParam)
       : Math.floor(Date.now() / (1000 * 60 * 10));
-  const items = buildQueue(songs, block.host.id, 3, seed);
+  const items = buildQueue(songs, block.host.id, 3, seed, block.host.genre_focus);
 
   return json({
     station: "La Frequencia",
     clock: mexicoClock(),
     block: publicBlock(block),
-    hosts: hosts.map(({ id, name, genre_focus, catchphrase, block_hours }) => ({
+    hosts: hosts.map(({ id, name, genre_focus, catchphrase, block_hours, photo_url }) => ({
       id,
       name,
       genre_focus,
       catchphrase,
       block_hours,
+      photo_url: photo_url ?? null,
     })),
     sponsor: activeSponsor(sponsors, block),
     context,

@@ -1,5 +1,5 @@
 import type { Artist } from "@/lib/types";
-import { ArtistTile } from "./artist-tile";
+import { CoverArt } from "./cover-art";
 
 export function ArtistCard({
   artist,
@@ -13,35 +13,33 @@ export function ArtistCard({
   songs: number;
 }) {
   return (
-    <article className="group flex flex-col border border-line bg-surface transition-colors hover:border-line-strong">
-      <ArtistTile artist={artist} className="aspect-[4/3] w-full" />
+    <article className="panel flex flex-col overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-line p-4">
+        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-line">
+          <CoverArt name={artist.name} className="h-full w-full" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="truncate font-semibold text-paper">{artist.name}</h2>
+          <p className="truncate text-xs text-muted">
+            {artist.city} · {artist.genre}
+          </p>
+        </div>
+      </div>
+
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="display text-[clamp(1.8rem,3vw,2.5rem)] leading-[0.88]">{artist.name}</h3>
-        <p className="meta mt-2 text-signal">
-          {artist.city}, {artist.state}
-        </p>
-        <p className="meta mt-1.5">
-          {artist.genre} · {songs} {songs === 1 ? "rola" : "rolas"}
-        </p>
-        <p className="mt-3 line-clamp-2 text-pretty text-sm leading-relaxed text-muted">
-          {artist.bio_short ?? "Falta bio_short: no se puede presentar al aire."}
+        <p className="line-clamp-3 text-sm leading-relaxed text-paper-dim">
+          {artist.bio_short ?? "Sin biografía registrada todavía."}
         </p>
 
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
-          <div>
-            <p className="display text-3xl leading-none">{plays.toLocaleString("es-MX")}</p>
-            <p className="meta mt-1">plays</p>
-          </div>
-          <div className="text-right">
-            <p className="display text-3xl leading-none text-acid">{retention}%</p>
-            <p className="meta mt-1">retención</p>
-          </div>
+        <div className="mt-auto flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
+          <span className="font-mono">
+            {songs} {songs === 1 ? "rola" : "rolas"} · {plays.toLocaleString("es-MX")} plays
+          </span>
+          <span className="font-mono text-acid">{retention}% ret.</span>
         </div>
 
         {artist.instagram ? (
-          <p className="mt-3 truncate font-mono text-[10px] tracking-[0.06em] text-muted">
-            {artist.instagram}
-          </p>
+          <p className="mt-2 truncate font-mono text-[11px] text-muted">{artist.instagram}</p>
         ) : null}
       </div>
     </article>
