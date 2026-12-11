@@ -47,6 +47,7 @@ async function test(name, fn) {
 }
 
 const radio = await import("../src/lib/radio.ts");
+const hostTopics = await import("../src/lib/host-topics-core.ts");
 const { SEED_HOSTS, SEED_SONGS, SEED_ARTISTS, SEED_SPONSORS } = await import("../src/lib/seed.ts");
 const { rateLimit } = await import("../src/lib/rate-limit.ts");
 
@@ -55,7 +56,7 @@ const songs = SEED_SONGS.map((s) => ({
   artist: SEED_ARTISTS.find((a) => a.id === s.artist_id) ?? null,
 }));
 
-console.log("\nEjecutando pruebas unitarias de La Frequencia...\n");
+console.log("\nEjecutando pruebas unitarias de La Freqüencia...\n");
 
 await test("Horarios asignan al locutor correcto", () => {
   assert(radio.hostIdForHour(8) === "sari", "08:00 debe ser sari");
@@ -120,6 +121,60 @@ await test("rateLimit bloquea al superar el límite permitido", () => {
   assert(rateLimit(key, 2, 10_000).ok === true, "1er intento debe pasar");
   assert(rateLimit(key, 2, 10_000).ok === true, "2do intento debe pasar");
   assert(rateLimit(key, 2, 10_000).ok === false, "3er intento debe bloquearse");
+});
+
+await test("HOST_PROFILES define origen, intereses de bocetos y rotación sin repetir para los 4 locutores", () => {
+  assert(hostTopics.HOST_PROFILES.xander.hometown.includes("San José Chalmita"), "origen xander");
+  assert(hostTopics.HOST_PROFILES.xander.interestsSummary.includes("Arch Linux"), "boceto xander");
+  assert(hostTopics.HOST_PROFILES.xander.fandomWikis.length > 0, "fandom xander");
+
+  assert(hostTopics.HOST_PROFILES.sari.hometown.includes("Ixtapita"), "origen sari");
+  assert(hostTopics.HOST_PROFILES.sari.interestsSummary.includes("deportes de contacto"), "boceto sari");
+  assert(hostTopics.HOST_PROFILES.sari.enableJikanAnime === true, "sari otaku jikan");
+
+  assert(hostTopics.HOST_PROFILES.jai.hometown.includes("San José Tenería"), "origen jai");
+  assert(hostTopics.HOST_PROFILES.jai.interestsSummary.includes("animación tradicional"), "boceto jai");
+  assert(hostTopics.HOST_PROFILES.jai.enableJikanAnime === true, "jai anime jikan");
+
+  assert(hostTopics.HOST_PROFILES.bry.hometown.includes("Zacanguillo"), "origen bry");
+  assert(hostTopics.HOST_PROFILES.bry.interestsSummary.includes("Pop!_OS"), "boceto bry");
+  assert(hostTopics.HOST_PROFILES.bry.enableINaturalistEdomex === true, "bry inaturalist");
+
+  const pool = [
+    ...hostTopics.seedTopicsForHost("jai"),
+    {
+      id: "live-anime-1",
+      host_id: "jai",
+      category: "interest",
+      source: "jikan_mal",
+      title_key: "anime en emision kaiju",
+      title: "Anime en emisión: Kaiju No. 8",
+      summary: "Serie en emisión esta temporada.",
+      url: null,
+      fetched_at: new Date().toISOString(),
+      used_count: 0,
+      last_used_at: null,
+    },
+  ];
+  const first = hostTopics.selectLeastUsedTopic(pool, "jai");
+  assert(first?.id === "live-anime-1", "debe priorizar tema fresco interest sin usar");
+  first.used_count = 1;
+  first.last_used_at = new Date().toISOString();
+  const second = hostTopics.selectLeastUsedTopic(pool, "jai");
+  assert(second && second.id !== first.id, "no debe repetir el mismo tema consecutivo");
+
+  const jaiBlock = radio.resolveBlockForHost(SEED_HOSTS, "jai");
+  const prompt = radio.buildSegmentPrompt({
+    host: jaiBlock.host,
+    context: null,
+    previousSong: songs[0],
+    nextSong: songs[1],
+    sponsor: null,
+    block: jaiBlock,
+    hostTopicPrompt: hostTopics.formatHostTopicForPrompt(first, "jai"),
+  });
+  assert(prompt.includes("San José Tenería"), "el prompt debe incluir el origen del locutor");
+  assert(prompt.includes("Kaiju No. 8"), "el prompt debe incluir el tema real verificado");
 });
 
 console.log(`\nListo: ${passed} pruebas unitarias aprobadas.\n`);

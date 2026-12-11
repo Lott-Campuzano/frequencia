@@ -12,6 +12,7 @@ Todos los archivos son **idempotentes** (se pueden correr más de una vez sin pe
 4. [`migrations/0004_messages.sql`](migrations/0004_messages.sql) — tabla `messages` para las dedicatorias enviadas desde la portada.
 5. [`migrations/0005_covers_and_photos.sql`](migrations/0005_covers_and_photos.sql) — columnas `songs.cover_url` y `hosts.photo_url`, bucket público `media` (JPG/PNG/WebP hasta 5 MB), default `San José Tenería` y revocación explícita de `anon`/`authenticated` en `refresh_artist_stats()`.
 6. [`migrations/0006_talent_submissions.sql`](migrations/0006_talent_submissions.sql) — amplía `submissions.kind` para recibir postulaciones de colaboradores (`'talent'`) desde `/anuncios`.
+7. [`migrations/0007_host_topics.sql`](migrations/0007_host_topics.sql) — tabla `host_topics` con temas reales por locutor (noticias por interés, anime, flora/fauna, clima y origen) + rotación sin repetir y limpieza automática.
 
 ## Edge Functions (`functions/`)
 

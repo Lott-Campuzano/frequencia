@@ -1,5 +1,6 @@
 import type { LocalContext } from "./types";
 import { getLatestContext, insertContext } from "./repo";
+import { refreshAllHostTopics } from "./host-topics";
 
 const DEFAULT_WEATHER =
   "https://api.open-meteo.com/v1/forecast?latitude=18.96&longitude=-99.59&current=temperature_2m,precipitation,weather_code&timezone=America%2FMexico_City";
@@ -115,7 +116,11 @@ export type ContextRefreshResult = {
  */
 export async function refreshLocalContext(): Promise<ContextRefreshResult> {
   const latest = await getLatestContext();
-  const [weather, news] = await Promise.all([fetchWeather(), fetchNews()]);
+  const [weather, news] = await Promise.all([
+    fetchWeather(),
+    fetchNews(),
+    refreshAllHostTopics().catch(() => []),
+  ]);
   const weatherOk = Boolean(weather);
   const newsOk = Boolean(news);
 

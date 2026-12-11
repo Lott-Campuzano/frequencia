@@ -38,6 +38,7 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 - **Lista de canciones y locutores:** debajo del reproductor puedes elegir la siguiente canción directamente o cambiar de locutor al vuelo.
 - **Color de acento dinámico por locutor:** toda la web cambia su color de resalte según el locutor seleccionado (**Sari:** rojo carmesí · **Bry:** verde botánico · **Jai:** azul cobalto · **Xander:** vino tinto).
 - **Tema claro y oscuro automático:** cambia según la hora del día (claro de día, oscuro de noche) con botón manual en la barra superior.
+- **Temas reales por identidad y lugar de origen (`host_topics`):** cada locutor recibe noticias y tendencias reales alineadas a sus intereses y bocetos (Google News RSS, Reddit, Fandom, Jikan anime, iNaturalist flora/fauna en Edomex, Wikipedia ES, Open-Meteo por pueblo y OpenStreetMap / Google Maps Places opcional), con rotación sin repetir para que siempre tengan algo actual y auténtico de qué hablar.
 - **Página de Anuncios (`/anuncios`):** convocatoria abierta para sumar talento sin presupuesto (diseño gráfico, UI/UX, frontend, backend, mantenimiento, audio, moderación, artistas nuevos, equipo legal, patrocinadores y usuarios beta), conectada directo a Supabase.
 - **Formularios conectados a Supabase:** dedicatorias en portada, envío de música (`/participa`), patrocinios (`/patrocinios`), postulaciones (`/anuncios`) y panel `/admin`.
 - **Sin datos inventados:** si un artista no tiene biografía corta (`bio_short`), el sistema no inventa texto y salta la intervención de voz.
@@ -50,7 +51,7 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 - **Audio:** dos elementos `<audio>` conectados por **Web Audio API** para crossfade entre pistas y un `AnalyserNode` para el espectrograma en vivo.
 - **Base de datos y almacenamiento:** **Supabase** (PostgreSQL con RLS en todas las tablas, Storage para audio e imágenes y Edge Functions con `pg_cron`). Si no hay claves configuradas, arranca en modo demo local con `.data/db.json` y audios WAV generados en build.
 - **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (`http://localhost:1234/v1`) para los guiones con datos reales, más **ElevenLabs** para sintetizar una voz fija por locutor.
-- **Contexto local:** clima real desde Open-Meteo (sin API key) y titulares desde Google News RSS.
+- **Contexto local y temas por locutor (gratis sin API key):** Open-Meteo (clima por pueblo de origen), Google News RSS, Reddit JSON público, Fandom MediaWiki API, Jikan (estrenos de anime para Jai y Sari), iNaturalist (flora/fauna en Edomex para Bry), Wikipedia ES y OpenStreetMap Overpass (con soporte opcional para `GOOGLE_MAPS_API_KEY`).
 - **Despliegue:** listo para **Vercel** (`vercel.json`) y para **Docker / Docker Compose** detrás de **Tailscale Serve / Funnel**.
 
 Detalles técnicos completos en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
@@ -77,8 +78,9 @@ Copia [`.env.example`](.env.example) a `.env.local` (o agrégalas en Vercel):
 - `ADMIN_PASSWORD` y `SESSION_SECRET` para el panel `/admin`
 - `OPENAI_API_KEY` (o `LOCAL_LLM_URL` + `LOCAL_LLM_MODEL` para LM Studio)
 - `ELEVENLABS_API_KEY` para voces reales
+- `GOOGLE_MAPS_API_KEY` *(opcional: si no se define, usa OpenStreetMap gratis)*
 
-Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0006_talent_submissions.sql`).
+Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0007_host_topics.sql`).
 
 ### 3. Con Docker y Tailscale
 
@@ -106,7 +108,7 @@ Todas las versiones publicadas están disponibles en [**Releases / Versiones**](
 
 | Versión | Nombre clave (solo mayores) | Fecha | Resumen | Notas |
 | --- | --- | --- | --- | --- |
-| [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Nueva página `/anuncios` con convocatoria abierta de talento (12 perfiles), formulario conectado a Supabase (`0006_talent_submissions.sql`) y convención de nombres Kaiju No. 8. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
+| [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Página `/anuncios` (convocatoria abierta de talento en Supabase), motor de temas reales por identidad y lugar de origen para los 4 locutores (`host_topics` + Google News, Reddit, Fandom, Jikan, iNaturalist, Wikipedia, Open-Meteo y OSM/Google Maps) y convención Kaiju No. 8 para versiones mayores. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
 | [**`v2.2.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) | — | 2026-12-11 | Interfaz simplificada, Times New Roman + Inter/Helvetica, color dinámico por locutor, retratos cuadrados, sin `140.1` ni nombres de bloque. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) |
 | [**`v2.1.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) | — | 2026-12-11 | Reproductor estilo iPod con espectrograma en vivo, tema día/noche automático, fix de Vercel, migraciones Supabase + RLS y fotos/bocetos. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) |
 | [**`v2.0.1`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) | — | 2026-12-10 | Diálogos entre locutores, buzón de dedicatorias (`messages`), honeypot en formularios y páginas legales. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) |

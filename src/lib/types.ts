@@ -249,6 +249,29 @@ export type ListenerMessage = {
   ip: string | null;
 };
 
+export const HOST_TOPIC_CATEGORIES = [
+  "interest",
+  "hometown",
+  "daily_life",
+  "weather",
+] as const;
+export type HostTopicCategory = (typeof HOST_TOPIC_CATEGORIES)[number];
+
+/** Tema real o viñeta contextual por locutor (noticias, anime, Reddit, origen, clima). */
+export type HostTopic = {
+  id: string;
+  host_id: HostId;
+  category: HostTopicCategory;
+  source: string;
+  title_key: string;
+  title: string;
+  summary: string;
+  url: string | null;
+  fetched_at: string;
+  used_count: number;
+  last_used_at: string | null;
+};
+
 export type AdminData = {
   hosts: Host[];
   artists: Artist[];
