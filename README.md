@@ -57,12 +57,12 @@ Abre <http://localhost:3000>. **Funciona sin configurar ninguna API key**: si no
 
 ## Los cuatro locutores
 
-| Locutor | Horario | Enfoque musical | Muletilla |
-| --- | --- | --- | --- |
-| **Sari** | 08:00 – 12:00 | Folk, regional mexicano, alternativo / bedroom pop | *"A ver, escucha bien"* |
-| **Bry** | 12:00 – 16:00 | Pop, urbano, rap y derivados | *"Mira, te lo digo en corto"* |
-| **Jai** | 16:00 – 20:00 | Rock, metal y retro | *"Dato curioso:"* |
-| **Xander** | 20:00 – 08:00 | EDM / electrónica | *"Wey, neta"* |
+| Locutor | Carrera | Horario | Enfoque musical | Muletilla |
+| --- | --- | --- | --- | --- |
+| **Sarahí (Sari)** | Ingeniería Industrial | 08:00 – 12:00 | Folk, regional mexicano, alternativo / bedroom pop | *"A ver, escucha bien"* |
+| **Bryan (Bry)** | Ingeniería en Innovación Agrícola | 12:00 – 16:00 | Pop, urbano, rap y derivados | *"Mira, te lo digo en corto"* |
+| **Jairo (Jai)** | Ingeniería en Electrónica | 16:00 – 20:00 | Rock, metal y retro | *"Dato curioso:"* |
+| **Alexander (Xander)** | Ingeniería en Sistemas | 20:00 – 08:00 | EDM / electrónica | *"Wey, neta"* |
 
 Los cuatro son personajes de ficción con personalidad editable desde `/admin → Locutores`, donde también puedes subir su fotografía y asignar su `Voice ID` de ElevenLabs.
 

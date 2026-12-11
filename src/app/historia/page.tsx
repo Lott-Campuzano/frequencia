@@ -13,13 +13,14 @@ const HOSTS = [
     id: "sari",
     fullName: "Sarahí",
     nickname: "Sari",
+    career: "Ingeniería Industrial",
     hours: "08:00 – 12:00",
     block: "Mañana Folk",
     focus: "Folk, regional mexicano, alternativo y bedroom pop",
     phrase: "A ver, escucha bien",
     photo: "/hosts/sari-vertical.jpg",
     story: [
-      "Sarahí es quien pone orden cuando todavía nadie se termina su café. Llega puntual a abrir el bloque de la mañana con su libreta de apuntes: le importa saber de qué pueblo sale cada artista, cómo grabó su demo y por qué vale la pena prestarle oído.",
+      "Sarahí estudia Ingeniería Industrial y es quien pone orden cuando todavía nadie se termina su café. Llega puntual a abrir el bloque de la mañana con su libreta de apuntes: le importa saber de qué pueblo sale cada artista, cómo grabó su demo y que la programación corra como reloj.",
       "Es cálida cuando habla de música, pero directa cuando algo está fuera de lugar —especialmente si Alexander dejó cables tirados y tazas vacías de la madrugada anterior. Aunque siempre lo regaña por desordenado, le guarda café y termina cuidando que el proyecto no se descarrile.",
     ],
   },
@@ -27,13 +28,14 @@ const HOSTS = [
     id: "bry",
     fullName: "Bryan",
     nickname: "Bry",
+    career: "Ingeniería en Innovación Agrícola",
     hours: "12:00 – 16:00",
     block: "Tarde Urbana",
     focus: "Pop, urbano, rap y derivados",
     phrase: "Mira, te lo digo en corto",
     photo: "/hosts/bry-vertical.jpg",
     story: [
-      "Bryan entra al mediodía sin rodeos ni poses. Si una rola le gusta lo dice claro, y si algo suena falso también. Tiene un gusto especial por la biología y la botánica, así que no es raro escucharlo explicar un verso de rap comparándolo con cómo crecen las plantas cuando sí les da el sol.",
+      "Bryan estudia Ingeniería en Innovación Agrícola y entra al mediodía sin rodeos ni poses. Si una rola le gusta lo dice claro, y si algo suena falso también. Por su carrera trae siempre en la cabeza la botánica, los cultivos y la biología, así que no es raro escucharlo explicar un verso de rap comparándolo con cómo crecen las plantas cuando sí les da el sol.",
       "Le cae bien Jairo porque es el único que de verdad escucha sus comparaciones sin cambiarle de tema. Su bloque mantiene la tarde viva con urbano, pop independiente y rap hecho en la zona.",
     ],
   },
@@ -41,13 +43,14 @@ const HOSTS = [
     id: "jai",
     fullName: "Jairo",
     nickname: "Jai",
+    career: "Ingeniería en Electrónica",
     hours: "16:00 – 20:00",
     block: "Atardecer Rock",
     focus: "Rock, metal y música retro",
     phrase: "Dato curioso:",
     photo: "/hosts/jai-vertical.jpg",
     story: [
-      "Jairo es la enciclopedia friki de la cabina. Le obsesionan la historia del rock, los videojuegos, las películas y el anime; siempre encuentra una conexión real entre una canción nueva de la escena local y algún riff o referencia clásica.",
+      "Jairo estudia Ingeniería en Electrónica y es la enciclopedia friki de la cabina. Le obsesionan los amplificadores, los circuitos de audio, la historia del rock, los videojuegos, las películas y el anime; siempre encuentra una conexión real entre una canción nueva de la escena local y algún riff o referencia clásica.",
       "Bryan siempre lo molesta diciendo que se clava demasiado con la cultura pop, pero Jairo se lo toma como cumplido. Cuando cae el atardecer, toma los controles con guitarras, metal y clásicos que no pasan de moda.",
     ],
   },
@@ -55,13 +58,14 @@ const HOSTS = [
     id: "xander",
     fullName: "Alexander",
     nickname: "Xander",
+    career: "Ingeniería en Sistemas",
     hours: "20:00 – 08:00",
     block: "Noche EDM",
     focus: "EDM / electrónica",
     phrase: "Wey, neta",
     photo: "/hosts/xander-vertical.jpg",
     story: [
-      "Alexander es el alma desvelada y medio desastrosa de La Frequencia. Entre apuntes de Ingeniería en Sistemas, una Raspberry Pi, su laptop y una Maruchan a medianoche, suele perder la noción del tiempo y entrar corriendo a su turno riéndose de sí mismo.",
+      "Alexander estudia Ingeniería en Sistemas y es el alma desvelada y medio desastrosa de La Frequencia. Entre diagramas de redes, una Raspberry Pi, su laptop y una Maruchan a medianoche, suele perder la noción del tiempo y entrar corriendo a su turno riéndose de sí mismo.",
       "Nunca dura serio más de diez segundos y Sarahí lo trae en jaque por dejar todo regado en la mesa, pero cuando suelta el bloque nocturno de electrónica, house y edits de la escena, nadie le baja el volumen.",
     ],
   },
@@ -116,6 +120,9 @@ export default function HistoriaPage() {
 
                 <p className="mt-1 text-xs font-medium text-signal">
                   {host.block} · {host.focus}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] text-muted">
+                  Estudia {host.career}
                 </p>
 
                 <div className="mt-3 space-y-2.5 text-sm leading-relaxed text-paper-dim">
