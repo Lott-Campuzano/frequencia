@@ -116,8 +116,8 @@ export const messageSchema = z.object({
     .trim()
     .min(5, "Escribe un mensaje de al menos 5 caracteres")
     .max(500, "El mensaje no puede pasar de 500 caracteres"),
-  // Honeypot: un humano no lo ve; si viene lleno, es un bot.
-  website: z.string().max(0).optional().default(""),
+  // Honeypot: un humano no lo ve; si viene lleno, la ruta responde ok sin guardar.
+  website: z.string().max(200).optional().default(""),
   source: optionalText(60),
 });
 
@@ -150,8 +150,8 @@ export const submissionSchema = z.object({
   consent: z
     .boolean()
     .refine((value) => value === true, "Debes aceptar el aviso de privacidad para continuar."),
-  // Honeypot: un humano no lo ve; si viene lleno, es un bot.
-  website: z.string().max(0).optional().default(""),
+  // Honeypot: un humano no lo ve; si viene lleno, la ruta responde ok sin guardar.
+  website: z.string().max(200).optional().default(""),
   source: optionalText(60),
 });
 
