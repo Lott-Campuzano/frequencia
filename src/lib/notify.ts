@@ -30,9 +30,14 @@ export async function notifySubmission(
   if (!apiKey || !to) return "skipped";
 
   const from =
-    process.env.SUBMISSIONS_FROM?.trim() || "La Frequencia <onboarding@resend.dev>";
-  const kindLabel = submission.kind === "artist" ? "Artista" : "Patrocinio";
-  const subject = `[La Frequencia] Nueva solicitud: ${kindLabel} — ${submission.name}`;
+    process.env.SUBMISSIONS_FROM?.trim() || "La Freqüencia <onboarding@resend.dev>";
+  const kindLabel =
+    submission.kind === "artist"
+      ? "Artista"
+      : submission.kind === "sponsor"
+        ? "Patrocinio"
+        : "Talento / Colaboración";
+  const subject = `[La Freqüencia] Nueva solicitud: ${kindLabel} — ${submission.name}`;
 
   const lines = [
     `Tipo: ${kindLabel}`,

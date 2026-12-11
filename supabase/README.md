@@ -1,6 +1,6 @@
 # Supabase — Esquema SQL y Edge Functions
 
-Aquí vive toda la infraestructura de base de datos, Storage, RLS, `pg_cron` y Edge Functions de **La Frequencia 140.1** (proyecto `llhtwmbtpuzjuzijufnl`).
+Aquí vive toda la infraestructura de base de datos, Storage, RLS, `pg_cron` y Edge Functions de **La Freqüencia** (proyecto `llhtwmbtpuzjuzijufnl`).
 
 ## Migraciones SQL (ejecutar en orden)
 
@@ -11,6 +11,7 @@ Todos los archivos son **idempotentes** (se pueden correr más de una vez sin pe
 3. [`migrations/0003_submissions.sql`](migrations/0003_submissions.sql) — tabla `submissions` para los formularios `/participa` y `/patrocinios` + retención automática de 24 meses.
 4. [`migrations/0004_messages.sql`](migrations/0004_messages.sql) — tabla `messages` para las dedicatorias enviadas desde la portada.
 5. [`migrations/0005_covers_and_photos.sql`](migrations/0005_covers_and_photos.sql) — columnas `songs.cover_url` y `hosts.photo_url`, bucket público `media` (JPG/PNG/WebP hasta 5 MB), default `San José Tenería` y revocación explícita de `anon`/`authenticated` en `refresh_artist_stats()`.
+6. [`migrations/0006_talent_submissions.sql`](migrations/0006_talent_submissions.sql) — amplía `submissions.kind` para recibir postulaciones de colaboradores (`'talent'`) desde `/anuncios`.
 
 ## Edge Functions (`functions/`)
 
