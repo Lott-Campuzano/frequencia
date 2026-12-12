@@ -1,8 +1,5 @@
-Release v2.4.0 (actualización menor, sin nombre clave Kaiju No. 8 según convención):
-Agrupa todos los cambios desde v2.3.0 (PRs #8, #9, #10, #11, #12 y #13):
-- Proxy de audio same-origin SSRF-safe (/api/audio-proxy) + normalización y parser binario HTTP Range de duración (src/lib/audio-meta.ts) para Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, S3 y URLs directas.
-- Fix crítico de eventos en decks A/B (use-radio-engine.ts), precarga automática de duración antes de Play, auto-curación verificada en servidor (/api/songs/duration) y botón Sincronizar duraciones en /admin.
-- Estabilidad OpenAI/ElevenLabs/Storage: Buffer en Storage, cliente elevenlabs.ts con concurrencia 2 + reintento 429/5xx, prioridad de Voice IDs en Supabase, maxDuration=60 en /api/segment y diagnóstico en vivo 1-clic (/api/admin/ai-test).
-- Voces naturales de compas mexicanos con género gramatical explícito (Sari mujer; Xander/Jai/Bry hombres), sanitizeSpokenText, previous_text/next_text y los 5 parámetros de ElevenLabs + 3 presets en /admin.
-- Documentación y presentación actualizadas en README.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, .env.example y las 6 guías en docs/.
-- 11/11 pruebas unitarias aprobadas.
+v2.4.0 — Consolidación de versión menor, presentación README y documentación técnica
+
+Por qué se elevó a v2.4.0:
+- La suma de cambios desde v2.3.0 (proxy universal SSRF-safe, parser binario de duración vía HTTP Range, fix de decks A/B, parche de estabilidad ElevenLabs/Storage, diagnóstico 1-clic, 5 controles de voz en /admin y rediseño de guiones) ameritaba una versión menor dedicada (sin nombre clave Kaiju No. 8, reservado a versiones mayores).
+- Actualiza package.json, README.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, .env.example y las 6 guías en docs/.
