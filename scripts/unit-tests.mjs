@@ -483,4 +483,83 @@ await test("audio-meta detecta duración real de MP3 CBR/VBR, WAV, FLAC, M4A, OG
   }
 });
 
+await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed, similarity_boost, speaker_boost y contexto", async () => {
+  const http = await import("node:http");
+  const { sanitizeSpokenText, requestElevenLabsMp3 } = await import("../src/lib/elevenlabs.ts");
+  const { dialogueLocutors } = await import("../src/lib/locutors.ts");
+
+  const cleaned = sanitizeSpokenText("Pfff, jajaja *cof* nmms [se ríe] qué buena rola, mmmjum!");
+  assert(!/jajaja|pfff|cof|mmmjum|nmms|se ríe/i.test(cleaned), `No limpió muletillas robóticas: ${cleaned}`);
+  assert(cleaned.includes("no manches") && cleaned.includes("qué buena rola"), `Texto inesperado: ${cleaned}`);
+
+  const resolved = dialogueLocutors([
+    {
+      id: "xander",
+      name: "Xander",
+      genre_focus: "EDM",
+      personality_prompt: "Personalidad editada desde el panel admin para sonar relajado.",
+      elevenlabs_voice_id: "DztwMme0Y3ValLL6YsYN",
+      voice_settings: {
+        stability: 0.55,
+        similarity_boost: 0.8,
+        style_exaggeration: 0.18,
+        speed: 1.04,
+        use_speaker_boost: false,
+      },
+      catchphrase: "wey",
+      block_hours: "20:00 - 00:00",
+    },
+  ]);
+  const xander = resolved.find((l) => l.id === "locutor_1");
+  assert(
+    xander?.speed === 1.04 &&
+      xander.similarityBoost === 0.8 &&
+      xander.useSpeakerBoost === false &&
+      xander.personality.includes("panel admin"),
+    `dialogueLocutors no propagó voice_settings/personalidad: ${JSON.stringify(xander)}`,
+  );
+
+  let receivedBody = null;
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (chunk) => {
+      raw += chunk;
+    });
+    req.on("end", () => {
+      receivedBody = JSON.parse(raw);
+      res.writeHead(200, { "content-type": "audio/mpeg" });
+      res.end(Buffer.alloc(1200, 0xff));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  try {
+    const out = await requestElevenLabsMp3({
+      apiKey: "sk_test",
+      voiceId: "DztwMme0Y3ValLL6YsYN",
+      text: "Qué buena rola acaba de sonar.",
+      stability: 0.55,
+      similarityBoost: 0.8,
+      style: 0.18,
+      speed: 1.04,
+      useSpeakerBoost: false,
+      previousText: "Oye, ¿qué sigue en la lista?",
+      nextText: "Ahorita ponemos una de oyexino.",
+      baseUrl: `http://127.0.0.1:${port}`,
+    });
+    assert(out.bytes && receivedBody, "Debe recibir payload válido");
+    assert(
+      receivedBody.voice_settings.speed === 1.04 &&
+        receivedBody.voice_settings.similarity_boost === 0.8 &&
+        receivedBody.voice_settings.use_speaker_boost === false &&
+        receivedBody.previous_text.includes("qué sigue") &&
+        receivedBody.next_text.includes("oyexino"),
+      `Payload ElevenLabs inesperado: ${JSON.stringify(receivedBody)}`,
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 console.log(`\nListo: ${passed} pruebas unitarias aprobadas.\n`);

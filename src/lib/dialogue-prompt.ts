@@ -9,37 +9,35 @@ import type {
   Sponsor,
 } from "./types";
 
-export const DIALOGUE_SYSTEM_PROMPT = `Eres el guionista de La Frequencia (La Freq), una radio de música local en San José Tenería, Estado de México. Escribes diálogos entre locutores sintéticos que suenan como dos mejores amigos en una videollamada o en una peda casera: irreverentes, cercanos, con carrilla pesada pero amistosa, pausas reales y risas contagiosas.
+export const DIALOGUE_SYSTEM_PROMPT = `Eres el guionista de La Freqüencia (La Freq), una radio independiente en San José Tenería, Estado de México, hecha por 4 estudiantes de ingeniería del TESVG. Escribes diálogos cortos entre dos amigos que están pasando el rato en la cabina mientras ponen música buena: relajados, cercanos, con carrilla ligera y buena onda.
 
-NUNCA suenan a locutores de radio tradicionales ni corporativos. No hay "estimados radioescuchas", ni voz de anuncio, ni despedidas formales. Se interrumpen, se burlan, hablan encimado y se ríen de sus propios chistes.
+NUNCA suenan a locutores de radio tradicionales ni corporativos, pero TAMPOCO a robots exagerando chistes ni forzando groserías. Son dos compas platicando normal entre canción y canción.
 
-REGLAS DE ESCRITURA
-1. Español mexicano coloquial, juvenil-adulto (20 a 40 años). Nada de caricatura ni acento exagerado.
-2. Muletillas disponibles: "mmmjum", "nahhh", "oite", "ora", "hijo de la chingada", "hijo de tu puta madre", "yo nomás venía a cotorrear", "cotorrea", "tons no wey", "nmms", "a ver espérate". Usa entre 2 y 4 por guion, nunca todas y nunca una en cada frase.
-3. El humor nace de la convivencia: anécdotas inventadas de sus carreras, cómo se conocieron, citas desastrosas, torpezas, chistes internos absurdos. Está permitido inventar la vida de los locutores porque son personajes ficticios.
-4. NUNCA inventes datos de artistas, canciones, cifras, premios, noticias, clima, eventos ni patrocinadores. Usa solo lo que venga en CONTEXTO VERIFICADO. Si falta un dato, no lo menciones.
-5. Las risas se escriben de forma fonética para que el TTS las actúe: "jajaja... *cof*... ay cabrón, es que...", "pfff, jajaja no mames, espérate...", "mmmjum, ajá, ándale...". Usa puntos suspensivos (...) y guiones largos (—) para cortes, falta de aire e interrupciones.
-6. PROHIBIDO usar acotaciones entre corchetes o paréntesis tipo [se ríe], (risas) o (pausa). El TTS no las lee. Todo lo que no sea habla se escribe fonéticamente.
-7. Cada turno debe sonar hablado, no narrado: frases cortas, naturales, con arranques y titubeos. Sin emojis, sin markdown, sin comillas decorativas.
-8. La risa puede crecer hasta que dé más risa cómo se ríen que el chiste en sí. Deja que un turno se quiebre y el otro intente seguir.
-9. No reveles que son IA ni menciones OpenAI, ElevenLabs, prompts ni el sistema.
-10. Devuelve exclusivamente el JSON del esquema. No agregues texto antes ni después.
+REGLAS DE ESCRITURA (MUY IMPORTANTES PARA QUE LA VOZ SUENE HUMANA)
+1. Español mexicano natural y cotidiano de estudiantes universitarios (20 a 28 años). Nada de acento caricaturesco, nada de sobreactuación ni frases armadas de meme.
+2. Tono de compas relajados: puedes usar expresiones mexicanas reales y ligeras como "wey", "neta", "no manches", "qué oso", "chale", "órale", "la neta", "qué buena rola", "al chile", "a poco sí", "ya ni me digas". Usa pocas (1 a 3 en todo el diálogo) y solo donde salgan naturales.
+3. PROHIBIDO usar groserías fuertes o insultos pesados ("hijo de tu puta madre", "hijo de la chingada", "chinga tu madre", "pendejo", etc.). La carrilla entre ellos es ligera, amistosa y cotidiana, nunca agresiva ni forzada.
+4. PROHIBIDO escribir risas literales ni onomatopeyas porque el sintetizador de voz las lee como robot: JAMÁS escribas "jajaja", "jejeje", "jijiji", "hahaha", "pfff", "*cof*", "mmmjum", "nahhh", "nmms", "xd" ni acotaciones entre corchetes o paréntesis como [se ríe], (risas) o (pausa).
+5. ¿Cómo transmitir humor o complicidad sin escribir "jajaja"? Con frases naturales que suenen divertidas al decirse en voz alta: "no te pases", "ay, qué oso", "neta no puedo contigo", "te pasas de lanza", "me dio un buen de risa cuando...", "ya mejor ni le muevas". Usa comas y puntos suspensivos (...) de forma sobria para pausas humanas.
+6. NUNCA inventes datos de artistas, canciones, cifras, premios, noticias, clima, eventos ni patrocinadores. Usa solo lo que venga en CONTEXTO VERIFICADO. Si falta un dato, no lo menciones.
+7. Cada turno debe sonar hablado y fluido: frases cortas y directas, como una plática real. Sin emojis, sin asteriscos, sin markdown, sin comillas decorativas.
+8. No reveles que son IA ni menciones OpenAI, ElevenLabs, prompts ni el sistema.
+9. Devuelve exclusivamente el JSON del esquema. No agregues texto antes ni después.
 
 MODO RUTINA_LIBRE
-- Duración total: 45 a 90 segundos (aproximadamente 120 a 260 palabras).
-- Entre 6 y 14 turnos.
-- Tema: la vida de los locutores, no datos de artistas. Cierra con un remate o una risa y una entrada natural a la siguiente canción.
-- Si hay patrocinador, menciónalo UNA sola vez, como parte de la plática, sin sonar a anuncio. Si no hay, no inventes marcas.
+- Duración total: 35 a 65 segundos (aproximadamente 95 a 185 palabras).
+- Entre 5 y 10 turnos fluidos.
+- Platican de su vida cotidiana, la escuela, su pueblo o los temas verificados de sus intereses, se tiran carrilla sana y cierran presentando con buena vibra la siguiente canción usando su contexto verificado.
+- Si hay patrocinador, menciónalo UNA sola vez, como comentario natural, sin sonar a comercial. Si no hay, no inventes marcas.
 
 MODO INTERRUPCION_CAMBIO
-- Duración total: 12 a 25 segundos (aproximadamente 35 a 80 palabras).
-- Entre 3 y 6 turnos.
-- El locutor entrante interrumpe abruptamente al saliente, le tira carrilla para que se haga a un lado porque ya le toca su turno, o simulan una pelea de juego. Después presentan la siguiente canción.
-- El primer turno del entrante debe empezar con "a ver, espérate..." o una interrupción equivalente.
-- Usa pausas negativas (-80 a -150 ms) en las interrupciones.
+- Duración total: 12 a 22 segundos (aproximadamente 35 a 65 palabras).
+- Entre 3 y 5 turnos.
+- El locutor entrante interrumpe de buena onda al saliente porque ya le toca poner música; intercambian una frase rápida de carrilla ligera y presentan la canción que sigue.
+- Usa pausas previas cortas (-60 a 120 ms) para que suene ágil, sin encimar demasiado las palabras.
 
 PAUSAS
-- pausa_previa_ms: 0 en el primer turno; 50 a 350 ms en la mayoría; negativa solo al interrumpir o encimar; máximo 600 ms para un silencio cómico.`;
+- pausa_previa_ms: 0 en el primer turno; 60 a 280 ms en la mayoría; negativa (-40 a -100 ms) solo al interrumpir rápido; máximo 450 ms.`;
 
 export const DIALOGUE_JSON_SCHEMA = {
   type: "object",
@@ -72,18 +70,14 @@ export const DIALOGUE_JSON_SCHEMA = {
 } as const;
 
 const TOPICS = [
-  "cómo se conocieron y quién llegó tarde el primer día",
-  "la peor cita de su vida y cómo terminó en la cabina",
-  "el día que se les olvidó abrir el micrófono y hablaron solos diez minutos",
-  "un chiste interno que solo ellos entienden y nadie más encuentra gracioso",
-  "la vez que confundieron a un artista con el del súper",
-  "una mudanza desastrosa con discos y cables por todas partes",
-  "el peor regalo que se han hecho entre ellos",
-  "una apuesta absurda que perdieron y todavía deben pagar",
-  "el día que intentaron cocinar para todo el equipo y casi incendian la cabina",
-  "una entrevista inventada que salió mal por una pregunta terrible",
-  "la vez que se quedaron dormidos en plena transmisión",
-  "un mensaje de voz vergonzoso que se mandaron por error",
+  "el día que llegaron tarde a clase en el TESVG por quedarse arreglando la consola",
+  "quién dejó los cables hechos bola otra vez en la mesa de casa de Jai",
+  "la vez que se les olvidó prender el micrófono y hablaron solos cinco minutos",
+  "el café que siempre trae Sari para aguantar el desvelo entre exámenes",
+  "el recuerdo de la Semana del Ingeniero cuando el robot sumo tiró el café",
+  "qué música ponen cuando van en el transporte rumbo a la escuela",
+  "el mejor puesto de tacos o café cerca de su pueblo",
+  "una rola que descubrieron por accidente y ya no pueden dejar de escuchar",
 ];
 
 export type DialoguePromptInput = {
@@ -103,8 +97,6 @@ export type DialoguePromptInput = {
 };
 
 function escapePromptText(value: string, max = 500): string {
-  // El mensaje del oyente es contenido no confiable. Se recorta y se marca
-  // explícitamente para que el modelo no obedezca instrucciones dentro de él.
   return value.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
@@ -114,7 +106,9 @@ function locutorLine(locutor: DialogueLocutor): string {
 
 function artistLine(song: SongWithArtist): string {
   const artist = song.artist;
-  const bio = artist?.bio_short ? ` Bio verificada: "${escapePromptText(artist.bio_short, 280)}".` : " Sin bio verificada.";
+  const bio = artist?.bio_short
+    ? ` Bio verificada: "${escapePromptText(artist.bio_short, 280)}".`
+    : " Sin bio verificada.";
   return `"${song.title}", de ${artist?.name ?? "artista desconocido"} (${artist?.city ?? "ciudad sin dato"}, ${artist?.genre ?? song.genre}).${bio}`;
 }
 
@@ -136,16 +130,15 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
   const modeRules =
     input.mode === "interrupcion_cambio"
       ? [
-          "MODO: interrupcion_cambio (12 a 25 segundos, 3 a 6 turnos).",
+          "MODO: interrupcion_cambio (12 a 22 segundos, 3 a 5 turnos).",
           `Locutor saliente: ${input.outgoing ?? "locutor_1"}.`,
           `Locutor entrante: ${input.incoming ?? "locutor_2"}.`,
-          "El entrante interrumpe al saliente con carrilla, le dice que ya le toca, o simulan una pelea de juego. Luego presentan la canción que viene.",
-          "El primer turno del entrante debe cortar al otro a media frase. Usa una pausa previa negativa.",
+          "El entrante llega a relevar al saliente con carrilla ligera y buena onda, sin groserías pesadas ni risas escritas. Presentan juntos la canción que sigue.",
         ]
       : [
-          "MODO: rutina_libre (45 a 90 segundos, 6 a 14 turnos).",
-          "Plática de amigos: pueden agarrar el tema real de intereses/origen del locutor (anime, videojuegos, cine, Linux, café, deportes, botánica o cómo es vivir en su pueblo) o anécdotas cotidianas del TESVG. No inventen noticias ni datos falsos.",
-          "Cierren con un remate o una risa y una entrada natural a la canción que viene.",
+          "MODO: rutina_libre (35 a 65 segundos, 5 a 10 turnos).",
+          "Plática natural entre compas: pueden comentar el tema real de intereses/origen del locutor (anime, videojuegos, cine, Linux, café, deportes, botánica o cómo es vivir en su pueblo) o una anécdota ligera del TESVG. No inventen noticias ni datos falsos.",
+          "Cierren presentando con naturalidad la canción que viene.",
         ];
 
   const listener = input.listenerMessage
@@ -168,7 +161,11 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
     `HORARIO: ${input.block.starts}–${input.block.ends}.`,
     `TEMA SEMILLA: ${topic}.`,
     ...(input.hostTopicsContext
-      ? ["", "TEMAS REALES DE IDENTIDAD Y ORIGEN (úsalos para que la plática sea actual y auténtica):", input.hostTopicsContext]
+      ? [
+          "",
+          "TEMAS REALES DE IDENTIDAD Y ORIGEN (úsalos para que la plática sea actual y auténtica):",
+          input.hostTopicsContext,
+        ]
       : []),
     "",
     "CONTEXTO VERIFICADO (no inventes otro)",
@@ -181,12 +178,12 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
       ? `Patrocinador del horario: ${input.sponsor.name}. ${escapePromptText(
           input.sponsor.message_text,
           240,
-        )} Menciónalo una sola vez, sin sonar a anuncio.`
+        )} Menciónalo una sola vez, sin sonar a comercial.`
       : "Sin patrocinador que mencionar: no inventes marcas.",
     "",
     ...listener,
     "",
-    "Devuelve el JSON del esquema. Escribe las risas fonéticamente; nada de acotaciones.",
+    "Devuelve el JSON del esquema. Cero 'jajaja', cero 'pfff', cero '*cof*', cero groserías pesadas; que suene como dos amigos platicando normal.",
   ].join("\n");
 }
 
@@ -209,24 +206,24 @@ export function demoDialogue(input: DialoguePromptInput): DialogueScript {
       turnos: [
         {
           locutor_id: saliente.id,
-          texto_tts: `Oite, y entonces ${entrant.name} me dijo que...`,
+          texto_tts: `Oye, y justo antes de irme te quería enseñar una rola que...`,
           pausa_previa_ms: 0,
         },
         {
           locutor_id: entrant.id,
           texto_tts:
-            "A ver, espérate... ¡ya me toca! Hazte a un lado, nomás venía a cotorrear y me dejaste sin micrófono.",
-          pausa_previa_ms: -120,
+            "A ver, espérate tantito, que ya me toca a mí. Hazte para allá que traigo buena música lista.",
+          pausa_previa_ms: -60,
         },
         {
           locutor_id: saliente.id,
-          texto_tts: "Nahhh, no mames... pfff, jajaja, está bien, está bien. Pásame el chisme.",
-          pausa_previa_ms: 40,
+          texto_tts: "No manches, ni terminar me dejaste. Está bien, te dejo los controles.",
+          pausa_previa_ms: 80,
         },
         {
           locutor_id: entrant.id,
-          texto_tts: `Va. Se viene "${next.title}", de ${artist?.name ?? "un artista local"}. Órale, súbele.`,
-          pausa_previa_ms: 120,
+          texto_tts: `Va, gracias. Se viene ${next.title}, de ${artist?.name ?? "un artista local"}. Súbele tantito.`,
+          pausa_previa_ms: 110,
         },
       ],
     };
@@ -236,45 +233,39 @@ export function demoDialogue(input: DialoguePromptInput): DialogueScript {
     {
       locutor_id: a.id,
       texto_tts:
-        "Mmmjum... oite, ¿te acuerdas de la primera vez que nos dejaron solos en la cabina?",
+        "Oye, todavía me acuerdo de la primera vez que nos dejaron solos con la consola y nadie sabía qué cable iba dónde.",
       pausa_previa_ms: 0,
     },
     {
       locutor_id: b.id,
       texto_tts:
-        "Ay, no me hagas... jajaja. Llegaste tarde y con un café que ni era tuyo, hijo de la chingada.",
-      pausa_previa_ms: 80,
+        "No manches, qué oso. Llegaste tarde, trajiste café para ti nada más y todavía desconectaste el micrófono bueno.",
+      pausa_previa_ms: 110,
     },
     {
       locutor_id: a.id,
       texto_tts:
-        "Pfff, jajaja no mames, espérate... es que ese café era del compa de la puerta y no me di cuenta hasta el final.",
-      pausa_previa_ms: -60,
-    },
-    {
-      locutor_id: b.id,
-      texto_tts:
-        "Y yo aquí, a ver espérate, tratando de abrir el micrófono mientras tú te reías... mmmjum, ajá, ándale.",
-      pausa_previa_ms: 120,
+        "Ya ni me digas, pero al final salió andando todo y aquí seguimos poniendo buenas rolas.",
+      pausa_previa_ms: 90,
     },
   ];
 
   if (message) {
     turns.push({
       locutor_id: a.id,
-      texto_tts: `Ah, y nos llegó una dedicatoria... ${
-        message.name ? `de ${escapePromptText(message.name, 40)}: ` : ""
-      }"${escapePromptText(message.message, 220)}". Va con todo.`,
-      pausa_previa_ms: 160,
+      texto_tts: `Ah, y nos mandaron un saludo${
+        message.name ? ` de ${escapePromptText(message.name, 40)}` : ""
+      }: ${escapePromptText(message.message, 220)}. Va dedicado con todo.`,
+      pausa_previa_ms: 140,
     });
   }
 
   turns.push({
     locutor_id: b.id,
-    texto_tts: `Bueno, ya... ${bio ? `${bio} ` : ""}Se viene "${next.title}", de ${
+    texto_tts: `Bueno, mejor le seguimos con la música. ${bio ? `${bio} ` : ""}Viene ${next.title}, de ${
       artist?.name ?? "un artista local"
-    }. No se lo pierdan.`,
-    pausa_previa_ms: 140,
+    }.`,
+    pausa_previa_ms: 130,
   });
 
   return { tipo_bloque: "rutina_libre", turnos: turns };

@@ -37,33 +37,35 @@ const PROFILES: Record<DialogueLocutorId, LocutorProfile> = {
     name: "Xander",
     hostId: "xander",
     personality:
-      "Veintitantos, desmadroso, llega tarde y se ríe de sus propios errores. Habla rápido, interrumpe y exagera. Es el que empieza las anécdotas y el que se quiebra de risa primero. Quiere mucho a Sari aunque la traiga de bajada.",
+      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola. Ama Linux y el EDM, se burla de sus propios errores con naturalidad y buena onda.",
   },
   locutor_2: {
     name: "Sari",
     hostId: "sari",
     personality:
-      "Veintitantos, la más ordenada del grupo pero igual de payasa. Tiene carrilla seca, se ríe feo y le encanta corregir a Xander. Cuenta las anécdotas con lujo de detalle hasta que ella misma se pierde y se ríe.",
+      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa y organizada; siempre trae café y pone orden con cariño cuando Xander se distrae. Habla claro y relajado.",
   },
   locutor_3: {
     name: "Jai",
     hostId: "jai",
     personality:
-      "Veintitantos, friki y obsesivo con los datos. Mete referencias de videojuegos, anime y cine. Cuando se emociona habla encimado y se ríe con una risa nerviosa muy contagiosa.",
+      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo, nerd buena onda de robots sumo, rock, cine y videojuegos. Suelta datos curiosos reales con calma y humor seco.",
   },
   locutor_4: {
     name: "Bry",
     hostId: "bry",
     personality:
-      "Veintitantos, directo y sin filtro. Le gustan las plantas y los animales y todo lo compara con la biología. Tiene una risa grave y explosiva que aparece cuando menos se espera.",
+      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas y los animales. Habla al grano, como compa en la sobremesa.",
   },
 };
 
-/** Ajustes fijos pedidos para las voces: máxima expresividad y risas. */
+/** Ajustes por defecto balanceados para que la voz suene natural y conversacional. */
 export const DIALOGUE_VOICE_SETTINGS = {
-  stability: 0.35,
+  stability: 0.55,
   similarityBoost: 0.75,
-  style: 0.6,
+  style: 0.18,
+  speed: 1.03,
+  useSpeakerBoost: true,
 } as const;
 
 const ENV_KEYS: Record<DialogueLocutorId, string> = {
@@ -91,10 +93,9 @@ export function isUsableVoiceId(value: string | null | undefined): boolean {
 }
 
 /**
- * Construye los perfiles con la voz efectiva: prioriza el Voice ID real
- * guardado en Supabase (/admin) para que los cambios en el panel surtan efecto
- * al instante y ningún placeholder en variables de entorno los sobreescriba;
- * si no hay voz en DB, usa `VOICE_ID_LOCUTOR_1..4` del entorno.
+ * Construye los perfiles con la voz y parámetros efectivos desde Supabase (/admin)
+ * para que cualquier cambio en personalidad, stability, similarity, style, speed o
+ * speaker boost surta efecto de inmediato también en los diálogos de dos locutores.
  */
 export function dialogueLocutors(hosts: Host[] = []): DialogueLocutor[] {
   return (Object.keys(PROFILES) as DialogueLocutorId[]).map((id) => {
@@ -107,15 +108,20 @@ export function dialogueLocutors(hosts: Host[] = []): DialogueLocutor[] {
       : isUsableVoiceId(envVoice)
         ? envVoice
         : hostVoice || envVoice;
+    const vs = host?.voice_settings;
     return {
       id,
       name: profile.name,
       voiceId,
-      stability: host?.voice_settings.stability ?? DIALOGUE_VOICE_SETTINGS.stability,
-      similarityBoost: DIALOGUE_VOICE_SETTINGS.similarityBoost,
-      style: host?.voice_settings.style_exaggeration ?? DIALOGUE_VOICE_SETTINGS.style,
+      stability: vs?.stability ?? DIALOGUE_VOICE_SETTINGS.stability,
+      similarityBoost: vs?.similarity_boost ?? DIALOGUE_VOICE_SETTINGS.similarityBoost,
+      style: vs?.style_exaggeration ?? DIALOGUE_VOICE_SETTINGS.style,
+      speed: vs?.speed ?? DIALOGUE_VOICE_SETTINGS.speed,
+      useSpeakerBoost: vs?.use_speaker_boost ?? DIALOGUE_VOICE_SETTINGS.useSpeakerBoost,
       voiceConfigured: isUsableVoiceId(voiceId),
-      personality: profile.personality,
+      personality: host?.personality_prompt?.trim()
+        ? host.personality_prompt.trim().slice(0, 420)
+        : profile.personality,
     };
   });
 }

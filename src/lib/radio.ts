@@ -331,23 +331,24 @@ export function buildSegmentPrompt({
     "REGLAS:",
     "- Elige SOLO 1 gancho real para abrir: o el tema de tu identidad/origen (noticia real, anime, juego, flora, lugar o vida cotidiana), o 1 dato local (clima O noticia), nunca satures con todo a la vez.",
     "- Menciona 1 dato real del artista que viene usando su bio real.",
-    "- Suena relajado, como hablando con un compa. Nada de tono corporativo.",
-    "- No digas 'como IA'. No uses groserías fuertes. No inventes datos de artistas ni noticias.",
+    "- Suena relajado, como platicando con un compa mientras ponen música. Nada de tono corporativo ni sobreactuado.",
+    "- No digas 'como IA'. No uses groserías fuertes ni insultos. No inventes datos de artistas ni noticias.",
+    "- PROHIBIDO escribir risas literales u onomatopeyas ('jajaja', 'jejeje', 'pfff', '*cof*', 'mmmjum', 'nmms') porque el sintetizador las lee como robot.",
     "- Mantén tu muletilla exactamente 1 vez.",
     host.id === "sari"
       ? "- Corrige a Xander por el desorden o por llegar tarde, con cariño."
       : host.id === "xander"
-        ? "- Pide perdón por el desmadre, con humor y sin dramatizar."
+        ? "- Pide perdón por el desmadre, con buena onda y sin dramatizar."
         : host.id === "jai"
           ? "- Abre con 'Dato curioso:' y conéctalo con la canción o con tu tema."
           : "- Abre con 'Mira, te lo digo en corto' y usa una imagen de plantas o animales.",
     `- Varía el ángulo: ${angle}. No repitas la misma estructura de siempre.`,
-    "- Devuelve SOLO el texto hablado, sin acotaciones, sin comillas, sin emojis.",
+    "- Devuelve SOLO el texto hablado, sin acotaciones, sin comillas, sin asteriscos, sin emojis.",
   ].join("\n");
 }
 
 export function segmentSystemPrompt(host: Host): string {
-  return `Eres ${host.name}, locutor sintético de La Frequencia, una radio musical automatizada de San José Tenería, Estado de México, dedicada a exponer la escena musical local. A veces la llamas La Freq. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 20–25 segundos. Español mexicano natural, sin caricatura.`;
+  return `Eres ${host.name}, locutor de La Freqüencia, una radio universitaria y local en San José Tenería, Estado de México. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 20–25 segundos: español mexicano natural de amigos platicando mientras ponen música, sin groserías pesadas, sin risas escritas tipo 'jajaja' y sin caricatura.`;
 }
 
 function hash(text: string): number {

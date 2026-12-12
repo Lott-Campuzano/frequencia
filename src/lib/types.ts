@@ -4,6 +4,9 @@ export type HostId = (typeof HOST_IDS)[number];
 export type VoiceSettings = {
   stability: number;
   style_exaggeration: number;
+  similarity_boost?: number;
+  speed?: number;
+  use_speaker_boost?: boolean;
 };
 
 export type Host = {
@@ -208,8 +211,10 @@ export type DialogueLocutor = {
   stability: number;
   similarityBoost: number;
   style: number;
+  speed: number;
+  useSpeakerBoost: boolean;
   voiceConfigured: boolean;
-  /** Descripción corta para el panel; no se manda completa al modelo. */
+  /** Descripción corta para el panel; se sincroniza con la personalidad en /admin. */
   personality: string;
 };
 
