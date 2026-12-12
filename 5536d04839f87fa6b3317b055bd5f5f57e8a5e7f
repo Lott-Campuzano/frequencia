@@ -1,0 +1,7 @@
+Corrección de duración y soporte universal de enlaces externos (v2.3.0):
+- src/lib/audio-meta.ts: normalizador universal (Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, S3) con protección SSRF + parser binario de duración vía HTTP Range (MP3 CBR/VBR Xing/VBRI + salto de ID3v2 grande, WAV, FLAC, M4A/MP4 moov/mvhd, OGG Vorbis/Opus).
+- src/hooks/use-radio-engine.ts: corregido bug crítico donde timeupdate/ended quedaban amarrados al deck A al arrancar la primera canción en el deck B; ahora ambos decks A/B escuchan loadedmetadata/durationchange/timeupdate/ended, ignoran Infinity/NaN y precargan automáticamente la duración real antes de dar Play.
+- src/app/api/audio-proxy/route.ts: normaliza Drive/Dropbox/OneDrive/GitHub al vuelo, valida redirecciones SSRF y detecta respuestas text/html (HTTP 422).
+- Nuevos endpoints: POST /api/admin/probe-audio, POST /api/admin/songs/sync-durations y POST /api/songs/duration (auto-curación verificada por el servidor).
+- src/components/admin/admin-songs.tsx: auto-detección al pegar URL, botón 'Detectar' y botón 'Sincronizar duraciones'.
+- scripts/unit-tests.mjs: 10/10 pruebas aprobadas.
