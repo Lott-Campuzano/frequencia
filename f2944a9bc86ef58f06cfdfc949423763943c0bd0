@@ -1,1 +1,3 @@
-Merge PR #10 (fix de duración en decks A/B + precarga y normalización universal de enlaces externos R2/Drive/Dropbox/OneDrive/GitHub) incluido en v2.3.0.
+Merge PR #10 — Fix decks A/B y detección universal de duración vía HTTP Range (incluido en v2.4.0)
+
+Soluciona la duración congelada en 0:30 y habilita precarga y normalización automática para Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub y URLs directas.
