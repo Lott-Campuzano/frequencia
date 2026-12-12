@@ -1,6 +1,10 @@
-Ajuste de naturalidad de voces y controles completos de ElevenLabs en /admin (v2.3.0):
-- src/lib/dialogue-prompt.ts y src/lib/radio.ts: eliminadas instrucciones de risas escritas ('jajaja', 'pfff', '*cof*', 'mmmjum', 'nmms') e insultos pesados ('hijo de tu puta madre', etc.) que sonaban robóticos; tono de compas platicando mientras ponen música.
-- src/lib/elevenlabs.ts: agregado sanitizeSpokenText() como red de seguridad + soporte completo para speed (0.7–1.2x), similarity_boost, use_speaker_boost, previous_text y next_text (continuidad prosódica entre turnos).
-- src/lib/locutors.ts: ahora los diálogos leen la personalidad y los 5 voice_settings reales editados en /admin (antes ignoraban personality_prompt y fijaban similarityBoost/speed).
-- src/components/admin/admin-hosts.tsx: 5 controles de voz (Estabilidad, Estilo, Similitud, Velocidad, Realce) + 3 presets 1-clic ('Compas natural', 'Tranquilo / nocturno', 'Más energía').
-- scripts/unit-tests.mjs: 11/11 pruebas aprobadas.
+v2.4.0 — Voces naturales (sin risas robóticas) y 5 controles de ElevenLabs en /admin
+
+Qué problema ocurría al escuchar los locutores:
+- Los prompts pedían escribir risas literales ('jajaja', 'pfff', '*cof*', 'mmmjum') e insultos secos, lo que ElevenLabs pronunciaba de forma robótica o agresiva.
+- Además, los diálogos de 2 voces ignoraban el personality_prompt editado en /admin y tenían fijos similarityBoost y speed.
+
+Cómo se resolvió:
+- Limpieza de prompts (src/lib/dialogue-prompt.ts y src/lib/radio.ts) y red de seguridad sanitizeSpokenText() en src/lib/elevenlabs.ts.
+- Continuidad prosódica entre turnos enviando previous_text y next_text a ElevenLabs.
+- Sincronización total de personality_prompt y los 5 parámetros de voice_settings (stability, style_exaggeration, similarity_boost, speed 0.70–1.20x y use_speaker_boost) desde /admin -> Locutores, con 3 presets 1-clic ('Compas natural', 'Tranquilo / nocturno', 'Más energía').
