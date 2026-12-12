@@ -1,4 +1,8 @@
-Mejora de química y género gramatical en guiones de locutores (v2.3.0):
-- src/lib/types.ts y src/lib/locutors.ts: campo gender explícito (Sari='mujer'; Xander, Jai y Bry='hombre') inyectado en cada prompt.
-- src/lib/dialogue-prompt.ts y src/lib/radio.ts: regla estricta de género en español mexicano (nunca masculinos para Sari), dinámica de carrilla burlona y réplica rápida (incredulidad burlona, exageración absurda cotidiana, autodefensa descarada, remates secos de Jai y analogías de Bry) inspirada en la química real de amigos mexicanos tipo Mariana/Rivers/Juan/Mexican López pero con prohibición explícita de jerga streamer ('chat', 'stream', 'clip', 'directo', 'bro').
-- scripts/unit-tests.mjs: 11/11 pruebas aprobadas.
+v2.4.0 — Género gramatical explícito y dinámica natural de compas mexicanos
+
+Qué problema pasaba en los guiones:
+- Sin declarar el género de cada personaje en los datos estructurados, el LLM mezclaba adjetivos masculinos al dirigirse a Sari (mujer) y a veces usaba muletillas artificiales de transmisión en vivo ('chat', 'stream', 'clip').
+
+Por qué y cómo se resolvió:
+- Se agregó gender: 'hombre' | 'mujer' explícito en src/lib/types.ts y src/lib/locutors.ts (Sari = mujer; Xander, Jai y Bry = hombres), inyectado directamente en los prompts.
+- Reglas claras de química entre amigos mexicanos (carrilla rápida, falsa indignación, autodefensa absurda, remates secos de Jai y analogías de plantas de Bry) prohibiendo jerga de streamer.
