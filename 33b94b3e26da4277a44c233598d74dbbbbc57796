@@ -1,1 +1,3 @@
-Merge PR #13 — Release v2.4.0 publicada en main con documentación completa, presentación actualizada y trazabilidad en git notes.
+Merge PR #13 — Consolidación de v2.4.0 y documentación general en main
+
+Publica la versión menor 2.4.0 con la presentación y guías sincronizadas y restaura la frontera limpia del tag v2.3.0.
