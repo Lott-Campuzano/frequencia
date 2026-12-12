@@ -1,4 +1,8 @@
-Fix reproducción Cloudflare R2 (CORS + Safari iOS):
-- Nuevo endpoint GET/HEAD /api/audio-proxy?songId=<uuid> con lookup por PK en Supabase (sin SSRF), streaming directo, soporte HTTP Range (206) y normalización de Content-Type (application/octet-stream -> audio/mpeg).
-- crossOrigin='anonymous' fijo en <audio> de PlayerProvider para evitar fallos de WebKit con createMediaElementSource.
-- Fallback automático en useRadioEngine con caché de orígenes que requieren proxy y diagnóstico HTTP 404/403 claro.
+v2.4.0 — Proxy de audio same-origin seguro para Cloudflare R2 y enlaces externos
+
+Qué problema ocurría en producción:
+- Al cargar canciones desde Cloudflare R2, el navegador devolvía 'No se pudo reproducir el audio' porque el reproductor usa crossOrigin='anonymous' (obligatorio para conectar <audio> al AnalyserNode del espectrograma en Web Audio API) y los buckets sin política CORS bloqueaban la lectura.
+
+Por qué se resolvió así:
+- Nuevo endpoint GET/HEAD /api/audio-proxy?songId=<uuid> que NUNCA acepta URLs arbitrarias en la query (previene SSRF): busca el UUID en la DB, reenvía cabeceras Range (206 Partial Content) para mantener el seek y normaliza Content-Type (application/octet-stream -> audio/mpeg).
+- En use-radio-engine.ts se intenta reproducción directa primero y, si falla por CORS, cae automáticamente al proxy recordando ese origen en sesión.
