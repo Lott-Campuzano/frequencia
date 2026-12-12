@@ -1,0 +1,6 @@
+Ajuste de naturalidad de voces y controles completos de ElevenLabs en /admin (v2.3.0):
+- src/lib/dialogue-prompt.ts y src/lib/radio.ts: eliminadas instrucciones de risas escritas ('jajaja', 'pfff', '*cof*', 'mmmjum', 'nmms') e insultos pesados ('hijo de tu puta madre', etc.) que sonaban robóticos; tono de compas platicando mientras ponen música.
+- src/lib/elevenlabs.ts: agregado sanitizeSpokenText() como red de seguridad + soporte completo para speed (0.7–1.2x), similarity_boost, use_speaker_boost, previous_text y next_text (continuidad prosódica entre turnos).
+- src/lib/locutors.ts: ahora los diálogos leen la personalidad y los 5 voice_settings reales editados en /admin (antes ignoraban personality_prompt y fijaban similarityBoost/speed).
+- src/components/admin/admin-hosts.tsx: 5 controles de voz (Estabilidad, Estilo, Similitud, Velocidad, Realce) + 3 presets 1-clic ('Compas natural', 'Tranquilo / nocturno', 'Más energía').
+- scripts/unit-tests.mjs: 11/11 pruebas aprobadas.
