@@ -1,0 +1,1 @@
+Merge PR #8 — Fix reproducción de audio en Cloudflare R2: proxy same-origin /api/audio-proxy?songId=<uuid> con soporte Range/206, normalización Content-Type, crossOrigin fijo y fallback automático.
