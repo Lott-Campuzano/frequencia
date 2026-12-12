@@ -1,5 +1,30 @@
 "use client";
 
+/**
+ * Motor de reproducción de La Freqüencia en el navegador (React + HTML5 Audio + Web Audio API).
+ *
+ * Por qué usa dos decks (`audioA` y `audioB`) conectados a un grafo Web Audio:
+ * - Dos elementos `<audio>` con `GainNode` individuales permiten hacer *crossfade*
+ *   suave (~0.9 s) entre canciones y cortes de voz sin silencios bruscos, mientras un
+ *   `AnalyserNode` compartido alimenta el espectrograma en tiempo real por
+ *   `requestAnimationFrame` sin disparar re-renders de React.
+ *
+ * Decisiones clave y errores reales que resuelve:
+ * 1. Listeners en ambos decks A/B: ambos elementos escuchan permanentemente
+ *    `loadedmetadata`, `durationchange`, `timeupdate` y `ended`, filtrando por
+ *    `activeRef.current === which`. Esto evita un bug histórico donde al iniciar la
+ *    primera pista en el deck B los eventos quedaban pegados al deck A (barra congelada
+ *    en `0:00 / 0:30`).
+ * 2. Fallback inteligente a `/api/audio-proxy`: los enlaces de Drive/Dropbox/OneDrive
+ *    entran directo al proxy *same-origin*; los de Cloudflare R2 u otros CDN intentan
+ *    reproducción directa primero y, si falta CORS, caen al proxy recordando ese origen.
+ * 3. Precarga y auto-curación de duración: antes de pulsar Play, las canciones externas
+ *    con duración por defecto (`<= 1` o `30` s) consultan `POST /api/songs/duration`
+ *    (con respaldo `<audio preload="metadata">`).
+ * 4. Pre-generación de voz: mientras suena la música, el motor pide por adelantado el
+ *    siguiente corte de voz (hasta 4 lugares adelante) para evitar silencios al cerrar
+ *    el bloque de 3 canciones.
+ */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { shouldPreferAudioProxy } from "@/lib/audio-meta";
 import type {

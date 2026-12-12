@@ -1,3 +1,21 @@
+/**
+ * Diagnóstico en vivo 1-clic de la cadena completa de audio e IA (`POST /api/admin/ai-test`).
+ *
+ * Por qué existe:
+ * - Las claves de OpenAI, ElevenLabs y Supabase Storage viven solo en el servidor.
+ *   Cuando una voz falla en producción (por ejemplo, `HTTP 402` en una voz de pago
+ *   de Voice Library, `HTTP 401` por clave mal copiada o fallo de subida al bucket),
+ *   depurar a ciegas desde el navegador toma mucho tiempo.
+ *
+ * Cómo funciona y cuándo usarlo:
+ * - Protegido con cookie de administrador (`guardAdmin`).
+ * - Verifica en una sola llamada: (1) ping real de 12 tokens a OpenAI, (2) suscripción
+ *   y síntesis real de las 4 voces en ElevenLabs en lotes de 2, (3) subida real con
+ *   `Buffer` a `voice_segments` devolviendo un audio reproducible, y (4) `HEAD`/CORS
+ *   sobre las canciones externas registradas.
+ * - Úsalo después de configurar o rotar variables de entorno, cambiar Voice IDs en
+ *   `/admin → Locutores` o activar `ELEVENLABS_MODEL=eleven_v3`.
+ */
 import { guardAdmin, json } from "@/lib/api";
 import { requestElevenLabsMp3 } from "@/lib/elevenlabs";
 import { listHosts, listSongs } from "@/lib/repo";

@@ -1,3 +1,20 @@
+/**
+ * Generación de guion y síntesis de voz para cortes individuales de un solo locutor.
+ *
+ * Por qué tiene una cascada de tres niveles (`OpenAI → LM Studio → demo`):
+ * - Queremos que cualquier persona pueda clonar el repositorio y levantar la estación
+ *   en segundos sin pagar APIs. Si existe `OPENAI_API_KEY`, genera guiones en vivo;
+ *   si no existe pero hay un servidor local (`LOCAL_LLM_URL`, por ejemplo LM Studio),
+ *   lo intenta; y si ambos faltan o fallan, construye un texto demo determinista
+ *   usando únicamente datos reales (`bio_short` y `local_context`) sin inventar nada.
+ * - De igual forma, `synthesizeVoice` usa ElevenLabs cuando hay clave y Voice ID
+ *   válidos, o cae al sting local (`/audio/station-sting.wav`) devolviendo el motivo
+ *   exacto para que pueda diagnosticarse desde `/admin`.
+ *
+ * Cuándo se usa:
+ * - Como respaldo de `/api/dialogue` cuando solo se requiere un locutor o cuando
+ *   alguien prueba un host específico desde `/admin → Locutores` (`POST /api/admin/segment`).
+ */
 import type { Host } from "./types";
 import type { PromptInput } from "./radio";
 import { buildSegmentPrompt, segmentSystemPrompt, hostRotationSeed } from "./radio";

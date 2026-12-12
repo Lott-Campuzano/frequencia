@@ -1,7 +1,28 @@
 /**
- * Cliente HTTP puro (sin dependencias externas) para ElevenLabs TTS,
- * sanitizador de texto hablado (compatible con v2 y audio tags nativos de v3/v4)
- * y extracción de errores de APIs (OpenAI / ElevenLabs).
+ * Cliente HTTP puro para ElevenLabs TTS, sanitizador sensible al modelo y extractor
+ * de errores legibles de APIs (OpenAI / ElevenLabs).
+ *
+ * Por qué existe:
+ * - Evita dependencias pesadas de SDK y corrige varios problemas reales detectados en
+ *   producción: claves o Voice IDs con espacios/saltos de línea al pegarse en Vercel,
+ *   límites `HTTP 429` del plan gratuito y mensajes de error JSON anidados difíciles
+ *   de diagnosticar desde el panel `/admin`.
+ * - También resuelve la diferencia de comportamiento entre modelos de ElevenLabs:
+ *   `eleven_multilingual_v2` lee corchetes (`[scoffs]`) y risas escritas (`jajaja`)
+ *   como sílabas robóticas, mientras que `eleven_v3`/`v4` sí interpreta audio tags
+ *   nativos pero exige valores discretos de `stability` (`0.0`, `0.5` o `1.0`) y
+ *   rechaza parámetros de v2 (`style`, `speed`, `use_speaker_boost`).
+ *
+ * Cómo funciona:
+ * - `sanitizeSpokenText` limpia onomatopeyas robóticas y decide si conserva o elimina
+ *   audio tags según `modelSupportsAudioTags()`.
+ * - `requestElevenLabsMp3` arma el payload correcto para v2, v3 o v4, pasa contexto
+ *   de continuidad (`previous_text`/`next_text`) y reintenta automáticamente ante
+ *   errores transitorios `429` y `5xx`.
+ *
+ * Cuándo se usa:
+ * - En cada diálogo de dos voces (`src/lib/dialogue.ts`), segmento solo (`src/lib/ai.ts`)
+ *   y en el diagnóstico en vivo 1-clic (`POST /api/admin/ai-test`).
  */
 
 const ALLOWED_AUDIO_TAGS = new Set([

@@ -1,3 +1,18 @@
+/**
+ * Única puerta de acceso a datos de toda la aplicación (patrón Repositorio).
+ *
+ * Por qué existe:
+ * - Desacopla los Server Components y los route handlers (`/api/*`) del motor de
+ *   almacenamiento. Si están configuradas `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`,
+ *   opera contra PostgreSQL en Supabase; si faltan, usa `.data/db.json` en disco para
+ *   que cualquier contribuidor pueda levantar el proyecto sin cuentas ni llaves.
+ * - Concentra además el uso de la `service_role` exclusivamente en el servidor: el
+ *   navegador nunca habla directo con Supabase para escritura ni tablas privadas.
+ *
+ * Cuándo tocar este archivo:
+ * - Solo cuando se agregue o cambie una tabla/columna mediante una nueva migración SQL
+ *   en `supabase/migrations/`. Mantén siempre paridad entre la rama Supabase y la local.
+ */
 import { randomUUID } from "node:crypto";
 import { mutateDB, readDB } from "./local-store";
 import { serverSupabase } from "./supabase";

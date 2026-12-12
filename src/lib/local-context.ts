@@ -1,3 +1,18 @@
+/**
+ * Actualizador de contexto local verificado (clima + titular regional).
+ *
+ * Por qué existe:
+ * - Los locutores mencionan clima o una noticia local real, pero nunca deben inventar
+ *   temperaturas ni titulares si falla la red o una fuente externa cambia de formato.
+ *
+ * Cómo funciona y cuándo se ejecuta:
+ * - Consulta Open-Meteo (clima en vivo sin API key) y Google News RSS en español.
+ * - Si alguna fuente falla, conserva el último registro válido en `local_context`
+ *   marcando `source: "cache"` en lugar de inventar datos.
+ * - En paralelo refresca los temas por locutor (`refreshAllHostTopics`).
+ * - Corre automáticamente cada 2 horas vía `pg_cron` / Edge Function en Supabase, o
+ *   manualmente desde `/admin → Contexto local`.
+ */
 import type { LocalContext } from "./types";
 import { getLatestContext, insertContext } from "./repo";
 import { refreshAllHostTopics } from "./host-topics";
@@ -54,7 +69,7 @@ async function fetchJson(url: string, timeout = 8000): Promise<unknown | null> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeout),
-      headers: { "user-agent": "Frequencia/2.0 (+https://github.com/Lott-Campuzano/frequencia)" },
+      headers: { "user-agent": "LaFrequencia/2.4 (+https://github.com/Lott-Campuzano/frequencia)" },
       cache: "no-store",
     });
     if (!res.ok) return null;

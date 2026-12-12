@@ -1,3 +1,22 @@
+/**
+ * Capa de almacenamiento de archivos binarios (voces MP3, canciones e imágenes).
+ *
+ * Por qué existe esta capa separada:
+ * - Permite que la misma app corra en producción con Supabase Storage y en desarrollo
+ *   o Docker sin claves usando el filesystem local (`public/voice`, `public/uploads`),
+ *   sin que los endpoints ni componentes tengan que distinguir entre ambos modos.
+ * - En `storeVoiceAudioDetailed` subimos explícitamente un Node `Buffer` en lugar de
+ *   `Blob` porque en Node 22 + Vercel pasar un `Blob` al SDK de Supabase Storage
+ *   provocaba subidas fallidas sin error claro al guardar clips de ElevenLabs.
+ * - Todas las subidas de usuarios verifican *magic bytes* reales del archivo (nunca
+ *   confían en la extensión ni en el `Content-Type` del navegador) y rechazan SVG
+ *   para evitar XSS almacenado.
+ *
+ * Cuándo se usa:
+ * - `storeVoiceAudioDetailed`: tras sintetizar voz en `src/lib/ai.ts`, `src/lib/dialogue.ts`
+ *   y en el diagnóstico `POST /api/admin/ai-test`.
+ * - `storeSongAudio` / `storeImageFile`: desde `/api/admin/upload` y `/api/admin/upload-image`.
+ */
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";

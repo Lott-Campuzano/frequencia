@@ -1,3 +1,17 @@
+/**
+ * Reglas puras de negocio de la estación (horarios, bloques, cola y prompts).
+ *
+ * Por qué es un módulo 100% puro (sin DB ni red):
+ * - Separar la lógica de programación de Supabase y HTTP permite probar en milisegundos
+ *   horarios de México (`America/Mexico_City`), selección de locutor, armado de cola
+ *   (siempre 3 canciones + 1 corte de voz, nunca voz tras cada canción) y construcción
+ *   de prompts desde `scripts/unit-tests.mjs`.
+ *
+ * Cuándo se usa:
+ * - En `/api/queue` y `/api/now-playing` para armar bloques coherentes con el locutor.
+ * - En `src/lib/segment.ts` y `src/lib/dialogue.ts` para resolver horario, patrocinador
+ *   y texto base del prompt.
+ */
 import type {
   Host,
   HostId,
