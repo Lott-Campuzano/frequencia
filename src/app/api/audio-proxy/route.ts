@@ -1,3 +1,24 @@
+/**
+ * Proxy de audio *same-origin* (`GET/HEAD /api/audio-proxy?songId=<uuid>`).
+ *
+ * Por qué existe:
+ * - El reproductor usa `crossOrigin="anonymous"` para conectar `<audio>` al `AnalyserNode`
+ *   del espectrograma (Web Audio API). Si un bucket de Cloudflare R2 no tiene política
+ *   CORS o la canción está en Google Drive / Dropbox / OneDrive, el navegador bloquea
+ *   la reproducción directa.
+ *
+ * Por qué recibe solo `songId` (UUID) y nunca una URL libre:
+ * - Evita convertir la app en un proxy abierto (SSRF). Solo transmite URLs previamente
+ *   guardadas por un administrador en la tabla `songs`, y valida contra IPs privadas
+ *   tanto la URL normalizada como el destino final tras redirecciones HTTP.
+ *
+ * Cómo y cuándo opera:
+ * - Reenvía la cabecera `Range` y devuelve `206 Partial Content` + `Content-Length` +
+ *   `Content-Range` + `Content-Type` corregido (`application/octet-stream` → `audio/mpeg`),
+ *   permitiendo que la duración y el *seek* funcionen en cualquier navegador.
+ * - Rechaza respuestas `text/html` con HTTP `422` para avisar si un enlace de Drive
+ *   no es público en lugar de enviar HTML al `<audio>`.
+ */
 import {
   inferAudioMime,
   isSafePublicAudioUrl,

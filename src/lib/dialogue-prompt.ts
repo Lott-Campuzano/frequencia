@@ -1,3 +1,24 @@
+/**
+ * Prompts del sistema, esquema JSON estricto y guion demo para diálogos de dos voces.
+ *
+ * Por qué están escritas así estas reglas:
+ * - En pruebas con síntesis de voz (ElevenLabs), escribir risas literales ("jajaja",
+ *   "pfff", "*cof*") o abreviaturas de chat ("nmms") produce audio robótico, y los
+ *   insultos dichos en seco suenan agresivos en vez de amistosos.
+ * - También se detectó que sin declarar explícitamente el género de cada personaje,
+ *   los LLM mezclaban adjetivos masculinos al dirigirse a Sari (mujer).
+ *
+ * Cómo funciona:
+ * - `buildDialogueSystemPrompt(allowAudioTags)` adapta las instrucciones de entrega
+ *   al modelo activo: en `eleven_v3`/`v4` permite audio tags reales (`[scoffs]`,
+ *   `[sighs]`, `[chuckles]`, `[snorts]`, `[laughs]`); en `eleven_multilingual_v2`
+ *   los sustituye por ritmo hablado e interjecciones mexicanas naturales (`"Ash..."`,
+ *   `"¡Ora!"`, `"No mames..."`).
+ * - Impone cero invención de datos externos y prohíbe jerga de streaming ("chat", "clip").
+ *
+ * Cuándo se usa:
+ * - Consumido por `src/lib/dialogue.ts` antes de llamar a OpenAI o LM Studio.
+ */
 import type {
   DialogueLocutor,
   DialogueLocutorId,

@@ -1,11 +1,32 @@
 /**
- * Normalizador universal de enlaces externos de audio (Cloudflare R2, Google Drive,
- * Dropbox, OneDrive, GitHub, Supabase Storage, S3 y URLs directas) y detector
- * automático de duración leyendo únicamente encabezados binarios vía HTTP Range
- * (sin descargar archivos completos ni depender de ffmpeg).
+ * Normalización de enlaces externos de audio y detección de duración vía HTTP Range.
  *
- * Módulo puro sin dependencias externas para poder ejecutarse tanto en Next.js/Vercel
- * como en pruebas unitarias con Node 22.
+ * Por qué existe:
+ * - Muchas canciones en una radio comunitaria viven fuera de Supabase Storage
+ *   (Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub o S3) para ahorrar espacio
+ *   y costos de egress. Esos enlaces suelen venir en formato "compartido" (no directo),
+ *   a veces carecen de cabeceras CORS o devuelven una página HTML si faltan permisos.
+ * - Además, en entornos serverless como Vercel no hay `ffmpeg` preinstalado y descargar
+ *   archivos completos de 8–15 MB solo para leer su duración agotaría tiempo y ancho de banda.
+ *
+ * Cómo funciona:
+ * 1. `normalizeExternalAudioUrl` traduce enlaces compartidos a URLs directas y marca
+ *    si el proveedor requiere pasar por el proxy `/api/audio-proxy`.
+ * 2. `isSafePublicAudioUrl` bloquea direcciones privadas/internas (protección SSRF),
+ *    tanto en la URL original como en el destino final tras redirecciones.
+ * 3. `probeRemoteAudio` descarga únicamente los primeros 128 KB vía `Range: bytes=0-131071`
+ *    y parsea cabeceras binarias (MP3 CBR/VBR Xing/VBRI, WAV, FLAC, M4A/MP4 y OGG).
+ *    Si detecta una carátula ID3v2 mayor a 131 KB, salta exactamente al fin del tag;
+ *    si detecta un OGG o un M4A con átomo `moov` al final, pide los últimos 128 KB.
+ *
+ * Cuándo se usa:
+ * - Al pegar un enlace en `/admin → Canciones` (`POST /api/admin/probe-audio`).
+ * - Al guardar o sincronizar el catálogo (`POST /api/admin/songs/sync-durations`).
+ * - En la auto-curación verificada del reproductor (`POST /api/songs/duration`).
+ * - En el proxy *same-origin* (`GET/HEAD /api/audio-proxy`).
+ *
+ * Se mantiene como módulo puro sin dependencias externas para poder ejecutarse en
+ * Next.js/Vercel y probarse directamente con Node 22 en `scripts/unit-tests.mjs`.
  */
 
 export type NormalizedAudioUrl = {

@@ -45,7 +45,7 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 - Primer anuncio publicado: convocatoria abierta y honesta (sin presupuesto, licencia MIT) buscando 12 perfiles clave:
   - Diseñadores gráficos, diseñadores de interfaz (UI/UX), moderadores, artistas nuevos, mantenedores del proyecto, desarrolladores Frontend y Backend, equipo legal de derechos de autor, patrocinadores, usuarios beta, ingeniería de audio/sonido y curación musical/comunidad.
 - Formulario interactivo conectado a `POST /api/submissions` → `public.submissions` (`kind = 'talent'`), con preselección de rol y moderación en `/admin`.
-- Migración [`0006_talent_submissions.sql`](supabase/migrations/0006_talent_submissions.sql) aplicada en Supabase (`llhtwmbtpuzjuzijufnl`).
+- Migración [`0006_talent_submissions.sql`](supabase/migrations/0006_talent_submissions.sql) para almacenar postulaciones de talento en Supabase.
 
 ### Motor de temas reales por identidad, origen y vida cotidiana (`host_topics`)
 - Nuevo módulo [`src/lib/host-topics.ts`](src/lib/host-topics.ts) conectado tanto a intervenciones individuales ([`src/lib/segment.ts`](src/lib/segment.ts)) como a diálogos entre locutores ([`src/lib/dialogue.ts`](src/lib/dialogue.ts)) y al refresco de contexto ([`src/lib/local-context.ts`](src/lib/local-context.ts)).
@@ -78,7 +78,7 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 ## [2.1.0] — 2026-12-11
 
 ### Corrección de despliegue en Vercel
-- Se agregó [`vercel.json`](vercel.json) declarando `"framework": "nextjs"` para resolver el error `No entrypoint found in "/vercel/build"` que ocurría en el proyecto heredado `java-radio`.
+- Se agregó [`vercel.json`](vercel.json) declarando `"framework": "nextjs"` para resolver el error `No entrypoint found in "/vercel/build"` al migrar despliegues creados sobre la v1 estática (`server.js`).
 - Se ajustó [`next.config.ts`](next.config.ts) para activar `output: "standalone"` solo fuera de Vercel (Docker/local), evitando conflictos con el empaquetado nativo de Vercel.
 
 ### Rediseño completo de la interfaz (estilo iPod + tema día/noche)
@@ -93,7 +93,7 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 - Se crearon 4 retratos base en `public/hosts/` (`sari.svg`, `bry.svg`, `jai.svg`, `xander.svg`).
 
 ### Backend, Supabase y seguridad
-- Se aplicaron las migraciones `0001_init.sql` a `0005_covers_and_photos.sql` en el proyecto Supabase `llhtwmbtpuzjuzijufnl` (11 tablas con RLS activo, 3 buckets públicos `songs`, `voice_segments` y `media`, funciones RPC y tareas `pg_cron`).
+- Se completaron las migraciones `0001_init.sql` a `0005_covers_and_photos.sql` en Supabase (11 tablas con RLS activo, 3 buckets públicos `songs`, `voice_segments` y `media`, funciones RPC y tareas `pg_cron`).
 - Se corrigió una alerta de seguridad de Supabase (`SECURITY DEFINER` ejecutable por `anon`/`authenticated` en `public.refresh_artist_stats()`).
 - Se agregaron `songs.cover_url` y `hosts.photo_url`, el endpoint seguro [`POST /api/admin/upload-image`](src/app/api/admin/upload-image/route.ts) con validación por *magic bytes* (JPG/PNG/WebP, máx. 5 MB), y el conector opcional de navegador [`src/lib/supabase-browser.ts`](src/lib/supabase-browser.ts).
 - Se corrigió la resolución de bloque y patrocinador al elegir manualmente otro locutor (`resolveBlockForHost`) y se priorizó el género del locutor en la cola de reproducción.

@@ -10,9 +10,18 @@ export const maxDuration = 30;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * POST /api/songs/duration — Auto-curación segura de duración para canciones
- * externas (R2, Drive, Dropbox, etc.). Solo acepta `{ songId }`; el servidor
- * consulta y verifica el archivo directamente sin confiar en datos del cliente.
+ * Auto-curación verificada de duración (`POST /api/songs/duration`).
+ *
+ * Por qué no acepta `durationSec` enviado desde el navegador:
+ * - Cualquier cliente podría manipular el campo o enviar `NaN`/`Infinity` mientras el
+ *   archivo aún se descarga. En su lugar recibe únicamente `{ songId }` (UUID), lee la
+ *   URL real desde la base de datos y consulta las cabeceras binarias directamente desde
+ *   el servidor vía `probeRemoteAudio()`.
+ *
+ * Cuándo se ejecuta:
+ * - Al cargar la portada, el reproductor llama este endpoint para canciones externas
+ *   cuya duración guardada sigue en el valor por defecto (`<= 1` o `30` s), corrigiendo
+ *   la base de datos automáticamente para todos los oyentes siguientes.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return bad("Origen no permitido.", 403);

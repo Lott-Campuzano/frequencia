@@ -25,11 +25,13 @@ La Freqüencia combina intervenciones individuales (`/api/segment`) y conversaci
 
 ## 2. Modismos mexicanos, género y efectos vocales (`v2` vs `eleven_v3`)
 
-1. **Modismos y carrilla de compas (sin sonar a streamers):** los guiones usan español mexicano real (`güey` con diéresis, `ora`, `no mames`, `ash`, `neta`, `chale`) y carrilla burlona con género gramatical exacto (`pendejo`/`cabrón` para Xander, Jai y Bry; `pendeja`/`cabrona` para Sari), rematando anécdotas tristes o penosas con humor entre amigos. Se prohíbe la jerga de streamers (*chat, stream, clip, bro*) y los insultos secos o agresivos.
-2. **Efectos vocales reales con `ELEVENLABS_MODEL=eleven_v3` (opcional):**
-   - Si configuras `ELEVENLABS_MODEL=eleven_v3` en Vercel, el sistema activa automáticamente los **audio tags nativos** de ElevenLabs (`[scoffs]` para tronar la boca / incredulidad, `[sighs]` para fastidio y `[chuckles]`/`[snorts]`/`[laughs]` para risas burlonas reales) y ajusta `stability` automáticamente a los modos discretos de v3 (`0.0 / 0.5 / 1.0`).
-   - En el modelo por defecto (`eleven_multilingual_v2`), el sanitizador (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`) limpia automáticamente cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y usa ritmo hablado con `"Ash..."`, `"¡Ora!"` y `"No mames..."`.
-3. **Continuidad prosódica:** cada turno del diálogo manda `previous_text` y `next_text` a ElevenLabs para que la entonación responda con fluidez a lo que acaba de decir el otro compa.
+**Por qué diseñamos esta capa así:** al probar voces sintetizadas en español, descubrimos tres errores que rompían la ilusión de radio real: (1) escribir risas literales (`"jajaja"`, `"pfff"`, `"*cof*"`) hace que ElevenLabs las pronuncie como sílabas robóticas; (2) sin declarar explícitamente el género de cada personaje, el LLM llamaba a Sari con adjetivos masculinos; y (3) los insultos dichos en seco suenan agresivos, mientras que la carrilla amistosa solo funciona en contexto burlón.
+
+1. **Modismos y carrilla de compas (sin sonar a streamers):** los guiones usan español mexicano cotidiano (`güey` con diéresis para buena pronunciación TTS, `ora`, `no mames`, `ash`, `neta`, `chale`) y carrilla burlona con género gramatical exacto (`pendejo`/`cabrón` para Xander, Jai y Bry; `pendeja`/`cabrona` para Sari), rematando anécdotas tristes o penosas con humor entre amigos. Se prohíbe la jerga de streamers (*chat, stream, clip, bro*) y los insultos secos o agresivos.
+2. **Cuándo elegir `eleven_multilingual_v2` vs `eleven_v3`:**
+   - **`eleven_multilingual_v2` (por defecto):** ideal cuando quieres ajustar los 5 parámetros continuos (`stability`, `style`, `similarity_boost`, `speed`, `use_speaker_boost`). El sanitizador (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`) limpia cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y logra la expresividad mediante ritmo hablado (`"Ash..."`, `"¡Ora!"`, `"No mames..."`).
+   - **`eleven_v3` (activando `ELEVENLABS_MODEL=eleven_v3`):** ideal si quieres gestos vocales literales generados por el motor: el sistema habilita automáticamente los **audio tags nativos** (`[scoffs]` para tronar la boca / incredulidad, `[sighs]` para fastidio y `[chuckles]`/`[snorts]`/`[laughs]` para risas burlonas reales), ajusta `stability` automáticamente a los modos discretos que exige v3 (`0.0`, `0.5` o `1.0`) y omite los campos no soportados (`style`, `speed`, `use_speaker_boost`).
+3. **Continuidad prosódica:** cada turno del diálogo envía `previous_text` y `next_text` a ElevenLabs para que la entonación responda con naturalidad a la réplica anterior y siguiente.
 
 ---
 

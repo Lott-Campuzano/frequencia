@@ -1,10 +1,10 @@
 # Supabase — Esquema SQL y Edge Functions
 
-Aquí vive toda la infraestructura de base de datos, Storage, RLS, `pg_cron` y Edge Functions de **La Freqüencia** (proyecto `llhtwmbtpuzjuzijufnl`).
+Aquí vive toda la infraestructura de base de datos, Storage, Row Level Security (RLS), `pg_cron` y Edge Functions de **La Freqüencia**. Cualquier persona que haga *fork* o despliegue su propia instancia puede levantar exactamente el mismo backend ejecutando estas migraciones en orden dentro de su propio proyecto de Supabase.
 
 ## Migraciones SQL (ejecutar en orden)
 
-Todos los archivos son **idempotentes** (se pueden correr más de una vez sin perder datos):
+Todos los archivos son **idempotentes** (usan `if not exists` y bloques seguros para poder volver a correrse sin perder datos ni duplicar políticas):
 
 1. [`migrations/0001_init.sql`](migrations/0001_init.sql) — tablas base (`hosts`, `artists`, `songs`, `local_context`, `listening_sessions`, `artist_stats`, `voice_segments`, `sponsors`), seed de los 4 locutores, buckets `songs` y `voice_segments`, RPC `increment_song_plays` y jobs `pg_cron`.
 2. [`migrations/0002_hardening.sql`](migrations/0002_hardening.sql) — tabla `admin_audit`, función `refresh_artist_stats()`, endurecimiento de permisos `SECURITY DEFINER`, límites de buckets y limpiezas programadas.

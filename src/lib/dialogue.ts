@@ -1,3 +1,26 @@
+/**
+ * Orquestador de diálogos entre dos locutores (`rutina_libre` e `interrupcion_cambio`).
+ *
+ * Por qué existe:
+ * - En una radio automatizada, un monólogo aislado puede sentirse rígido. Un intercambio
+ *   corto entre dos personajes con turnos rápidos y contexto real (clima, temas por
+ *   identidad, dedicatorias y canción siguiente) hace que el corte suene a cabina real.
+ *
+ * Cómo funciona:
+ * 1. Reúne contexto verificado (nunca inventa artistas, noticias ni patrocinadores).
+ * 2. Pide un guion JSON estructurado por turnos a OpenAI (o LM Studio local; si no hay
+ *    claves, cae a un guion demo determinista para que cualquiera pruebe el repo sin costo).
+ * 3. Sanitiza cada turno y sintetiza las voces en ElevenLabs con concurrencia máxima de 2
+ *    (límite real del plan gratuito para evitar `HTTP 429`), pasando `previous_text` y
+ *    `next_text` para mantener la entonación natural entre réplicas.
+ * 4. Empalma todos los clips MP3 en un solo archivo mediante `stitchMp3` (sin `ffmpeg`)
+ *    y lo sube a Supabase Storage (o `public/voice/` en modo local).
+ *
+ * Cuándo se ejecuta:
+ * - Automáticamente cada 3 canciones desde el reproductor (`POST /api/dialogue`).
+ * - Al cambiar de locutor manualmente (`mode: "interrupcion_cambio"`).
+ * - Al probar locutores manualmente desde `/admin → Locutores IA`.
+ */
 import { randomUUID } from "node:crypto";
 import {
   extractApiError,

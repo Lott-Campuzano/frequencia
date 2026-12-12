@@ -40,9 +40,9 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 - **Reproductor estilo iPod:** a la izquierda muestra la canción que suena, un espectrograma en tiempo real (Web Audio API), la barra de progreso y los controles; a la derecha muestra la carátula (real o autogenerada) y la fotografía del locutor cuando está hablando.
 - **Lista de canciones y locutores:** debajo del reproductor puedes elegir la siguiente canción directamente o cambiar de locutor al vuelo.
 - **Reproducción y duración automática universal:** acepta archivos locales o enlaces externos de **Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, Supabase Storage, S3** y cualquier URL directa. Normaliza enlaces compartidos automáticamente, sirve audio mediante proxy *same-origin* seguro (`/api/audio-proxy`) cuando falta CORS, precarga y detecta la duración real leyendo cabeceras binarias vía **HTTP Range** (MP3 CBR/VBR incluso con carátulas ID3v2 grandes, WAV, FLAC, M4A/MP4 y OGG), auto-cura duraciones al reproducir y ofrece sincronización masiva en 1 clic desde `/admin`.
-- **Locutores con charla natural de compas mexicanos:** guiones individuales y diálogos de dos voces con **género gramatical explícito** (Sari en femenino; Xander, Jai y Bry en masculino), carrilla ligera y burlona sin sonar a streamers, sin risas escritas robóticas (`sanitizeSpokenText`) y con continuidad de entonación entre turnos (`previous_text`/`next_text`).
+- **Locutores con charla natural de compas mexicanos:** guiones individuales y diálogos de dos voces con **género gramatical explícito** (Sari en femenino; Xander, Jai y Bry en masculino), modismos mexicanos reales (`güey`, `ora`, `no mames`, carrilla burlona sin sonar a streamers), limpieza de risas robóticas (`sanitizeSpokenText`), continuidad de entonación (`previous_text`/`next_text`) y **soporte automático de audio tags vocales en `eleven_v3`** (`[scoffs]`, `[sighs]`, `[chuckles]`, `[laughs]`).
 - **Control total de voces ElevenLabs en `/admin`:** cada locutor tiene los **5 parámetros editables** (`stability`, `style_exaggeration`, `similarity_boost`, `speed` y `use_speaker_boost`), **3 presets de 1 clic** (*Compas natural*, *Tranquilo / nocturno*, *Más energía*) y sincronización inmediata tanto en segmentos solos como en diálogos.
-- **Diagnóstico en vivo 1-clic (`/admin → Locutores IA`):** botón **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) que valida OpenAI, síntesis TTS real de las 4 voces en ElevenLabs, subida de MP3 a Supabase Storage (con reproductor de prueba) y estado/CORS de las canciones en Cloudflare R2.
+- **Diagnóstico en vivo 1-clic (`/admin → Locutores IA`):** botón **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) que valida OpenAI, síntesis TTS real de las 4 voces en ElevenLabs, subida de MP3 a Supabase Storage (con reproductor de prueba) y estado/CORS de las canciones externas.
 - **Color de acento dinámico por locutor:** toda la web cambia su color de resalte según el locutor seleccionado (**Sari:** rojo carmesí · **Bry:** verde botánico · **Jai:** azul cobalto · **Xander:** vino tinto).
 - **Tema claro y oscuro automático:** cambia según la hora del día (claro de día, oscuro de noche) con botón manual en la barra superior.
 - **Temas reales por identidad y lugar de origen (`host_topics`):** cada locutor recibe noticias y tendencias reales alineadas a sus intereses y bocetos (Google News RSS, Reddit, Fandom, Jikan anime, iNaturalist flora/fauna en Edomex, Wikipedia ES, Open-Meteo por pueblo y OpenStreetMap / Google Maps Places opcional), con rotación sin repetir.
@@ -57,11 +57,11 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript y Tailwind CSS. Titulares en **Times New Roman** y texto normal en **Inter / Helvetica**.
 - **Audio y enlaces externos:** dos elementos `<audio>` (decks A/B sincronizados) conectados por **Web Audio API** para *crossfade* y `AnalyserNode` para el espectrograma en vivo, más el proxy seguro [`/api/audio-proxy`](src/app/api/audio-proxy/route.ts) y el parser binario [`src/lib/audio-meta.ts`](src/lib/audio-meta.ts) con protección SSRF.
 - **Base de datos y almacenamiento:** **Supabase** (12 tablas PostgreSQL con RLS activo, Storage subiendo `Buffer` binario para audio e imágenes y Edge Functions con `pg_cron`). Si no hay claves configuradas, arranca en modo demo local con `.data/db.json` y audios WAV generados en build.
-- **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (`http://localhost:1234/v1`) para los guiones con datos reales, más cliente HTTP dedicado de **ElevenLabs** ([`src/lib/elevenlabs.ts`](src/lib/elevenlabs.ts)) con reintentos ante `429`/`5xx`, concurrencia controlada para plan Free y empalme MP3 sin `ffmpeg` ([`src/lib/audio-stitch.ts`](src/lib/audio-stitch.ts)).
+- **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (`http://localhost:1234/v1`) para los guiones con datos reales, más cliente HTTP dedicado de **ElevenLabs** ([`src/lib/elevenlabs.ts`](src/lib/elevenlabs.ts)) con reintentos ante `429`/`5xx`, concurrencia controlada para plan Free, soporte `v2`/`v3`/`v4` y empalme MP3 sin `ffmpeg` ([`src/lib/audio-stitch.ts`](src/lib/audio-stitch.ts)).
 - **Contexto local y temas por locutor (gratis sin API key):** Open-Meteo (clima por pueblo de origen), Google News RSS, Reddit JSON público, Fandom MediaWiki API, Jikan (estrenos de anime para Jai y Sari), iNaturalist (flora/fauna en Edomex para Bry), Wikipedia ES y OpenStreetMap Overpass (con soporte opcional para `GOOGLE_MAPS_API_KEY`).
 - **Despliegue:** listo para **Vercel** (`vercel.json`) y para **Docker / Docker Compose** detrás de **Tailscale Serve / Funnel**.
 
-Detalles técnicos completos en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+La arquitectura completa —incluyendo el **porqué** detrás de cada decisión técnica— está documentada en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ---
 
@@ -75,16 +75,16 @@ pnpm audio:demo
 pnpm dev
 ```
 
-Abre `http://localhost:3000`. La estación funciona con el catálogo local en `.data/db.json` y audios de prueba.
+Abre `http://localhost:3000`. La estación funciona con el catálogo local en `.data/db.json` y audios de prueba, para que cualquiera pueda explorar o contribuir al código sin crear cuentas externas.
 
 ### 2. Con Supabase y claves reales
 
 Copia [`.env.example`](.env.example) a `.env.local` (o agrégalas en Vercel):
 
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (y opcionalmente `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
 - `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` para el panel `/admin`
 - `OPENAI_API_KEY` (o `LOCAL_LLM_URL` + `LOCAL_LLM_MODEL` para LM Studio)
-- `ELEVENLABS_API_KEY` para voces reales (los Voice IDs y parámetros se ajustan desde `/admin → Locutores`)
+- `ELEVENLABS_API_KEY` para voces reales (y opcionalmente `ELEVENLABS_MODEL=eleven_v3` para activar audio tags vocales como `[scoffs]` y `[chuckles]`; los Voice IDs y parámetros se ajustan desde `/admin → Locutores`)
 - `GOOGLE_MAPS_API_KEY` *(opcional: si no se define, usa OpenStreetMap gratis)*
 
 Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0007_host_topics.sql`).

@@ -1,11 +1,11 @@
 # Música externa: Cloudflare R2, Google Drive, Dropbox y detección automática de duración
 
-La Freqüencia reproduce música desde **Cloudflare R2** (recomendado para producción por $0 de egress), **Supabase Storage**, **Google Drive**, **Dropbox**, **OneDrive / SharePoint**, **GitHub**, **Amazon S3**, **Internet Archive** o cualquier URL pública directa de audio.
+**Por qué separar la música de la base de datos:** el plan gratuito de Supabase Storage incluye 1 GB y cobra/limita *egress* cuando varios oyentes escuchan al mismo tiempo. Para una radio comunitaria u Open Source sin presupuesto, conviene alojar los MP3 en **Cloudflare R2** (sin costo de *egress*, recomendado para producción) o, para pruebas rápidas, en **Google Drive**, **Dropbox**, **OneDrive / SharePoint**, **GitHub**, **Amazon S3**, **Internet Archive** o cualquier URL pública directa.
 
-Desde **`v2.4.0`**, el sistema incluye:
-1. **Normalización automática de enlaces compartidos** (`src/lib/audio-meta.ts`).
-2. **Proxy *same-origin* seguro (`/api/audio-proxy?songId=<uuid>`)** con soporte `Range`/`206` y protección SSRF, que evita fallos de CORS incluso si tu bucket R2 aún no tiene política CORS o si el archivo vive en Google Drive / Dropbox.
-3. **Detección y precarga automática de duración** leyendo cabeceras binarias vía **HTTP Range** (sin bajar el archivo completo): soporta **MP3 CBR/VBR** (incluso con carátulas **ID3v2 grandes >131 KB**), **WAV**, **FLAC**, **M4A/MP4** y **OGG (Vorbis/Opus)**.
+**Cómo y cuándo funciona el soporte universal (desde `v2.4.0`):**
+1. **Normalización automática de enlaces compartidos (`src/lib/audio-meta.ts`):** traduce enlaces de visualización de Drive, Dropbox, OneDrive y GitHub a descargas directas al pegar la URL en `/admin → Canciones` o al pasar por el proxy.
+2. **Proxy *same-origin* seguro (`/api/audio-proxy?songId=<uuid>`):** resuelve bloqueos de CORS cuando el reproductor conecta `<audio crossOrigin="anonymous">` al espectrograma Web Audio, preservando `Range`/`206` y validando contra SSRF (solo reproduce UUIDs registrados en la DB).
+3. **Detección y precarga automática de duración sin `ffmpeg`:** en vez de bajar 10 MB por canción, pide solo los primeros 128 KB vía **HTTP Range** y lee las cabeceras binarias de **MP3 CBR/VBR** (saltando carátulas **ID3v2 grandes >131 KB**), **WAV**, **FLAC**, **M4A/MP4** y **OGG (Vorbis/Opus)**. Se ejecuta al registrar una canción, al sincronizar en lote en `/admin` y al cargar la portada (`POST /api/songs/duration`).
 
 ---
 

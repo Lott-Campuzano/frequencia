@@ -52,7 +52,7 @@ Components o route handlers, y la service role solo existe en el servidor.
 
 ### Probar APIs y diálogos de dos voces
 
-1. Entra a `/admin → Locutores IA` y pulsa **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) para verificar OpenAI, las 4 voces en ElevenLabs, subida a Supabase Storage y tus canciones en R2.
+1. Entra a `/admin → Locutores IA` y pulsa **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) para verificar OpenAI, las 4 voces en ElevenLabs, la subida a Supabase Storage y el estado de las canciones externas.
 2. Prueba `rutina_libre` e `interrupcion_cambio` después de cualquier ajuste en `/admin → Locutores`.
 3. Si editas prompts globales en `src/lib/dialogue-prompt.ts` o `src/lib/radio.ts`, corre `pnpm test:unit` antes de abrir PR.
 
@@ -61,7 +61,7 @@ Components o route handlers, y la service role solo existe en el servidor.
 1. `/admin → Dedicatorias`.
 2. Elige pendiente, leído, archivado o borrar.
 3. El siguiente pendiente se intenta leer en el corte de voz. Solo pasa a leído
-   cuando el audio real se generó, para no perder mensajes en modo demo.
+   cuando el guion real (`live`) se generó, para no perder mensajes en modo demo.
 4. Revisa el contenido antes de dejarlo pendiente: se lee tal cual en la
    estación.
 
@@ -77,7 +77,7 @@ Components o route handlers, y la service role solo existe en el servidor.
 
 1. `/admin → Contexto local → Actualizar contexto`.
 2. En producción, el cron de Supabase lo hace cada 2 horas.
-3. Si Open-Meteo o el RSS fallan, se conserva el último valor válido.
+3. Si Open-Meteo o el RSS fallan, se conserva el último valor válido (nunca se inventan clima ni noticias).
 
 ### Recalcular métricas
 
@@ -92,7 +92,7 @@ También corre cada 15 minutos por `pg_cron`.
 
 - `ADMIN_PASSWORD` debe tener 8+ caracteres.
 - `ADMIN_SESSION_SECRET` firma la cookie. Si lo cambias, todas las sesiones se
-  invalidan (la gente tiene que volver a entrar).
+  invalidan (quienes administran deben volver a entrar).
 - En producción la cookie es `__Host-fq_admin`, `Secure`, `HttpOnly`,
   `SameSite=Lax`.
 - El login tiene límite de 8 intentos cada 10 minutos por IP. Si reinicias el
@@ -102,9 +102,9 @@ También corre cada 15 minutos por `pg_cron`.
 
 1. Cambia la variable en Vercel (o en `.env`).
 2. Redeploy / reinicia.
-3. Verifica login y envío de correo.
+3. Verifica login, envío de correo y **"Probar APIs en vivo"** en `/admin → Locutores IA`.
 4. Si rotas la service role de Supabase, actualiza también el secreto de Vault
-   (`service_role_key`) para el cron.
+   (`service_role_key`) para que el cron siga funcionando.
 
 ### Respaldos
 
@@ -121,18 +121,21 @@ También corre cada 15 minutos por `pg_cron`.
 
 Se ejecutan **en orden** en el SQL Editor de Supabase:
 
-1. `0001_init.sql` — tablas, buckets, función de plays, cron de contexto.
-2. `0002_hardening.sql` — auditoría, `refresh_artist_stats`, límites de storage.
-3. `0003_submissions.sql` — tabla `submissions`, índices y retención de 24 meses.
-4. `0004_messages.sql` — tabla `messages` para dedicatorias, índices y RLS.
+1. `0001_init.sql` — tablas base, buckets `songs`/`voice_segments`, función `increment_song_plays` y cron de contexto.
+2. `0002_hardening.sql` — tabla `admin_audit`, `refresh_artist_stats()`, límites de storage y endurecimiento de permisos.
+3. `0003_submissions.sql` — tabla `submissions` (`/participa` y `/patrocinios`), índices y retención de 24 meses.
+4. `0004_messages.sql` — tabla `messages` para dedicatorias de portada, índices y RLS.
+5. `0005_covers_and_photos.sql` — `songs.cover_url`, `hosts.photo_url`, bucket `media` (JPG/PNG/WebP hasta 5 MB) y revocación de RPCs para `anon`/`authenticated`.
+6. `0006_talent_submissions.sql` — amplía `submissions.kind` para postulaciones de talento (`'talent'`) desde `/anuncios`.
+7. `0007_host_topics.sql` — tabla `host_topics` con temas reales por identidad y origen de los 4 locutores, rotación sin repetir y limpieza programada.
 
 Todas son idempotentes. Si agregas una migración nueva:
 
-- Nómbrala `0005_...sql`.
+- Nómbrala `0008_...sql` (nunca edites una migración ya aplicada).
 - Usa `create table if not exists`, `create index if not exists` y
   `do $$ ... exception ... $$` para los cron.
 - Nunca borres datos sin respaldo.
-- Documenta el cambio en este archivo y en `SUPABASE-SETUP.md`.
+- Documenta el cambio en este archivo, en `supabase/README.md` y en `SUPABASE-SETUP.md`.
 
 ### Cambiar el esquema
 

@@ -1,72 +1,62 @@
 # Configurar Supabase para La Freqüencia
 
-Proyecto obligatorio: **`llhtwmbtpuzjuzijufnl`**
-Región: `us-east-2` · URL: `https://llhtwmbtpuzjuzijufnl.supabase.co`
+La Freqüencia arranca sin base de datos externa (usa `.data/db.json` en disco para que cualquiera pueda clonarla y probarla al instante), pero si quieres desplegar tu propia instancia en producción con historial persistente, Storage, tareas programadas (`pg_cron`), métricas compartidas y formularios reales, el backend vive en **Supabase**.
 
-La app funciona sin Supabase (store local en `.data/db.json`), pero la versión
-"de verdad" —con cron, Storage, Edge Functions y métricas compartidas— vive en
-este proyecto. Nada de esto toca otro proyecto.
-
-> **Estado actual (`v2.4.0`):** las **7 migraciones** (`0001_init.sql` a `0007_host_topics.sql`)
-> **ya fueron aplicadas** en `llhtwmbtpuzjuzijufnl` (**12 tablas con RLS activo**, 3 buckets
-> de Storage y permisos de funciones RPC verificados sin alertas de seguridad).
+Esta guía sirve para levantar **tu propio proyecto de Supabase** desde cero.
 
 ---
 
-## 1. Configuración y migraciones
+## 1. Crear el proyecto y correr las 7 migraciones
 
-1. Entra a <https://supabase.com/dashboard/project/llhtwmbtpuzjuzijufnl>.
-2. **Project Settings → API**:
-   - Copia la **service_role / secret key** y pégala en `SUPABASE_SERVICE_ROLE_KEY`
-     en Vercel (o en `.env` si usas Docker). **Nunca** la pongas en `NEXT_PUBLIC_*`
-     ni la subas al repositorio.
-   - Opcionalmente, copia la **anon / publishable key** en `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-     si quieres usar el conector de navegador (`src/lib/supabase-browser.ts`).
-3. Si alguna vez clonas el proyecto hacia una base Supabase nueva, ejecuta en el **SQL Editor**, en orden:
-   - `supabase/migrations/0001_init.sql`
-   - `supabase/migrations/0002_hardening.sql`
-   - `supabase/migrations/0003_submissions.sql`
-   - `supabase/migrations/0004_messages.sql`
-   - `supabase/migrations/0005_covers_and_photos.sql`
-   - `supabase/migrations/0006_talent_submissions.sql`
-   - `supabase/migrations/0007_host_topics.sql`
+1. Crea un proyecto gratuito en <https://supabase.com/dashboard>.
+2. En **Project Settings → API**, anota dos valores (los necesitarás en `.env.local`, Docker o Vercel):
+   - **Project URL:** `https://<PROJECT_REF>.supabase.co` → `SUPABASE_URL`.
+   - **service_role / secret key:** → `SUPABASE_SERVICE_ROLE_KEY`. **Nunca** la pongas en una variable `NEXT_PUBLIC_*` ni la subas a Git.
+   - *(Opcional)* **anon / publishable key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, solo si activas el conector de navegador ([`src/lib/supabase-browser.ts`](../src/lib/supabase-browser.ts)).
+3. Abre el **SQL Editor** y ejecuta las 7 migraciones **en orden**:
+   1. `supabase/migrations/0001_init.sql` — tablas base, semillas de locutores, buckets `songs` y `voice_segments`, RPC `increment_song_plays` y `pg_cron`.
+   2. `supabase/migrations/0002_hardening.sql` — bitácora `admin_audit`, `refresh_artist_stats()` y endurecimiento de permisos `SECURITY DEFINER`.
+   3. `supabase/migrations/0003_submissions.sql` — tabla `submissions` (`/participa` y `/patrocinios`) y retención automática de 24 meses.
+   4. `supabase/migrations/0004_messages.sql` — buzón de dedicatorias (`messages`).
+   5. `supabase/migrations/0005_covers_and_photos.sql` — `songs.cover_url`, `hosts.photo_url`, bucket `media` (JPG/PNG/WebP hasta 5 MB) y revocación de `anon`/`authenticated` en RPCs sensibles.
+   6. `supabase/migrations/0006_talent_submissions.sql` — soporte `kind = 'talent'` en `submissions` para `/anuncios`.
+   7. `supabase/migrations/0007_host_topics.sql` — tabla `host_topics` con temas reales por identidad y origen de cada locutor.
 
 Todos los scripts son idempotentes: se pueden correr más de una vez sin romper datos.
 
-Resumen de tablas y almacenamiento creados:
+Resumen de las **12 tablas con RLS activo**:
 
-| Tabla | Para qué |
+| Tabla | Para qué existe |
 | --- | --- |
 | `hosts` | Los 4 locutores, personalidad, Voice ID, `voice_settings` (5 parámetros JSONB) y `photo_url` |
-| `artists` | Artistas locales (`bio_short` obligatoria para intervenciones con voz) |
-| `songs` | Catálogo, `file_url`, `cover_url`, `duration_sec` y `plays_count` |
-| `local_context` | Clima + noticia local verificados (histórico) |
-| `listening_sessions` | Heartbeats de oyentes (privado) |
-| `artist_stats` | Agregados de plays, oyentes y retención |
-| `voice_segments` | Guiones y audios generados (privado) |
-| `sponsors` | Patrocinios por bloque |
-| `admin_audit` | Auditoría del panel (migración `0002`) |
-| `submissions` | Solicitudes de artistas, patrocinios y talento `/anuncios` (migraciones `0003` + `0006`) |
-| `messages` | Dedicatorias de oyentes (migración `0004`) |
-| `host_topics` | Temas reales por identidad y lugar de origen de cada locutor (migración `0007`) |
+| `artists` | Catálogo de artistas independientes (`bio_short` obligatoria para evitar datos inventados en cortes de voz) |
+| `songs` | Catálogo de canciones, `file_url`, `cover_url`, `duration_sec` y `plays_count` |
+| `local_context` | Clima y titular regional verificados (histórico) |
+| `listening_sessions` | Heartbeats de oyentes activos (privado) |
+| `artist_stats` | Plays, oyentes promedio y retención recalculados periódicamente |
+| `voice_segments` | Historial de guiones y audios generados (privado) |
+| `sponsors` | Patrocinios activos por bloque horario |
+| `admin_audit` | Bitácora de cambios hechos desde `/admin` (`0002`) |
+| `submissions` | Solicitudes de `/participa`, `/patrocinios` y `/anuncios` (`0003` + `0006`) |
+| `messages` | Dedicatorias enviadas desde la portada (`0004`) |
+| `host_topics` | Temas reales por identidad y lugar de origen de cada locutor (`0007`) |
 
-Buckets públicos de Storage (escritura solo desde servidor con `service_role` usando `Buffer`):
-- `songs` (audio hasta 40 MB)
-- `voice_segments` (MP3 de voz hasta 10 MB)
-- `media` (carátulas y fotos de locutores en JPG/PNG/WebP hasta 5 MB, migración `0005`)
+Buckets públicos de Storage (**por qué se sube con `Buffer` desde el servidor:** en Node 22 + Vercel, pasar `Blob` al SDK de Storage provocaba fallos silenciosos; además así solo el servidor escribe y el navegador nunca tiene credenciales de escritura):
+- `songs` — audios MP3/WAV/M4A/OGG/FLAC/AAC (hasta 40 MB).
+- `voice_segments` — clips MP3 generados por ElevenLabs (hasta 10 MB).
+- `media` — carátulas y retratos en JPG/PNG/WebP (hasta 5 MB; se rechaza SVG para prevenir XSS).
 
-También quedan creadas las funciones RPC `increment_song_plays(uuid)` y `refresh_artist_stats()` (revocadas de `anon`/`authenticated`, solo `service_role`) y los jobs de `pg_cron`.
+También quedan creadas las funciones RPC `increment_song_plays(uuid)` y `refresh_artist_stats()` (revocadas de `public`, `anon` y `authenticated`; solo `service_role` puede ejecutarlas) y los jobs de `pg_cron`.
 
 ---
 
-## 2. Secretos de Vault para el cron
+## 2. Secretos de Vault para los jobs de `pg_cron`
 
-`0001_init.sql` programa `update_local_context` cada 2 horas usando `pg_net`.
-Antes (o después) de ejecutarlo, guarda estos dos secretos en Vault:
+**Por qué hace falta:** `0001_init.sql` programa `update_local_context` cada 2 horas usando `pg_net`. Para llamar a tu Edge Function sin exponer credenciales en el código SQL, guarda estos dos secretos en Supabase Vault:
 
 ```sql
 select vault.create_secret(
-  'https://llhtwmbtpuzjuzijufnl.supabase.co',
+  'https://<PROJECT_REF>.supabase.co',
   'project_url',
   'URL del proyecto para pg_cron'
 );
@@ -78,8 +68,7 @@ select vault.create_secret(
 );
 ```
 
-Si los secretos no existen, el job igual se ejecuta pero recibe 401; no rompe
-nada. Puedes verificarlo con:
+Si todavía no configuras Vault, la app sigue funcionando normalmente (el cron recibirá `401` sin romper la radio y puedes refrescar el contexto manualmente desde `/admin → Contexto local`). Para revisar el estado del cron:
 
 ```sql
 select jobid, jobname, schedule, active from cron.job;
@@ -91,13 +80,15 @@ limit 10;
 
 ---
 
-## 3. Desplegar las Edge Functions
+## 3. Desplegar las Edge Functions (opcional)
 
-Requisitos: [Supabase CLI](https://supabase.com/docs/guides/cli) y login.
+**Cuándo necesitas desplegarlas:** si quieres que el clima y las noticias locales se actualicen solos cada 2 horas desde `pg_cron`, o si vas a consumir la cola desde otro cliente fuera de Next.js. La app de Next.js también puede refrescar contexto y generar segmentos desde sus propias rutas `/api/*`.
+
+Requisitos: [Supabase CLI](https://supabase.com/docs/guides/cli) con sesión iniciada.
 
 ```bash
 supabase login
-supabase link --project-ref llhtwmbtpuzjuzijufnl
+supabase link --project-ref <PROJECT_REF>
 
 # Funciones públicas de lectura
 supabase functions deploy get_now_playing --no-verify-jwt
@@ -108,10 +99,7 @@ supabase functions deploy update_local_context --no-verify-jwt
 supabase functions deploy generate_host_segment --no-verify-jwt
 ```
 
-`--no-verify-jwt` desactiva la verificación automática de Supabase para que
-funcione tanto con JWT clásico como con las nuevas secret keys. Las funciones
-de escritura **igual** exigen `Authorization: Bearer <SERVICE_ROLE_KEY>` en su
-primera línea; sin eso responden 401.
+**Por qué usamos `--no-verify-jwt`:** para ser compatibles tanto con llaves JWT clásicas como con las nuevas *secret keys* (`sb_secret_...`) de Supabase. Las funciones de escritura validan explícitamente `Authorization: Bearer <SERVICE_ROLE_KEY>` en su primera línea y responden `401` si falta.
 
 Configura los secretos de las funciones:
 
@@ -126,49 +114,41 @@ supabase secrets set \
 supabase secrets set OPEN_METEO_URL=... NEWS_RSS_URL=...
 ```
 
-`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase
-automáticamente en cada función.
+`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` los inyecta Supabase automáticamente en cada función.
 
 ### Probar a mano
 
 ```bash
-curl -s https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/get_now_playing
+curl -s https://<PROJECT_REF>.supabase.co/functions/v1/get_now_playing
 
-curl -s "https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/get_queue?host=jai"
+curl -s "https://<PROJECT_REF>.supabase.co/functions/v1/get_queue?host=jai"
 
 curl -s -X POST \
   -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
   -H "Content-Type: application/json" \
   -d '{"hostId":"sari"}' \
-  https://llhtwmbtpuzjuzijufnl.supabase.co/functions/v1/update_local_context
+  https://<PROJECT_REF>.supabase.co/functions/v1/update_local_context
 ```
 
-`generate_host_segment` devuelve **409** con `code: "MISSING_BIO"` si el
-artista elegido no tiene `bio_short`. Eso es intencional: es mejor no generar
-voz que inventar una biografía.
+`generate_host_segment` devuelve **409** con `code: "MISSING_BIO"` si el artista elegido no tiene `bio_short`. Es intencional: es preferible saltar el corte de voz antes que inventar una biografía.
 
 ---
 
 ## 4. Conectar la app Next.js
 
-En `.env.local` (o `.env` para Docker):
+En `.env.local` (desarrollo), `.env` (Docker) o en las variables de entorno de tu plataforma de despliegue:
 
 ```env
-SUPABASE_URL=https://llhtwmbtpuzjuzijufnl.supabase.co
+SUPABASE_URL=https://<PROJECT_REF>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=eyJ...   # o sb_secret_...
 SUPABASE_VOICE_BUCKET=voice_segments
 SUPABASE_MUSIC_BUCKET=songs
+SUPABASE_MEDIA_BUCKET=media
 ```
 
-Reinicia `pnpm dev`. La etiqueta del reproductor y del admin debe cambiar de
-`Local` a `Supabase`. Si sigue en `Local`, revisa que ambas variables existan
-y que no tengan espacios ni comillas.
+Reinicia `pnpm dev`. La etiqueta del reproductor y del panel `/admin` cambiará de `Local` a `Supabase`. Si sigue mostrando `Local`, verifica que ambas variables existan y no tengan espacios o comillas sobrantes.
 
-La app **no** habla con Supabase desde el navegador. Todo pasa por:
-
-- Server Components (`/`, `/artistas`) → `src/lib/repo.ts`
-- Route handlers (`/api/*`)
-- `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor
+Por seguridad, la app **no** escribe en Supabase desde el navegador: todo pasa por Server Components (`/`, `/artistas`) y route handlers (`/api/*`) a través de `src/lib/repo.ts`, manteniendo `SUPABASE_SERVICE_ROLE_KEY` solo en el servidor.
 
 ---
 

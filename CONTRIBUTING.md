@@ -45,30 +45,33 @@ Buscamos que cada archivo tenga una responsabilidad clara para que no dé miedo 
    pnpm typecheck
    pnpm build
    ```
-3. Si corres el servidor en local (`pnpm start`), pasa las pruebas rápidas:
+3. Si levantas el servidor en local (`pnpm start`), pasa también las pruebas de seguridad y carga:
    ```bash
    pnpm test:security
    pnpm test:load
    ```
-4. No subas archivos `.env`, claves API ni archivos `.wav` pesados al repo.
-5. Mantén los textos sencillos y humanos: sin relleno corporativo ni promesas que el código no cumpla.
+4. No subas archivos `.env`, claves API, IDs de proyectos privados ni archivos `.wav` pesados al repo.
+5. **Documenta pensando en quien leerá esto en 6 meses:** en módulos complejos o fixes no obvios, explica brevemente el **porqué** (qué fallaba o qué restricción existe), el **cómo** y el **cuándo** aplica. Evita relleno corporativo y comentarios obvios que solo repiten la sintaxis.
 
 ---
 
-## 4. Trazabilidad con Git Notes
+## 4. Trazabilidad abierta con `git notes`
 
-Usamos **`git notes`** (una función nativa de Git) para guardar resúmenes técnicos extra pegados a los commits sin ensuciar el historial ni depender de servicios de pago.
+Usamos **`git notes`** (una función nativa de Git) para documentar la historia técnica real detrás de cada commit importante sin ensuciar el mensaje corto del commit ni depender de servicios externos.
 
-Para ver las notas en tu copia local:
+Para descargar y leer las notas en tu copia local:
 
 ```bash
 git fetch origin refs/notes/*:refs/notes/*
-git log --show-notes -n 10
+git log --show-notes -n 15
 ```
 
-Para agregar una nota a tu último commit:
+Cuando agregues una nota a un commit, escríbela para la comunidad respondiendo cuatro preguntas sencillas: **qué problema ocurría**, **por qué se resolvió así**, **cómo funciona el cambio** y **cuándo aplica / cómo verificarlo**:
 
 ```bash
-git notes add -m "Resumen técnico del cambio y pruebas realizadas"
+git notes add -m "Problema: ...
+Por qué: ...
+Cómo funciona: ...
+Verificación: ..."
 git push origin refs/notes/commits
 ```

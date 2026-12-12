@@ -62,18 +62,34 @@ Para lograr transiciones suaves (*crossfade*), duración exacta en cualquier enl
 
 ---
 
-## 4. Esquema de base de datos en Supabase (`llhtwmbtpuzjuzijufnl`)
+## 4. Por qué tomamos estas decisiones de arquitectura
 
-Migraciones aplicadas: `0001_init.sql` a `0007_host_topics.sql` (**12 tablas con RLS activo**):
+Si llegas a contribuir al repositorio, este resumen explica **qué problemas reales aparecieron** y **por qué** el código está hecho de esta manera:
+
+| Problema real detectado | Por qué se resolvió así | Dónde vive y cuándo aplica |
+| --- | --- | --- |
+| **CORS en Cloudflare R2 y enlaces compartidos de Drive/Dropbox** bloqueaban `<audio crossOrigin="anonymous">` y el espectrograma Web Audio. | Creamos un proxy *same-origin* que **solo acepta `songId` (UUID)** registrado en DB (evitando SSRF), normaliza enlaces compartidos y preserva `Range`/`206` y `Content-Type`. | [`src/app/api/audio-proxy/route.ts`](../src/app/api/audio-proxy/route.ts) y [`src/lib/audio-meta.ts`](../src/lib/audio-meta.ts). |
+| **Canciones externas marcaban `0:30` fijo** y Vercel no incluye `ffmpeg`. | Un parser binario puro lee únicamente los primeros 128 KB vía `HTTP Range` (salta carátulas ID3v2 >131 KB o lee los últimos 128 KB en OGG/M4A). Así se detecta la duración real sin bajar archivos completos. | [`src/lib/audio-meta.ts`](../src/lib/audio-meta.ts), `/api/admin/probe-audio` y `/api/songs/duration`. |
+| **Barra de progreso congelada en la primera canción** al alternar decks A/B. | Antes los listeners estaban amarrados solo al deck A; ahora ambos decks A y B escuchan permanentemente `loadedmetadata`, `durationchange`, `timeupdate` y `ended`, filtrando por `activeRef.current === which`. | [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts). |
+| **Fallos silenciosos al subir MP3 de ElevenLabs en Node 22 / Vercel** y errores `HTTP 429` en plan Free. | Migramos Storage de `Blob` a Node `Buffer`, bajamos la concurrencia de ElevenLabs de `4 → 2` y agregamos reintento automático `429`/`5xx` + prioridad de Voice IDs de Supabase sobre placeholders en `.env`. | [`src/lib/storage.ts`](../src/lib/storage.ts), [`src/lib/elevenlabs.ts`](../src/lib/elevenlabs.ts) y [`src/lib/dialogue.ts`](../src/lib/dialogue.ts). |
+| **Risas robóticas (`jajaja`, `*cof*`), errores de género con Sari y diferencias `v2` vs `v3`.** | Declaramos `gender` explícito por personaje, limpiamos onomatopeyas robóticas en `sanitizeSpokenText` y habilitamos audio tags nativos (`[scoffs]`, `[sighs]`, `[chuckles]`) automáticamente cuando se usa `ELEVENLABS_MODEL=eleven_v3` (con ajuste discreto de `stability`). | [`src/lib/dialogue-prompt.ts`](../src/lib/dialogue-prompt.ts), [`src/lib/elevenlabs.ts`](../src/lib/elevenlabs.ts) y [`src/lib/locutors.ts`](../src/lib/locutors.ts). |
+| **Cero invención de datos sobre artistas independientes.** | Si un artista no tiene `bio_short` real escrita en la base de datos, el servidor devuelve `409 MISSING_BIO` y el reproductor salta el corte de voz directo a la música. | [`src/lib/segment.ts`](../src/lib/segment.ts) y [`src/app/api/segment/route.ts`](../src/app/api/segment/route.ts). |
+| **Cualquiera debe poder correr el repo sin cuentas ni API keys.** | `src/lib/repo.ts` y `src/lib/storage.ts` encapsulan la frontera entre Supabase y el modo local (`.data/db.json` + WAVs generados en build), y la IA cae de OpenAI → LM Studio → guion demo determinista. | [`src/lib/repo.ts`](../src/lib/repo.ts) y [`src/lib/ai.ts`](../src/lib/ai.ts). |
+
+---
+
+## 5. Esquema de base de datos en Supabase
+
+Las migraciones `0001_init.sql` a `0007_host_topics.sql` crean **12 tablas con RLS activo** (ver guía paso a paso en [`SUPABASE-SETUP.md`](./SUPABASE-SETUP.md)):
 
 | Tabla | RLS | Quién lee | Quién escribe | Para qué sirve |
 | --- | --- | --- | --- | --- |
 | `hosts` | Sí | Público | `service_role` | Los 4 locutores, personalidad, Voice ID, `voice_settings` (5 parámetros), horario y `photo_url` |
-| `artists` | Sí | Público (`is_active`) | `service_role` | Catálogo de artistas locales y `bio_short` |
+| `artists` | Sí | Público (`is_active`) | `service_role` | Catálogo de artistas independientes y `bio_short` |
 | `songs` | Sí | Público | `service_role` | Canciones, `file_url` (R2, Drive, Dropbox, Storage…), `cover_url`, `duration_sec` y `plays_count` |
-| `local_context` | Sí | Público | `service_role` | Clima (Open-Meteo) y noticia local (Google News RSS) |
+| `local_context` | Sí | Público | `service_role` | Clima (Open-Meteo) y titular local (Google News RSS) |
 | `sponsors` | Sí | Público (`is_active`) | `service_role` | Patrocinadores por bloque horario |
-| `artist_stats` | Sí | Público | `service_role` | Plays, oyentes y retención recalculados cada 15 min |
+| `artist_stats` | Sí | Público | `service_role` | Plays, oyentes promedio y retención recalculados cada 15 min |
 | `listening_sessions` | Sí | Solo servidor | `service_role` | Heartbeats de oyentes activos |
 | `voice_segments` | Sí | Solo servidor | `service_role` | Historial de guiones y audios de locutores |
 | `submissions` | Sí | Solo servidor | `service_role` | Formularios de `/participa`, `/patrocinios` y `/anuncios` (`kind = 'talent'`) |
@@ -88,14 +104,14 @@ Buckets de Supabase Storage (lectura pública, escritura solo por servidor con `
 
 ---
 
-## 5. Variables de entorno y conectores
+## 6. Variables de entorno y conectores
 
-1. **Vercel (`Project -> Settings -> Environment Variables`) y/o `.env` de Docker:**
+1. **En Vercel, `.env.local` o Docker (`.env`), copiando desde [`.env.example`](../.env.example):**
    - `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET`
-   - `SUPABASE_URL=https://llhtwmbtpuzjuzijufnl.supabase.co` y `SUPABASE_SERVICE_ROLE_KEY`
+   - `SUPABASE_URL=https://<PROJECT_REF>.supabase.co` y `SUPABASE_SERVICE_ROLE_KEY`
    - Opcional (navegador): `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - IA: `OPENAI_API_KEY` (o `LOCAL_LLM_URL`) y `ELEVENLABS_API_KEY` (los Voice IDs y parámetros se editan directo en `/admin → Locutores`)
+   - IA: `OPENAI_API_KEY` (o `LOCAL_LLM_URL`) y `ELEVENLABS_API_KEY` + `ELEVENLABS_MODEL` (`eleven_multilingual_v2` o `eleven_v3`)
    - Opcional (lugares): `GOOGLE_MAPS_API_KEY` (si falta, usa OpenStreetMap gratis)
    - Opcional (correos): `RESEND_API_KEY`, `SUBMISSIONS_EMAIL`, `SUBMISSIONS_FROM`
 2. **Música externa:** sube MP3 a Cloudflare R2, Google Drive (público), Dropbox o cualquier CDN y pega la URL en `/admin → Canciones`; el sistema normaliza el enlace y detecta la duración solo (guía en [`CLOUDFLARE-MUSICA.md`](./CLOUDFLARE-MUSICA.md)).
-3. **Verificación en vivo:** en `/admin → Locutores IA`, pulsa **"Probar APIs en vivo"** para validar OpenAI, las 4 voces de ElevenLabs, Supabase Storage y tus canciones en R2 en 1 clic.
+3. **Verificación en vivo:** en `/admin → Locutores IA`, pulsa **"Probar APIs en vivo"** para validar OpenAI, las 4 voces de ElevenLabs, Supabase Storage y el estado de las canciones externas en 1 clic.

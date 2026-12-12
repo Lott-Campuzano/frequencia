@@ -1,3 +1,16 @@
+/**
+ * Generación de un corte individual de voz (`POST /api/segment`).
+ *
+ * Por qué tiene `maxDuration = 60`:
+ * - En Vercel el límite por defecto de una función suele ser 10 s; encadenar OpenAI,
+ *   ElevenLabs (con posible reintento ante 429) y subida a Supabase Storage necesita
+ *   margen para no cortar el audio a la mitad.
+ *
+ * Cuándo se llama:
+ * - Como respaldo cuando `/api/dialogue` no está disponible o solo se requiere un host.
+ * - Devuelve HTTP `409` (`MISSING_BIO`) si el artista no tiene `bio_short`, para que
+ *   el reproductor salte la voz en vez de inventar datos.
+ */
 import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
 import { sameOrigin } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";

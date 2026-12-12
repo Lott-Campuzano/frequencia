@@ -1,3 +1,20 @@
+/**
+ * Caso de uso para generar un corte de voz individual de un locutor.
+ *
+ * Por qué existe `MissingBioError` (HTTP 409 `MISSING_BIO`):
+ * - Una regla editorial central de La Freqüencia es jamás inventar datos de artistas
+ *   independientes. Si el artista que viene no tiene `bio_short` escrita en la base,
+ *   preferimos abortar el corte de voz y pasar directo a la música antes que dejar que
+ *   el modelo alucine biografías o ciudades.
+ *
+ * Cómo funciona y cuándo se ejecuta:
+ * - Lee hosts, canciones, último contexto local, patrocinador del bloque, un tema real
+ *   de identidad (`getNextTopicForHost`) y la siguiente dedicatoria pendiente.
+ * - Genera el guion (`generateScript`), sintetiza el MP3 (`synthesizeVoice`) y guarda
+ *   el registro en `voice_segments`.
+ * - La dedicatoria solo se marca como `read` cuando el guion se generó en modo `live`,
+ *   evitando que un fallback demo consuma mensajes de oyentes sin leerlos al aire.
+ */
 import { randomUUID } from "node:crypto";
 import {
   getHost,

@@ -1,3 +1,22 @@
+/**
+ * Recolector y gestor de temas reales por identidad y lugar de origen (`host_topics`).
+ *
+ * Por qué existe:
+ * - Para que los locutores no repitan siempre las mismas frases ni dependan de datos
+ *   inventados, este módulo recopila noticias y curiosidades reales alineadas a los
+ *   intereses y pueblos de cada personaje usando fuentes públicas gratuitas sin API key
+ *   (Google News RSS, Reddit JSON público, Fandom MediaWiki, Jikan, iNaturalist,
+ *   Wikipedia ES, Open-Meteo y OpenStreetMap Overpass), con conector opcional para
+ *   `GOOGLE_MAPS_API_KEY`.
+ *
+ * Cómo funciona y cuándo se ejecuta:
+ * - Mantiene la lógica pura separada en `src/lib/host-topics-core.ts` (perfiles,
+ *   semillas y rotación `selectLeastUsedTopic`) para facilitar pruebas unitarias.
+ * - Al pedir el siguiente tema (`getNextTopicForHost`), respeta un TTL de 4 horas y
+ *   deduplica refrescos concurrentes (`inFlightRefresh`) para no saturar APIs externas.
+ * - Si alguna fuente externa falla o tarda demasiado, se ignora en silencio y se rota
+ *   sobre los temas ya guardados en Supabase/local o las semillas verificadas.
+ */
 import {
   formatHostTopicForPrompt,
   HOST_PROFILES,

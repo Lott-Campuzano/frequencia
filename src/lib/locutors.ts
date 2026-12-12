@@ -6,11 +6,21 @@ import type {
 } from "./types";
 
 /**
- * Los cuatro locutores sintéticos de La Frequencia también existen como voces
- * dinámicas. Cada host del panel tiene su equivalente en el sistema de diálogo.
+ * Mapeo entre los 4 hosts de la estación (`xander`, `sari`, `jai`, `bry`) y sus
+ * identidades de diálogo (`locutor_1`..`locutor_4`), incluyendo género gramatical,
+ * personalidad efectiva y los 5 parámetros de ElevenLabs.
  *
- * `VOICE_ID_LOCUTOR_1` y `VOICE_ID_LOCUTOR_2` son las obligatorias. Las voces 3
- * y 4 son opcionales: si faltan, se reutiliza el Voice ID del host en Supabase.
+ * Por qué tiene prioridad la base de datos sobre las variables de entorno:
+ * - En despliegues previos, dejar un placeholder en `.env` (como `REEMPLAZAR_VOZ_*`)
+ *   sobrescribía el Voice ID real editado desde `/admin`, y los diálogos ignoraban el
+ *   `personality_prompt` y los controles de voz guardados en Supabase.
+ * - Ahora `dialogueLocutors()` prioriza siempre el Voice ID válido y los `voice_settings`
+ *   guardados en Supabase (`/admin → Locutores`); solo usa `VOICE_ID_LOCUTOR_1..4`
+ *   como respaldo cuando la DB no tiene un Voice ID utilizable.
+ *
+ * Cuándo se usa:
+ * - Antes de generar guiones o audio en `src/lib/dialogue.ts`, en `/api/dialogue`
+ *   (para validar si las voces están listas antes de gastar tokens de OpenAI) y en `/admin`.
  */
 export const HOST_TO_LOCUTOR: Record<HostId, DialogueLocutorId> = {
   xander: "locutor_1",
