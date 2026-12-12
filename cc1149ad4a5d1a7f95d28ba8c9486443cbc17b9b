@@ -1,6 +1,11 @@
-Traza técnica v2.1:
-- Fix Vercel: vercel.json (framework: nextjs) + output standalone condicional en next.config.ts.
-- Supabase (llhtwmbtpuzjuzijufnl): migraciones 0001-0005 aplicadas, bucket media, columnas songs.cover_url y hosts.photo_url, y revocación de anon/authenticated en public.refresh_artist_stats().
-- UI: reproductor iPod con AnalyserNode real, carátula autogenerada/real y foto del locutor al hablar, canciones siguientes clicables (izquierda), lista de locutores (derecha), tema dinámico día/noche (07:00-18:59 claro, noche oscuro).
-- Backend: resolveBlockForHost, priorización de género del locutor, POST /api/admin/upload-image (magic bytes JPG/PNG/WebP), conector supabase-browser.ts.
-- Docker y pruebas: Dockerfile con WAVs demo + /api/health, docker-compose con .env opcional, scripts unit-tests/security-check/load-test/k6-traffic, docs/assets y documentación pública.
+v2.1.0 — Reproductor estilo iPod, tema día/noche, fix Vercel y endurecimiento Supabase
+
+Qué fallaba antes:
+- Despliegues migrados desde la v1 (Node estático) fallaban en Vercel con 'No entrypoint found in /vercel/build'.
+- La interfaz anterior tenía texto decorativo que distraía del reproductor y carecía de tema claro.
+- En Supabase, la función SECURITY DEFINER public.refresh_artist_stats() seguía ejecutable por anon/authenticated.
+
+Por qué se resolvió así:
+- vercel.json fija "framework": "nextjs" y next.config.ts activa output: "standalone" solo fuera de Vercel (Docker/local).
+- Nuevo reproductor estilo iPod con AnalyserNode real para el espectrograma, carátula autogenerada o foto del locutor, lista clicable de canciones siguientes y tema automático día/noche (07:00–18:59 claro, noche oscuro).
+- Migraciones 0001–0005 con RLS en todas las tablas, validación de imágenes por magic bytes (rechazando SVG contra XSS) y revocación de RPCs sensibles a solo service_role.
