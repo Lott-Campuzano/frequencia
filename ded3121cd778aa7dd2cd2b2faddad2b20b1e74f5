@@ -1,1 +1,3 @@
-Merge PR #11 (naturalización de diálogos sin risas robóticas/insultos + 5 parámetros de ElevenLabs y presets en /admin) incluido en v2.3.0.
+Merge PR #11 — Voces naturales y 5 controles + 3 presets en /admin (incluido en v2.4.0)
+
+Elimina onomatopeyas robóticas en TTS, añade continuidad prosódica entre turnos y expone todos los parámetros de ElevenLabs editables desde /admin.
