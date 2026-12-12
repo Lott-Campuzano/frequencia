@@ -645,7 +645,7 @@ export async function probeRemoteAudio(
   }
 
   const headers = {
-    "user-agent": "LaFrequencia/2.3",
+    "user-agent": "LaFrequencia/2.4",
     range: "bytes=0-131071",
   };
 
@@ -778,7 +778,7 @@ export async function probeRemoteAudio(
     try {
       const headRes = await fetch(parsed.toString(), {
         method: "HEAD",
-        headers: { "user-agent": "LaFrequencia/2.3" },
+        headers: { "user-agent": "LaFrequencia/2.4" },
         redirect: "follow",
         signal: AbortSignal.timeout(8000),
         cache: "no-store",
@@ -807,7 +807,7 @@ export async function probeRemoteAudio(
       const tailRes = await fetch(parsed.toString(), {
         method: "GET",
         headers: {
-          "user-agent": "LaFrequencia/2.3",
+          "user-agent": "LaFrequencia/2.4",
           range: `bytes=${tailStart}-${totalBytes - 1}`,
         },
         redirect: "follow",
@@ -832,7 +832,7 @@ export async function probeRemoteAudio(
         const frameRes = await fetch(parsed.toString(), {
           method: "GET",
           headers: {
-            "user-agent": "LaFrequencia/2.3",
+            "user-agent": "LaFrequencia/2.4",
             range: `bytes=${id3End}-${id3End + 65535}`,
           },
           redirect: "follow",

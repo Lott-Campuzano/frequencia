@@ -26,18 +26,22 @@ Buscamos que cada archivo tenga una responsabilidad clara para que no dé miedo 
 
 - `src/lib/radio.ts` — reglas puras de negocio (horarios, bloques, armado de cola y prompts). No toca base de datos ni HTTP.
 - `src/lib/repo.ts` — acceso a datos único. Decide si lee/escribe en Supabase o en `.data/db.json` sin que las rutas ni los componentes se enteren.
-- `src/lib/storage.ts` — subida y validación binaria (*magic bytes*) de audio e imágenes (Supabase Storage o disco local).
+- `src/lib/storage.ts` — subida binaria con `Buffer` y validación por *magic bytes* de audio e imágenes (Supabase Storage o disco local).
+- `src/lib/audio-meta.ts` — módulo puro sin dependencias para normalizar enlaces (R2, Google Drive, Dropbox, OneDrive, GitHub), bloquear SSRF y detectar duración real por cabeceras binarias vía HTTP Range.
+- `src/lib/elevenlabs.ts` — cliente HTTP puro de ElevenLabs con `sanitizeSpokenText`, reintentos `429`/`5xx`, `speed`/`similarity_boost`/`use_speaker_boost` y continuidad `previous_text`/`next_text`.
+- `src/lib/host-topics.ts` — motor de temas reales por identidad y pueblo de origen de cada locutor.
 - `src/lib/schemas.ts` — validación de entradas con Zod.
-- `src/hooks/use-radio-engine.ts` — motor de reproducción HTML5 + Web Audio (`GainNode` para crossfade + `AnalyserNode` para espectrograma).
-- `src/components/` — componentes pequeños de UI (`ipod-player.tsx`, `spectrogram.tsx`, `upcoming-songs.tsx`, `host-list.tsx`, etc.).
+- `src/hooks/use-radio-engine.ts` — motor de reproducción HTML5 dual-deck A/B + Web Audio (`GainNode` para crossfade + `AnalyserNode` para espectrograma) + precarga automática de duración.
+- `src/components/` — componentes pequeños de UI (`ipod-player.tsx`, `spectrogram.tsx`, `upcoming-songs.tsx`, `host-list.tsx`, `talent-board.tsx`, etc.).
 
 ---
 
 ## 3. Reglas simples antes de abrir un PR
 
 1. Crea una rama desde `main`: `git checkout -b fix/mi-cambio` o `feat/mi-mejora`.
-2. Revisa que no rompas tipos ni el build:
+2. Corre pruebas unitarias y verifica tipos y build:
    ```bash
+   pnpm test:unit
    pnpm typecheck
    pnpm build
    ```

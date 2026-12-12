@@ -35,7 +35,7 @@ async function handleProxy(request: Request, method: "GET" | "HEAD"): Promise<Re
   }
 
   const forwardHeaders: Record<string, string> = {
-    "user-agent": "LaFrequencia/2.3",
+    "user-agent": "LaFrequencia/2.4",
   };
   const range = request.headers.get("range");
   if (range) forwardHeaders.range = range;

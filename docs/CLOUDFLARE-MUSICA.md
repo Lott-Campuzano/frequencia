@@ -1,44 +1,41 @@
-# Alojar la música en Cloudflare R2
+# Música externa: Cloudflare R2, Google Drive, Dropbox y detección automática de duración
 
-Objetivo: servir los MP3 sin gastar el Storage de Supabase y sin pagar egress.
-La app solo necesita una URL pública por canción; el reproductor la consume
-directo con HTML5 Audio.
+La Freqüencia reproduce música desde **Cloudflare R2** (recomendado para producción por $0 de egress), **Supabase Storage**, **Google Drive**, **Dropbox**, **OneDrive / SharePoint**, **GitHub**, **Amazon S3**, **Internet Archive** o cualquier URL pública directa de audio.
 
-> Si no configuras R2, la app igual funciona: usa los WAV demo de
-> `public/audio` o sube archivos al bucket `songs` de Supabase desde `/admin`.
-> R2 es la opción recomendada para producción.
+Desde **`v2.4.0`**, el sistema incluye:
+1. **Normalización automática de enlaces compartidos** (`src/lib/audio-meta.ts`).
+2. **Proxy *same-origin* seguro (`/api/audio-proxy?songId=<uuid>`)** con soporte `Range`/`206` y protección SSRF, que evita fallos de CORS incluso si tu bucket R2 aún no tiene política CORS o si el archivo vive en Google Drive / Dropbox.
+3. **Detección y precarga automática de duración** leyendo cabeceras binarias vía **HTTP Range** (sin bajar el archivo completo): soporta **MP3 CBR/VBR** (incluso con carátulas **ID3v2 grandes >131 KB**), **WAV**, **FLAC**, **M4A/MP4** y **OGG (Vorbis/Opus)**.
 
 ---
 
-## 1. Crear el bucket
+## 1. Proveedores soportados y cómo pegar los enlaces
 
-1. Entra a <https://dash.cloudflare.com> → **R2 Object Storage**.
-2. **Create bucket** → nombre: `frequencia-music` → región automática.
-3. No actives "Public access" por `r2.dev` para producción: es un dominio de
-   pruebas con límite de peticiones. Usa un dominio propio.
+| Servicio | Qué enlace puedes pegar en `/admin → Canciones` | Qué hace La Freqüencia automáticamente |
+| --- | --- | --- |
+| **Cloudflare R2** | `https://pub-xxx.r2.dev/rola.mp3` o `https://music.tudominio.com/rola.mp3` | Detecta duración vía Range; reproduce directo si hay CORS o por `/api/audio-proxy` si falta CORS. |
+| **Google Drive** | `https://drive.google.com/file/d/<ID>/view?usp=sharing` o `/open?id=<ID>` | Lo convierte a descarga directa (`drive.usercontent.google.com`), valida que no devuelva HTML privado y lo sirve vía proxy. **El archivo debe estar en "Cualquier persona con el enlace".** |
+| **Dropbox** | `https://www.dropbox.com/scl/fi/.../rola.mp3?rlkey=...&dl=0` | Cambia `dl=0` por `raw=1` conservando `rlkey`, detecta duración y lo sirve vía proxy. |
+| **OneDrive / SharePoint** | Enlace compartido público | Agrega `download=1` / `/download` y lo sirve vía proxy. |
+| **GitHub** | `https://github.com/usuario/repo/blob/main/audio.mp3` | Lo convierte a `raw.githubusercontent.com`. |
+| **URL directa / S3 / Supabase** | `https://.../cancion.mp3` (`.wav`, `.m4a`, `.ogg`, `.flac`) | Detecta duración real y reproduce con fallback automático a proxy. |
 
-## 2. Conectar un dominio público
+---
 
-1. En el bucket → **Settings → Public access → Custom Domains**.
-2. **Connect domain** → `music.tudominio.com` (el dominio debe estar en la
-   misma cuenta de Cloudflare).
-3. Espera el certificado (1–2 minutos).
+## 2. Configurar Cloudflare R2 (recomendado para producción)
 
-Resultado: cada objeto queda en
+### Crear el bucket y acceso público
+1. Entra a <https://dash.cloudflare.com> → **R2 Object Storage** → **Create bucket** (ej. `frequencia-music`).
+2. Para pruebas rápidas puedes activar **Public Development URL** (`https://pub-xxx.r2.dev`). Para tráfico real se recomienda conectar un **Custom Domain** (`music.tudominio.com`) en **Settings → Public access → Custom Domains**.
 
-```
-https://music.tudominio.com/<archivo>.mp3
-```
-
-## 3. CORS (solo si usas Web Audio con análisis)
-
-El reproductor usa `crossOrigin="anonymous"` únicamente cuando el audio viene
-de otro origen, así que R2 debe responder CORS:
+### Política CORS recomendada (para reproducción directa sin pasar por el proxy)
+Aunque `/api/audio-proxy` sirve de respaldo automático si falta CORS, configurar CORS en R2 hace que el audio salga directo del borde de Cloudflare con menor latencia:
 
 ```json
 [
   {
     "AllowedOrigins": [
+      "https://tu-dominio.vercel.app",
       "https://radio.tudominio.com",
       "http://localhost:3000"
     ],
@@ -50,97 +47,38 @@ de otro origen, así que R2 debe responder CORS:
 ]
 ```
 
-En el dashboard: bucket → **Settings → CORS Policy** → pega el JSON.
+En el dashboard de R2: bucket → **Settings → CORS Policy** → pega el JSON.
 
-## 4. Subir canciones
-
-### Opción A: dashboard
-
-1. Bucket → **Upload**.
-2. Nombres sugeridos: `artista-titulo.mp3` en minúsculas, sin acentos ni
-   espacios. Ejemplo: `kanto-reyes-prestada.mp3`.
-3. Metadata recomendada:
-   - `Content-Type`: `audio/mpeg`
-   - `Cache-Control`: `public, max-age=31536000, immutable`
-
-### Opción B: Wrangler (CLI)
+### Subir archivos (dashboard o Wrangler CLI)
+Nombres sugeridos en minúsculas sin acentos (por ejemplo `oyexino-saturno.mp3`) con `Content-Type: audio/mpeg` y `Cache-Control: public, max-age=31536000, immutable`:
 
 ```bash
-npm install -g wrangler
-wrangler login
-
-# Subida individual
-wrangler r2 object put frequencia-music/kanto-reyes-prestada.mp3 \
-  --file="./Kanto Reyes - Prestada.mp3" \
+wrangler r2 object put frequencia-music/oyexino-saturno.mp3 \
+  --file="./Saturno.mp3" \
   --content-type="audio/mpeg" \
   --cache-control="public, max-age=31536000, immutable"
-
-# Carpeta completa
-wrangler r2 object put frequencia-music/ --file=./canciones --recursive
 ```
 
-### Opción C: cualquier cliente S3
+---
 
-R2 es compatible con S3. Endpoint:
-
-```
-https://<ACCOUNT_ID>.r2.cloudflarestorage.com
-```
-
-Variables típicas:
-
-```env
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_ENDPOINT_URL=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
-```
-
-No hace falta configurar esto en la app: la app no sube a R2, solo lee URLs.
-Si quieres automatizar subidas desde el panel, se puede agregar después con
-`@aws-sdk/client-s3` y estas credenciales solo en el servidor.
-
-## 5. Registrar la canción en FREQUENCIA
+## 3. Registrar canciones y sincronizar duraciones en `/admin`
 
 1. Entra a `/admin` → pestaña **Canciones**.
-2. Elige artista, título, género y duración.
-3. En **O URL directa del audio**, pega:
+2. Elige artista, título y género.
+3. Pega el enlace en **O URL directa / compartida del audio** (o sube un archivo local):
+   - En ~0.6 s se ejecuta automáticamente `POST /api/admin/probe-audio` (también puedes pulsar **Detectar**): normaliza el enlace si es Drive/Dropbox/GitHub, verifica que sea audio real y llena el campo **Duración (segundos)** automáticamente.
+   - Si guardas de inmediato dejando la duración vacía, el servidor también la detecta automáticamente antes de guardar en Supabase.
+4. Para canciones ya cargadas anteriormente con duración `0:30`:
+   - Pulsa **"Sincronizar duraciones"** en la tabla de **Canciones** (`POST /api/admin/songs/sync-durations`), o abre la portada de la radio (el reproductor precarga y auto-cura las duraciones vía `POST /api/songs/duration`).
 
-   ```
-   https://music.tudominio.com/kanto-reyes-prestada.mp3
-   ```
+---
 
-4. Guarda. La siguiente carga de la cola ya puede incluirla.
+## 4. Errores comunes y diagnóstico
 
-La duración se puede calcular automáticamente subiendo el archivo local una
-vez (aunque después uses la URL de R2). Si la dejas mal, el crossfade arranca
-antes o después; el `ended` del elemento sigue funcionando como respaldo.
-
-## 6. Verificación
-
-```bash
-curl -I https://music.tudominio.com/kanto-reyes-prestada.mp3
-```
-
-Debe responder `200`, `Content-Type: audio/mpeg` y `Accept-Ranges: bytes`.
-Abre la URL en el móvil: si suena y permite buscar dentro del audio, R2 está
-listo para streaming.
-
-## 7. Costos y límites
-
-- R2 Free tier: 10 GB de almacenamiento, 1 millón de operaciones Clase A y
-  10 millones Clase B al mes.
-- Egress: **$0**.
-- Para una radio con ~200 canciones en MP3 320 kbps (~10 MB cada una) son
-  ~2 GB: entra en el free tier.
-- Cloudflare CDN cachea los objetos automáticamente; con
-  `Cache-Control: immutable` no se revalida en cada play.
-
-## 8. Errores comunes
-
-| Error | Causa | Solución |
+| Síntoma / Error | Causa | Solución |
 | --- | --- | --- |
-| `403` al abrir la URL | Bucket sin dominio público | Conecta el custom domain |
-| El audio no suena en Safari | Content-Type incorrecto | Vuelve a subir con `audio/mpeg` |
-| CORS bloquea `crossOrigin` | Falta política CORS | Pega el JSON del paso 3 |
-| `Range` no soportado | Proxy intermedio | Sirve directo desde R2, no desde un proxy |
-| La canción no aparece en la cola | Artista sin `bio_short` o inactivo | Completa la bio en `/admin` |
+| `HTTP 404` | El nombre del archivo en la URL no coincide con el objeto en R2 | Copia la URL exacta del objeto en Cloudflare R2 (respeta mayúsculas y espacios `%20`) |
+| `HTTP 403` | Bucket privado o sin acceso público | Activa Public access / Custom Domain en R2 o haz público el archivo |
+| `HTTP 422` ("devolvió HTML") | Archivo privado en Google Drive o enlace de carpeta en vez de archivo | En Drive cambia el permiso a **"Cualquier persona con el enlace"** y pega el enlace directo al archivo |
+| Duración aparecía en `0:30` | Canción registrada antes de `v2.4.0` | Pulsa **"Sincronizar duraciones"** en `/admin → Canciones` |
+| La canción no sale en la cola | El artista está inactivo o no tiene `bio_short` | Completa la biografía real en `/admin → Artistas` |

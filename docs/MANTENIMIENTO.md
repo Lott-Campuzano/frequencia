@@ -1,4 +1,4 @@
-# Mantenimiento de La Frequencia
+# Mantenimiento de La Freqüencia
 
 Guía para que otra persona pueda operar el proyecto sin depender de quien lo
 escribió. Está pensada para el día a día, no para reescribir la app.
@@ -9,14 +9,15 @@ escribió. Está pensada para el día a día, no para reescribir la app.
 
 | Pieza | Dónde vive | Qué hace |
 | --- | --- | --- |
-| Sitio público | `src/app/` | Portada, artistas, historia, formularios, legal |
-| Reproductor | `src/hooks/` + `src/components/` | Cola, audio, crossfade, heartbeats |
-| Panel | `src/app/admin` + `src/components/admin` | CRUD de artistas, canciones, locutores, patrocinios, solicitudes y dedicatorias |
+| Sitio público | `src/app/` | Portada, artistas, historia (`/historia`), convocatoria (`/anuncios`), formularios, legal |
+| Reproductor | `src/hooks/` + `src/components/` | Cola, decks A/B, crossfade, espectrograma, precarga de duración, heartbeats |
+| Audio externo | `src/lib/audio-meta.ts`, `src/app/api/audio-proxy/` | Normalización (R2, Drive, Dropbox, OneDrive, GitHub), SSRF guard, Range duration parser y proxy |
+| Panel | `src/app/admin` + `src/components/admin` | CRUD de artistas, canciones, locutores (5 sliders + presets), patrocinios, solicitudes, dedicatorias y diagnóstico IA |
 | Datos | `src/lib/repo.ts` | Única puerta a Supabase o al store local |
-| Prompts y voz | `src/lib/segment.ts`, `src/lib/dialogue*.ts` | Segmento de un host y diálogo de dos voces |
+| Prompts y voz | `src/lib/elevenlabs.ts`, `src/lib/segment.ts`, `src/lib/dialogue*.ts` | Segmento de 1 host, diálogo de 2 voces, género gramatical, `sanitizeSpokenText` y reintentos |
 | Audio MP3 | `src/lib/audio-stitch.ts` | Une los turnos de ElevenLabs con pausas/traslapes |
-| Contexto local | `src/lib/local-context.ts` | Clima y noticias |
-| Migraciones | `supabase/migrations/` | Esquema, RLS, cron, solicitudes y mensajes |
+| Contexto y temas | `src/lib/local-context.ts`, `src/lib/host-topics.ts` | Clima, noticias y temas reales por identidad/pueblo de los 4 locutores |
+| Migraciones | `supabase/migrations/` | Esquema `0001`–`0007`, 12 tablas con RLS, cron, talento y `host_topics` |
 | Edge functions | `supabase/functions/` | Automatización dentro de Supabase |
 
 Regla de oro: **el navegador nunca habla con Supabase**. Todo pasa por Server
@@ -34,36 +35,26 @@ Components o route handlers, y la service role solo existe en el servidor.
    la presentación (409 `MISSING_BIO`) para no inventar datos.
 4. Actívalo.
 
-### Agregar una canción
+### Agregar una canción (local o enlace externo)
 
 1. `/admin → Canciones → Nueva`.
-2. Elige artista y título.
-3. Sube el archivo (máx. 40 MB, MP3/WAV/AAC/OGG/FLAC) o pega una URL directa
-   (Cloudflare R2, Supabase Storage, etc.).
-4. Revisa la duración detectada y guarda.
-5. La canción entra a la rotación en la siguiente carga de cola (la semilla
-   cambia cada 10 minutos).
+2. Elige artista, título y género.
+3. Sube un archivo (máx. 40 MB) o pega una URL pública de **Cloudflare R2, Google Drive (público), Dropbox, OneDrive, GitHub o enlace directo**.
+4. La duración se detecta automáticamente vía HTTP Range (y el enlace se normaliza solo); también puedes pulsar **Detectar** o dejarla en blanco para que la calcule el servidor al guardar.
+5. Para actualizar en lote canciones existentes en Supabase, pulsa **"Sincronizar duraciones"**.
 
-### Cambiar la voz o personalidad de un locutor
+### Ajustar la voz, personalidad y parámetros de un locutor
 
 1. `/admin → Locutores`.
-2. Edita `personality_prompt`, muletilla o `elevenlabs_voice_id`.
-3. Guarda y usa **Generar segmento de prueba** para confirmar.
-4. Si el Voice ID sigue en `REEMPLAZAR_VOZ_*`, el segmento se marca como demo y
-   suena la cortinilla.
+2. Edita `personality_prompt`, muletilla, `elevenlabs_voice_id`, fotografía y los **5 parámetros de ElevenLabs** (`stability`, `style_exaggeration`, `similarity_boost`, `speed`, `use_speaker_boost`) o elige uno de los **3 presets** (*Compas natural*, *Tranquilo / nocturno*, *Más energía*).
+3. Guarda: aplica de inmediato tanto a los segmentos solos como a los diálogos de 2 voces.
+4. Usa **Generar segmento de prueba** para escucharlo al instante.
 
-### Ajustar el diálogo de dos voces
+### Probar APIs y diálogos de dos voces
 
-1. `/admin → Locutores IA` muestra qué variables faltan y el Voice ID efectivo de
-   cada personaje.
-2. Para cambiar voces sin redeploy, edita el Voice ID del host en
-   `/admin → Locutores`; `locutor_3`/`locutor_4` lo usan como respaldo.
-3. Para cambiar los prompts o el elenco, edita `src/lib/dialogue-prompt.ts` y
-   `src/lib/locutors.ts`; requiere build nuevo.
-4. Prueba `rutina_libre` e `interrupcion_cambio` después de cualquier cambio.
-   Revisa que las risas sigan fonéticas y que no aparezcan acotaciones.
-5. Si cambias el formato de audio de ElevenLabs, revisa `src/lib/audio-stitch.ts`;
-   el empalme actual asume MP3 CBR 44.1 kHz.
+1. Entra a `/admin → Locutores IA` y pulsa **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) para verificar OpenAI, las 4 voces en ElevenLabs, subida a Supabase Storage y tus canciones en R2.
+2. Prueba `rutina_libre` e `interrupcion_cambio` después de cualquier ajuste en `/admin → Locutores`.
+3. Si editas prompts globales en `src/lib/dialogue-prompt.ts` o `src/lib/radio.ts`, corre `pnpm test:unit` antes de abrir PR.
 
 ### Moderar dedicatorias
 

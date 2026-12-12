@@ -8,7 +8,7 @@
 **Radio musical automatizada 100% en línea, hecha por Lott Campuzano.**  
 Los personajes, los locutores y la historia del sitio son **ficticios**.
 
-[![versión](https://img.shields.io/badge/versi%C3%B3n-2.3.0-161616?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-2.4.0-161616?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.0)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-1f6e3f?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Docker](https://img.shields.io/badge/Docker-Tailscale-1d4ed8?style=flat-square&logo=docker&logoColor=white)](docker-compose.yml)
@@ -39,9 +39,13 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 
 - **Reproductor estilo iPod:** a la izquierda muestra la canción que suena, un espectrograma en tiempo real (Web Audio API), la barra de progreso y los controles; a la derecha muestra la carátula (real o autogenerada) y la fotografía del locutor cuando está hablando.
 - **Lista de canciones y locutores:** debajo del reproductor puedes elegir la siguiente canción directamente o cambiar de locutor al vuelo.
+- **Reproducción y duración automática universal:** acepta archivos locales o enlaces externos de **Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, Supabase Storage, S3** y cualquier URL directa. Normaliza enlaces compartidos automáticamente, sirve audio mediante proxy *same-origin* seguro (`/api/audio-proxy`) cuando falta CORS, precarga y detecta la duración real leyendo cabeceras binarias vía **HTTP Range** (MP3 CBR/VBR incluso con carátulas ID3v2 grandes, WAV, FLAC, M4A/MP4 y OGG), auto-cura duraciones al reproducir y ofrece sincronización masiva en 1 clic desde `/admin`.
+- **Locutores con charla natural de compas mexicanos:** guiones individuales y diálogos de dos voces con **género gramatical explícito** (Sari en femenino; Xander, Jai y Bry en masculino), carrilla ligera y burlona sin sonar a streamers, sin risas escritas robóticas (`sanitizeSpokenText`) y con continuidad de entonación entre turnos (`previous_text`/`next_text`).
+- **Control total de voces ElevenLabs en `/admin`:** cada locutor tiene los **5 parámetros editables** (`stability`, `style_exaggeration`, `similarity_boost`, `speed` y `use_speaker_boost`), **3 presets de 1 clic** (*Compas natural*, *Tranquilo / nocturno*, *Más energía*) y sincronización inmediata tanto en segmentos solos como en diálogos.
+- **Diagnóstico en vivo 1-clic (`/admin → Locutores IA`):** botón **"Probar APIs en vivo"** (`POST /api/admin/ai-test`) que valida OpenAI, síntesis TTS real de las 4 voces en ElevenLabs, subida de MP3 a Supabase Storage (con reproductor de prueba) y estado/CORS de las canciones en Cloudflare R2.
 - **Color de acento dinámico por locutor:** toda la web cambia su color de resalte según el locutor seleccionado (**Sari:** rojo carmesí · **Bry:** verde botánico · **Jai:** azul cobalto · **Xander:** vino tinto).
 - **Tema claro y oscuro automático:** cambia según la hora del día (claro de día, oscuro de noche) con botón manual en la barra superior.
-- **Temas reales por identidad y lugar de origen (`host_topics`):** cada locutor recibe noticias y tendencias reales alineadas a sus intereses y bocetos (Google News RSS, Reddit, Fandom, Jikan anime, iNaturalist flora/fauna en Edomex, Wikipedia ES, Open-Meteo por pueblo y OpenStreetMap / Google Maps Places opcional), con rotación sin repetir para que siempre tengan algo actual y auténtico de qué hablar.
+- **Temas reales por identidad y lugar de origen (`host_topics`):** cada locutor recibe noticias y tendencias reales alineadas a sus intereses y bocetos (Google News RSS, Reddit, Fandom, Jikan anime, iNaturalist flora/fauna en Edomex, Wikipedia ES, Open-Meteo por pueblo y OpenStreetMap / Google Maps Places opcional), con rotación sin repetir.
 - **Página de Anuncios (`/anuncios`):** convocatoria abierta para sumar talento sin presupuesto (diseño gráfico, UI/UX, frontend, backend, mantenimiento, audio, moderación, artistas nuevos, equipo legal, patrocinadores y usuarios beta), conectada directo a Supabase.
 - **Formularios conectados a Supabase:** dedicatorias en portada, envío de música (`/participa`), patrocinios (`/patrocinios`), postulaciones (`/anuncios`) y panel `/admin`.
 - **Sin datos inventados:** si un artista no tiene biografía corta (`bio_short`), el sistema no inventa texto y salta la intervención de voz.
@@ -51,9 +55,9 @@ La Freqüencia es una estación de radio en línea sin programas en vivo. La mú
 ## Cómo se hizo
 
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript y Tailwind CSS. Titulares en **Times New Roman** y texto normal en **Inter / Helvetica**.
-- **Audio:** dos elementos `<audio>` conectados por **Web Audio API** para crossfade entre pistas y un `AnalyserNode` para el espectrograma en vivo.
-- **Base de datos y almacenamiento:** **Supabase** (PostgreSQL con RLS en todas las tablas, Storage para audio e imágenes y Edge Functions con `pg_cron`). Si no hay claves configuradas, arranca en modo demo local con `.data/db.json` y audios WAV generados en build.
-- **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (`http://localhost:1234/v1`) para los guiones con datos reales, más **ElevenLabs** para sintetizar una voz fija por locutor.
+- **Audio y enlaces externos:** dos elementos `<audio>` (decks A/B sincronizados) conectados por **Web Audio API** para *crossfade* y `AnalyserNode` para el espectrograma en vivo, más el proxy seguro [`/api/audio-proxy`](src/app/api/audio-proxy/route.ts) y el parser binario [`src/lib/audio-meta.ts`](src/lib/audio-meta.ts) con protección SSRF.
+- **Base de datos y almacenamiento:** **Supabase** (12 tablas PostgreSQL con RLS activo, Storage subiendo `Buffer` binario para audio e imágenes y Edge Functions con `pg_cron`). Si no hay claves configuradas, arranca en modo demo local con `.data/db.json` y audios WAV generados en build.
+- **Guiones y voz (opcionales):** OpenAI (`gpt-4o-mini`) o **LM Studio** local (`http://localhost:1234/v1`) para los guiones con datos reales, más cliente HTTP dedicado de **ElevenLabs** ([`src/lib/elevenlabs.ts`](src/lib/elevenlabs.ts)) con reintentos ante `429`/`5xx`, concurrencia controlada para plan Free y empalme MP3 sin `ffmpeg` ([`src/lib/audio-stitch.ts`](src/lib/audio-stitch.ts)).
 - **Contexto local y temas por locutor (gratis sin API key):** Open-Meteo (clima por pueblo de origen), Google News RSS, Reddit JSON público, Fandom MediaWiki API, Jikan (estrenos de anime para Jai y Sari), iNaturalist (flora/fauna en Edomex para Bry), Wikipedia ES y OpenStreetMap Overpass (con soporte opcional para `GOOGLE_MAPS_API_KEY`).
 - **Despliegue:** listo para **Vercel** (`vercel.json`) y para **Docker / Docker Compose** detrás de **Tailscale Serve / Funnel**.
 
@@ -78,9 +82,9 @@ Abre `http://localhost:3000`. La estación funciona con el catálogo local en `.
 Copia [`.env.example`](.env.example) a `.env.local` (o agrégalas en Vercel):
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-- `ADMIN_PASSWORD` y `SESSION_SECRET` para el panel `/admin`
+- `ADMIN_PASSWORD` y `ADMIN_SESSION_SECRET` para el panel `/admin`
 - `OPENAI_API_KEY` (o `LOCAL_LLM_URL` + `LOCAL_LLM_MODEL` para LM Studio)
-- `ELEVENLABS_API_KEY` para voces reales
+- `ELEVENLABS_API_KEY` para voces reales (los Voice IDs y parámetros se ajustan desde `/admin → Locutores`)
 - `GOOGLE_MAPS_API_KEY` *(opcional: si no se define, usa OpenStreetMap gratis)*
 
 Las migraciones SQL están en [`supabase/migrations/`](supabase/migrations/) (`0001_init.sql` a `0007_host_topics.sql`).
@@ -107,11 +111,12 @@ tailscale funnel 3000
 
 Todas las versiones publicadas están disponibles en [**Releases / Versiones**](https://github.com/Lott-Campuzano/frequencia/releases) con notas detalladas e imágenes, además de [`CHANGELOG.md`](CHANGELOG.md) y `git notes`.
 
-> **Convención de nombres:** únicamente las **versiones mayores** (`v1.0.0`, `v2.0.0`, `v3.0.0`…) llevan el nombre de un personaje de **Kaiju No. 8** (en orden de protagonistas y divisiones). Las versiones menores y parches (`2.0.1`, `2.1.0`, `2.2.0`, `2.3.0`) no llevan nombre en clave.
+> **Convención de nombres:** únicamente las **versiones mayores** (`v1.0.0`, `v2.0.0`, `v3.0.0`…) llevan el nombre de un personaje de **Kaiju No. 8** (en orden de protagonistas y divisiones). Las versiones menores y parches (`2.0.1`, `2.1.0`, `2.2.0`, `2.3.0`, `2.4.0`) no llevan nombre en clave.
 
 | Versión | Nombre clave (solo mayores) | Fecha | Resumen | Notas |
 | --- | --- | --- | --- | --- |
-| [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Página `/anuncios` (convocatoria abierta de talento en Supabase), motor de temas reales por identidad y lugar de origen para los 4 locutores (`host_topics` + Google News, Reddit, Fandom, Jikan, iNaturalist, Wikipedia, Open-Meteo y OSM/Google Maps) y convención Kaiju No. 8 para versiones mayores. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
+| [**`v2.4.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.0) | — | 2026-12-12 | Proxy de audio universal + detección automática de duración vía HTTP Range (R2, Google Drive, Dropbox, OneDrive, GitHub), fix de duración en decks A/B, parche ElevenLabs + Storage `Buffer` + diagnóstico en vivo 1-clic, 5 parámetros de voz + 3 presets en `/admin`, y guiones naturales de compas mexicanos con género gramatical explícito. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.0) |
+| [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Página `/anuncios` (convocatoria abierta de talento en Supabase), motor de temas reales por identidad y lugar de origen para los 4 locutores (`host_topics`) y convención Kaiju No. 8 para versiones mayores. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
 | [**`v2.2.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) | — | 2026-12-11 | Interfaz simplificada, Times New Roman + Inter/Helvetica, color dinámico por locutor, retratos cuadrados, sin `140.1` ni nombres de bloque. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) |
 | [**`v2.1.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) | — | 2026-12-11 | Reproductor estilo iPod con espectrograma en vivo, tema día/noche automático, fix de Vercel, migraciones Supabase + RLS y fotos/bocetos. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.1.0) |
 | [**`v2.0.1`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) | — | 2026-12-10 | Diálogos entre locutores, buzón de dedicatorias (`messages`), honeypot en formularios y páginas legales. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.0.1) |
@@ -124,7 +129,7 @@ Para consultar las notas detalladas por commit (`git notes`):
 
 ```bash
 git fetch origin refs/notes/*:refs/notes/*
-git log --show-notes -n 10
+git log --show-notes -n 15
 ```
 
 ---
@@ -132,14 +137,19 @@ git log --show-notes -n 10
 ## Pruebas y documentación
 
 ```bash
-pnpm test:unit       # Pruebas unitarias de cola, horarios, patrocinadores y rate limit
+pnpm test:unit       # 11 pruebas unitarias (cola, horarios, ElevenLabs, Range/duración, género, SSRF)
 pnpm test:security   # Auditoría básica de cabeceras, RLS y endpoints
 pnpm test:load       # Simulación de tráfico concurrente (también existe scripts/k6-traffic.js)
 ```
 
 - [`CHANGELOG.md`](CHANGELOG.md) — historial completo de cambios.
-- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — estructura de carpetas, API y esquema SQL.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — guía para colaborar.
-- [`SECURITY.md`](SECURITY.md) — política de seguridad.
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) — estructura de carpetas, API, audio universal y esquema SQL.
+- [`docs/LOCUTORES-IA.md`](docs/LOCUTORES-IA.md) — diálogos de 2 voces, parámetros de ElevenLabs, género y diagnóstico en vivo.
+- [`docs/CLOUDFLARE-MUSICA.md`](docs/CLOUDFLARE-MUSICA.md) — guía de Cloudflare R2, Google Drive, Dropbox y detección de duración.
+- [`docs/DESPLIEGUE-VERCEL.md`](docs/DESPLIEGUE-VERCEL.md) — despliegue y variables en Vercel.
+- [`docs/SUPABASE-SETUP.md`](docs/SUPABASE-SETUP.md) — migraciones (`0001`–`0007`), RLS, buckets y Edge Functions.
+- [`docs/MANTENIMIENTO.md`](docs/MANTENIMIENTO.md) — operación del día a día.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — guía para colaborar y usar `git notes`.
+- [`SECURITY.md`](SECURITY.md) — política y medidas de seguridad.
 
 Licencia [MIT](LICENSE).
