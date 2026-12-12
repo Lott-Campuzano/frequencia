@@ -1,7 +1,14 @@
-// Edge function: update_local_context
-// Cron cada 2 horas. Open-Meteo + Google News RSS. Nunca inventa datos:
-// si un origen falla, reutiliza el último valor válido; si ambos fallan,
-// devuelve el último contexto completo.
+// Edge Function: update_local_context
+//
+// Por qué existe:
+// - Alimenta la tabla `local_context` con clima real (Open-Meteo) y titulares reales
+//   (Google News RSS) para que los locutores hablen de hechos actuales sin inventar nada.
+// - Si una fuente externa falla o expira el timeout (8 s), reutiliza el último dato real
+//   guardado; si ambas fallan, no inserta texto sintético y conserva el contexto anterior.
+//
+// Cómo y cuándo se ejecuta:
+// - Disparada cada 2 horas por `pg_cron` (ver `supabase/migrations/0001_init.sql`) o de
+//   forma manual desde `/admin` con `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { CORS_HEADERS, json } from "../_shared/radio.ts";
 

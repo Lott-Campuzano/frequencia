@@ -1,6 +1,10 @@
-// Edge function: get_queue
-// Cola determinista de 3 bloques (9 canciones + 3 voces), cambia cada 10 min.
-// Pública: solo lectura.
+// Edge Function: get_queue
+//
+// Por qué existe y cómo protege datos internos:
+// - Devuelve una cola determinista de 3 bloques (9 canciones + 3 cortes de voz) que rota
+//   cada 10 minutos para que distintos oyentes sintonicen una programación coherente.
+// - Selecciona solo columnas públicas de `hosts` para nunca filtrar `personality_prompt`
+//   ni `elevenlabs_voice_id` en respuestas públicas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   CORS_HEADERS,
@@ -12,7 +16,6 @@ import {
   json,
   mexicoClock,
   mexicoHour,
-  type Host,
   type HostId,
   type LocalContext,
   type Song,
@@ -30,7 +33,9 @@ Deno.serve(async (req) => {
 
   const [{ data: hosts }, { data: songs }, { data: context }, { data: sponsors }] =
     await Promise.all([
-      supabase.from("hosts").select("*"),
+      supabase
+        .from("hosts")
+        .select("id, name, genre_focus, catchphrase, block_hours, photo_url"),
       supabase
         .from("songs")
         .select(
@@ -40,7 +45,7 @@ Deno.serve(async (req) => {
       supabase.from("sponsors").select("*").eq("is_active", true),
     ]);
 
-  const hostList = (hosts ?? []) as Host[];
+  const hostList = (hosts ?? []) as Array<{ id: HostId } & Record<string, unknown>>;
   const url = new URL(req.url);
   const requested = url.searchParams.get("host") as HostId | null;
   const hostId =
@@ -56,7 +61,7 @@ Deno.serve(async (req) => {
   const items = buildQueue((songs ?? []) as Song[], hostId, seed, 3);
 
   return json({
-    station: "FREQUENCIA 140.1",
+    station: "La Freqüencia",
     clock: mexicoClock(),
     block: { ...block, host },
     sponsor: activeSponsor((sponsors ?? []) as Sponsor[], block),

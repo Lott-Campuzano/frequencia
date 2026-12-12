@@ -6,8 +6,14 @@ import { useRadio } from "./player-provider";
 const BAR_COUNT = 28;
 
 /**
- * Espectrograma en tiempo real conectado al AnalyserNode de Web Audio.
- * Cuando está en pausa muestra una línea base tranquila sin animación falsa.
+ * Espectrograma en tiempo real conectado al `AnalyserNode` de Web Audio.
+ *
+ * Por qué usa `<canvas>` + `requestAnimationFrame` en vez de barras DOM en React:
+ * - Actualizar 28 barras a 60 fps mediante estado React dispararía re-renders constantes
+ *   en todo el reproductor; leer `getFrequencyData(bins)` directo en un bucle `rAF` mantiene
+ *   el costo casi en cero y respeta `prefers-reduced-motion: reduce` (dibuja solo la línea
+ *   base estática) y `devicePixelRatio` (topado a 2× para no saturar GPUs móviles).
+ * - Cuando está en pausa muestra una línea base tranquila sin animación falsa.
  */
 export function Spectrogram({ isVoice = false }: { isVoice?: boolean }) {
   const { status, getFrequencyData } = useRadio();

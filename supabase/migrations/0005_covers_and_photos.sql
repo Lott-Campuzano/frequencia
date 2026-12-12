@@ -1,9 +1,15 @@
 -- ===========================================================================
--- FREQUENCIA — carátulas de canciones, fotos de locutores y bucket media
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl (Bakend de sideprojects)
+-- La Freqüencia — migración 0005: carátulas, fotos de locutores y bucket media
 --
--- Ejecuta este archivo DESPUÉS de 0001_init.sql..0004_messages.sql.
--- Es idempotente: puedes correrlo varias veces sin romper nada.
+-- Por qué existe:
+-- - Agrega `songs.cover_url` y `hosts.photo_url` sin romper instalaciones previas
+--   (si son NULL, la UI usa portadas geométricas deterministas y retratos locales).
+-- - Crea el bucket público `media` limitado a 5 MB y JPG/PNG/WebP (sin SVG para
+--   impedir XSS almacenado) y revoca ejecución de `refresh_artist_stats()` a roles
+--   públicos para mantener mínimo privilegio.
+--
+-- Cuándo ejecutarla:
+-- - Después de `0001_init.sql`..`0004_messages.sql`. Es idempotente.
 -- ===========================================================================
 
 -- Carátula opcional por canción. Si es NULL, el reproductor genera una portada

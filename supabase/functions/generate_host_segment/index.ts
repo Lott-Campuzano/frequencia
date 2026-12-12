@@ -1,9 +1,15 @@
-// Edge function: generate_host_segment
-// Genera un guion con datos reales de la DB, lo convierte a voz con ElevenLabs,
-// lo sube a Storage y guarda la fila en voice_segments.
+// Edge Function: generate_host_segment
 //
-// Requiere Authorization: Bearer <SERVICE_ROLE_KEY>.
-// Si falta bio_short del artista, responde 409 y NO inventa nada.
+// Por qué existe:
+// - Permite generar cortes individuales de voz directamente desde Supabase (p. ej. jobs
+//   programados o webhooks internos) sin pasar por Next.js, respetando la misma regla
+//   editorial de cero alucinaciones: si falta `bio_short`, responde HTTP 409 (`MISSING_BIO`).
+//
+// Cómo y cuándo se ejecuta:
+// - Protegida con `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`.
+// - Lee catálogo, contexto y patrocinador, redacta guion con OpenAI (o fallback demo),
+//   sintetiza con ElevenLabs respetando los 5 parámetros del host (y estabilidad discreta
+//   en `eleven_v3`), sube el MP3 al bucket `voice_segments` e inserta en `voice_segments`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   CORS_HEADERS,
@@ -188,24 +194,45 @@ Deno.serve(async (req) => {
   const voiceId = host.elevenlabs_voice_id;
   if (elevenKey && voiceId && !voiceId.startsWith("REEMPLAZAR")) {
     try {
+      const modelId = (Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2").trim();
+      const isV3 = /^eleven_v3/i.test(modelId);
+      const isV4 = /^eleven_v4/i.test(modelId);
+      const rawStability = Number(host.voice_settings?.stability);
+      const stability = Math.min(1, Math.max(0, Number.isFinite(rawStability) ? rawStability : 0.55));
+      const v3Stability = stability < 0.25 ? 0.0 : stability <= 0.75 ? 0.5 : 1.0;
+      const rawSim = Number(host.voice_settings?.similarity_boost ?? 0.75);
+      const similarityBoost = Math.min(1, Math.max(0, Number.isFinite(rawSim) ? rawSim : 0.75));
+      const rawStyle = Number(host.voice_settings?.style_exaggeration);
+      const style = Math.min(1, Math.max(0, Number.isFinite(rawStyle) ? rawStyle : 0.12));
+      const rawSpeed = Number(host.voice_settings?.speed ?? 1.0);
+      const speed = Math.min(1.2, Math.max(0.7, Number.isFinite(rawSpeed) ? rawSpeed : 1.0));
+      const speakerBoost = host.voice_settings?.use_speaker_boost ?? true;
+
+      const voiceSettings = isV3
+        ? { stability: v3Stability, similarity_boost: similarityBoost }
+        : isV4
+          ? { stability, similarity_boost: similarityBoost }
+          : {
+              stability,
+              similarity_boost: similarityBoost,
+              style,
+              speed,
+              use_speaker_boost: speakerBoost,
+            };
+
       const res = await fetch(
-        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
+        `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId.trim())}?output_format=mp3_44100_128`,
         {
           method: "POST",
           headers: {
             "content-type": "application/json",
             accept: "audio/mpeg",
-            "xi-api-key": elevenKey,
+            "xi-api-key": elevenKey.trim(),
           },
           body: JSON.stringify({
             text,
-            model_id: Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2",
-            voice_settings: {
-              stability: host.voice_settings?.stability ?? 0.5,
-              similarity_boost: 0.75,
-              style: host.voice_settings?.style_exaggeration ?? 0.5,
-              use_speaker_boost: true,
-            },
+            model_id: modelId,
+            voice_settings: voiceSettings,
           }),
           signal: AbortSignal.timeout(45000),
         },

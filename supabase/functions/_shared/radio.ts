@@ -1,5 +1,12 @@
-// Utilidades compartidas por las edge functions de Supabase (Deno).
-// No importa nada del proyecto Next.js: debe poder desplegarse solo.
+/**
+ * Utilidades compartidas por las Edge Functions de Supabase (runtime Deno).
+ *
+ * Por qué está separado de `src/lib/radio.ts`:
+ * - Las Edge Functions se empaquetan y despliegan de forma aislada en Supabase/Deno sin
+ *   acceso al árbol de Next.js ni a Node.js. Duplicar estas reglas puras (horarios en
+ *   `America/Mexico_City`, cola 3+1 y prompts) permite desplegar cualquier función con
+ *   `supabase functions deploy` sin dependencias externas.
+ */
 
 export type HostId = "xander" | "sari" | "jai" | "bry";
 
@@ -12,7 +19,13 @@ export type Host = {
   genre_focus: string;
   personality_prompt: string;
   elevenlabs_voice_id: string;
-  voice_settings: { stability: number; style_exaggeration: number };
+  voice_settings: {
+    stability: number;
+    style_exaggeration: number;
+    similarity_boost?: number;
+    speed?: number;
+    use_speaker_boost?: boolean;
+  };
   catchphrase: string;
   block_hours: string;
 };

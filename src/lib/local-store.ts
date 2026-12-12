@@ -1,3 +1,18 @@
+/**
+ * Almacén local en JSON (`.data/db.json`) para operar La Freqüencia sin Supabase.
+ *
+ * Por qué existe y cómo evita corrupción de datos:
+ * - Permite que cualquier contribuidor clone el proyecto y pruebe toda la app (reproductor,
+ *   catálogo, panel `/admin`, dedicatorias y solicitudes) sin crear cuentas ni bases externas.
+ * - Serializa todas las escrituras mediante una cadena de promesas (`store.chain`) y guarda
+ *   de forma atómica (`.tmp` + `rename`) para que dos peticiones simultáneas nunca trunquen
+ *   ni corrompan `db.json`.
+ * - Mantiene el estado en `globalThis.__frequenciaStore` para sobrevivir recargas en caliente
+ *   de Next.js en desarrollo sin recargar el disco en cada petición.
+ *
+ * Cuándo se usa:
+ * - Automáticamente desde `src/lib/repo.ts` cuando faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY`.
+ */
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type {

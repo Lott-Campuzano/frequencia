@@ -1,6 +1,6 @@
 # Arquitectura de La Freqüencia
 
-Este documento explica cómo evolucionó el proyecto desde su primera versión hasta **`v2.4.0`** y cómo se conectan hoy el navegador, Next.js 15, Supabase, Cloudflare R2 (y enlaces externos universales), OpenAI, ElevenLabs y Docker.
+Este documento explica cómo evolucionó el proyecto desde su primera versión hasta **`v2.4.1`** y cómo se conectan hoy el navegador, Next.js 15, Supabase, Cloudflare R2 (y enlaces externos universales), OpenAI, ElevenLabs y Docker.
 
 ---
 
@@ -12,11 +12,14 @@ Este documento explica cómo evolucionó el proyecto desde su primera versión h
 4. **`v2.1.0`:** fix de Vercel (`vercel.json`), reproductor estilo iPod con espectrograma en vivo (`AnalyserNode`), tema claro/oscuro dinámico por hora del día, migraciones `0001`–`0005` y subida de imágenes (`media`).
 5. **`v2.2.0`:** interfaz simplificada, tipografía Times New Roman + Inter/Helvetica, color dinámico por locutor (`data-host`), retratos cuadrados consistentes, sin `140.1` ni nombres de bloque.
 6. **`v2.3.0`:** página `/anuncios` (convocatoria abierta de talento conectada a Supabase, `0006_talent_submissions.sql`), motor de temas reales por identidad y pueblo de origen (`host_topics`, `0007_host_topics.sql`) y convención Kaiju No. 8 solo para versiones mayores.
-7. **`v2.4.0` (actual):**
+7. **`v2.4.0`:**
    - Proxy *same-origin* seguro (`/api/audio-proxy`) + normalizador y parser binario de duración vía HTTP Range (`src/lib/audio-meta.ts`) para Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, S3 y enlaces directos.
    - Fix crítico de eventos en decks A/B (`use-radio-engine.ts`), precarga automática de duración antes de pulsar Play, auto-curación verificada en servidor (`POST /api/songs/duration`) y sincronización masiva en `/admin`.
    - Subida de MP3 a Supabase Storage con Node `Buffer` (`storage.ts`), cliente dedicado `src/lib/elevenlabs.ts` (concurrencia 2 para plan Free, reintentos `429`/`5xx`, `previous_text`/`next_text`), prioridad de Voice IDs en Supabase y diagnóstico en vivo 1-clic (`POST /api/admin/ai-test`).
    - Guiones naturales de compas mexicanos con género gramatical explícito (Sari mujer; Xander/Jai/Bry hombres), sanitizador `sanitizeSpokenText` y los **5 controles de ElevenLabs + 3 presets** en `/admin → Locutores`.
+8. **`v2.4.1` (actual):**
+   - Fix de audio roto, sintético y "voz de ardilla" en transiciones e intervenciones: silencios Mono (`channelMode` del clip), protección del *bit reservoir* (`main_data_begin`), eliminación de cabeceras `Xing`/`Info`/`VBRI`, sincronía encadenada, `previous_text`/`next_text` solo dentro del mismo locutor y fin del corte anticipado de 3.4 s sobre voces.
+   - Limpieza de referencias privadas en migraciones `0001`–`0007`, endurecimiento de Edge Functions públicas (`get_now_playing`, `get_queue`) y documentación del *por qué / cómo / cuándo* en infraestructura y frontend clave.
 
 ---
 
@@ -55,7 +58,7 @@ Para lograr transiciones suaves (*crossfade*), duración exacta en cualquier enl
 ```
 
 - Ambos decks (`audioA` y `audioB`) escuchan permanentemente `loadedmetadata`, `durationchange`, `timeupdate` y `ended`, filtrando por el deck activo (`activeRef.current === which`) para no perder nunca eventos al alternar pistas.
-- Mientras suena la pista en un deck, la siguiente pista (o intervención de voz) arranca en el otro deck con rampa lineal de volumen (~0.9 s).
+- Mientras suena la pista en un deck, la siguiente pista (o intervención de voz) arranca en el otro deck con rampa lineal de volumen (~0.9 s). El crossfade anticipado (`remaining <= 3.4 s`) se aplica solo a canciones para nunca cortar los últimos segundos de una intervención de voz.
 - Para enlaces de **Google Drive, Dropbox y OneDrive**, el reproductor enruta directo por `/api/audio-proxy?songId=<uuid>`; para **Cloudflare R2** y otros dominios intenta directo primero y, si falta CORS, cae automáticamente al proxy y recuerda ese origen en sesión.
 - Al cargar la cola, las canciones externas con duración default (`<= 1` o `30` s) disparan precarga automática vía `POST /api/songs/duration` (con respaldo `<audio preload="metadata">`) antes de pulsar Play.
 - El `AnalyserNode` (`fftSize = 128`) alimenta a `Spectrogram` por `requestAnimationFrame` sin re-renders de React, y `navigator.mediaSession` expone controles en pantalla bloqueada.
@@ -68,6 +71,7 @@ Si llegas a contribuir al repositorio, este resumen explica **qué problemas rea
 
 | Problema real detectado | Por qué se resolvió así | Dónde vive y cuándo aplica |
 | --- | --- | --- |
+| **Diálogos y transiciones sonaban rotos, sintéticos o con "voz de ardilla".** | `silentFrames()` inyectaba frames Joint Stereo (`0x40`, 2 ch) entre clips Mono (`0xC0`, 1 ch) de ElevenLabs, `trimStartMs()` rompía el *bit reservoir* (`main_data_begin`) en pausas negativas, no se eliminaban cabeceras `Xing`/`Info` de LAME y `use-radio-engine` cortaba los últimos 3.4 s de voces >12 s. Ahora `stitchMp3` preserva el `channelMode` exacto, limpia `Xing`/`Info`/`APEv2`, valida sincronía encadenada, une pausas negativas a `0 ms` sin mutilar frames, limita `previous_text`/`next_text` al mismo locutor y deja terminar las voces hasta `ended`. | [`src/lib/audio-stitch.ts`](../src/lib/audio-stitch.ts), [`src/lib/dialogue.ts`](../src/lib/dialogue.ts), [`src/lib/elevenlabs.ts`](../src/lib/elevenlabs.ts) y [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts). |
 | **CORS en Cloudflare R2 y enlaces compartidos de Drive/Dropbox** bloqueaban `<audio crossOrigin="anonymous">` y el espectrograma Web Audio. | Creamos un proxy *same-origin* que **solo acepta `songId` (UUID)** registrado en DB (evitando SSRF), normaliza enlaces compartidos y preserva `Range`/`206` y `Content-Type`. | [`src/app/api/audio-proxy/route.ts`](../src/app/api/audio-proxy/route.ts) y [`src/lib/audio-meta.ts`](../src/lib/audio-meta.ts). |
 | **Canciones externas marcaban `0:30` fijo** y Vercel no incluye `ffmpeg`. | Un parser binario puro lee únicamente los primeros 128 KB vía `HTTP Range` (salta carátulas ID3v2 >131 KB o lee los últimos 128 KB en OGG/M4A). Así se detecta la duración real sin bajar archivos completos. | [`src/lib/audio-meta.ts`](../src/lib/audio-meta.ts), `/api/admin/probe-audio` y `/api/songs/duration`. |
 | **Barra de progreso congelada en la primera canción** al alternar decks A/B. | Antes los listeners estaban amarrados solo al deck A; ahora ambos decks A y B escuchan permanentemente `loadedmetadata`, `durationchange`, `timeupdate` y `ended`, filtrando por `activeRef.current === which`. | [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts). |

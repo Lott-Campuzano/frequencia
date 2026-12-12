@@ -666,6 +666,8 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
       style: 0.2,
       speed: 1.04,
       useSpeakerBoost: true,
+      previousText: "Oye, ¿qué sigue en la lista?",
+      nextText: "Ahorita ponemos una de oyexino.",
       modelId: "eleven_v3",
       baseUrl: `http://127.0.0.1:${port}`,
     });
@@ -683,12 +685,129 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
       b3.model_id === "eleven_v3" &&
         b3.voice_settings.stability === 0.5 &&
         b3.voice_settings.style === undefined &&
-        b3.voice_settings.speed === undefined,
-      `Payload v3 debe ajustar stability discreta y omitir style/speed: ${JSON.stringify(b3)}`,
+        b3.voice_settings.speed === undefined &&
+        b3.previous_text === undefined &&
+        b3.next_text === undefined,
+      `Payload v3 debe ajustar stability discreta y omitir style/speed/request-stitching: ${JSON.stringify(b3)}`,
     );
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+await test("stitchMp3 preserva canal Mono (sin voz de ardilla), elimina cabeceras Xing/Info, ignora falsos syncs y protege bit reservoir", async () => {
+  const {
+    stitchMp3,
+    inspectMp3Stream,
+    mp3DurationSec,
+    trimStartMs,
+    parseMp3Frame,
+    isXingOrVbriFrame,
+  } = await import("../src/lib/audio-stitch.ts");
+
+  /** Crea un clip MP3 realista con encabezado MPEG-1 Layer III (Mono 0xC4 como ElevenLabs por defecto). */
+  function buildClip({
+    frames = 6,
+    byte1 = 0xfb,
+    byte2 = 0x90, // 128 kbps, 44.1 kHz
+    byte3 = 0xc4, // Mono (1 canal, original=1)
+    withXing = false,
+    withLeadingJunk = false,
+    mainDataBeginAfterFirst = 0,
+  } = {}) {
+    const parts = [];
+    if (withLeadingJunk) {
+      // Simula basura inicial con un falso sync MPEG-2.5 11025 Hz que antes engañaba al parser.
+      parts.push(new Uint8Array([0x00, 0xff, 0xe2, 0x10, 0x00, 0xaa, 0xbb]));
+    }
+    if (withXing) {
+      // Frame LAME Info/Xing a 32 kbps Mono (104 bytes) como suele emitirse en el frame 0.
+      const xing = new Uint8Array(104);
+      xing[0] = 0xff;
+      xing[1] = 0xfb;
+      xing[2] = 0x10; // 32 kbps, 44.1 kHz
+      xing[3] = byte3;
+      const sideInfo = (byte3 >> 6) === 3 ? 17 : 32;
+      xing.set([0x49, 0x6e, 0x66, 0x6f], 4 + sideInfo); // "Info"
+      parts.push(xing);
+    }
+    const sampleHeader = new Uint8Array([0xff, byte1, byte2, byte3]);
+    const info = parseMp3Frame(sampleHeader, 0);
+    assert(info, "Header sintético debe parsearse");
+    const audio = new Uint8Array(frames * info.length);
+    for (let i = 0; i < frames; i += 1) {
+      const o = i * info.length;
+      audio[o] = 0xff;
+      audio[o + 1] = byte1;
+      audio[o + 2] = byte2;
+      audio[o + 3] = byte3;
+      if (i > 0 && mainDataBeginAfterFirst > 0) {
+        // Escribe main_data_begin de 9 bits en side_info (MPEG-1) para simular bit reservoir activo.
+        audio[o + 4] = (mainDataBeginAfterFirst >> 1) & 0xff;
+        audio[o + 5] = (mainDataBeginAfterFirst & 0x01) << 7;
+      }
+    }
+    parts.push(audio);
+    const total = parts.reduce((acc, p) => acc + p.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const part of parts) {
+      out.set(part, offset);
+      offset += part.length;
+    }
+    return out;
+  }
+
+  // 1. Clips Mono (0xC4, como ElevenLabs mp3_44100_128) con Xing, basura y pausas +/-.
+  const clipA = buildClip({ frames: 6, withXing: true, withLeadingJunk: true });
+  const clipB = buildClip({ frames: 6, withXing: true, mainDataBeginAfterFirst: 180 });
+  const clipC = buildClip({ frames: 5, withXing: false, mainDataBeginAfterFirst: 220 });
+  // Clip incompatible (22050 Hz MPEG-2 Mono): debe omitirse en vez de alterar el tono.
+  const clipBadRate = buildClip({ frames: 4, byte1: 0xf3, byte2: 0x80, byte3: 0xc4 });
+
+  const stitched = stitchMp3([
+    { bytes: clipA, pauseMs: 180 }, // Turno 0: nunca debe anteponer silencio
+    { bytes: clipB, pauseMs: 160 }, // Silencio entre turnos debe ser 100% Mono (1 ch)
+    { bytes: clipBadRate, pauseMs: 100 }, // Tasa incompatible: omitido
+    { bytes: clipC, pauseMs: -90 }, // Pausa negativa: unión a ras sin romper bit reservoir
+  ]);
+
+  const report = inspectMp3Stream(stitched);
+  assert(
+    report.channelCounts.length === 1 && report.channelCounts[0] === 1,
+    `Todos los frames (incluidos silencios) deben ser Mono (1 canal); salió: ${JSON.stringify(report.channelCounts)}`,
+  );
+  assert(
+    report.sampleRates.length === 1 && report.sampleRates[0] === 44100,
+    `Todos los frames deben ser 44100 Hz; salió: ${JSON.stringify(report.sampleRates)}`,
+  );
+  assert(report.hasXingHeader === false, "stitchMp3 debe eliminar cabeceras Xing/Info heredadas");
+
+  // 6 + 6 + 5 = 17 frames de voz + ~6 frames de silencio (160 ms / 26.12 ms ≈ 6) = 23 frames.
+  assert(
+    report.frameCount >= 22 && report.frameCount <= 24,
+    `Se esperaban ~23 frames (17 voz + ~6 silencio), salieron ${report.frameCount}`,
+  );
+  // También confirma que los silencios heredaron 128 kbps (417 bytes) del audio real,
+  // y NO los 32 kbps (104 bytes) del frame LAME Info/Xing descartado.
+  assert(
+    stitched.byteLength === report.frameCount * 417,
+    `Todos los frames deben medir 417 bytes (128 kbps Mono), pero byteLength=${stitched.byteLength} para ${report.frameCount} frames`,
+  );
+  const expectedDuration = (report.frameCount * 1152) / 44100;
+  assert(
+    Math.abs(mp3DurationSec(stitched) - expectedDuration) < 0.01,
+    `Duración inconsistente: ${mp3DurationSec(stitched)} vs ${expectedDuration}`,
+  );
+
+  // 2. trimStartMs no debe aterrizar sobre un frame con main_data_begin > 0.
+  const trimmed = trimStartMs(clipB, 100);
+  const firstTrimmedInfo = parseMp3Frame(trimmed, 0);
+  assert(firstTrimmedInfo && !isXingOrVbriFrame(trimmed, 0, firstTrimmedInfo), "trimStartMs debe devolver audio válido sin Xing");
+  assert(
+    trimmed.byteLength === 6 * 417,
+    `trimStartMs no debe cortar frames dependientes del bit reservoir (bytes: ${trimmed.byteLength})`,
+  );
 });
 
 console.log(`\nListo: ${passed} pruebas unitarias aprobadas.\n`);

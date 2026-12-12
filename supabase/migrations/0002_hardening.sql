@@ -1,9 +1,16 @@
 -- ===========================================================================
--- FREQUENCIA 140.1 — endurecimiento y observabilidad
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl (Bakend de sideprojects)
+-- La Freqüencia — migración 0002: endurecimiento, auditoría y métricas reales
 --
--- Ejecuta este archivo DESPUÉS de 0001_init.sql en el SQL Editor.
--- Todo es idempotente: puedes correrlo varias veces sin romper nada.
+-- Por qué existe:
+-- - Crea `admin_audit` (trazabilidad sin guardar contraseñas ni tokens) privada
+--   para `service_role` con retención automática de 90 días vía `pg_cron`.
+-- - Mueve el recálculo de `artist_stats` a Postgres (`refresh_artist_stats()`)
+--   con `SECURITY DEFINER` + `set search_path = public` para evitar consultas N+1
+--   desde Next.js y revocar ejecución a `anon`/`authenticated`.
+-- - Alinea límites de tamaño y MIME permitidos en los buckets de Storage.
+--
+-- Cuándo ejecutarla:
+-- - Después de `0001_init.sql`. Es 100% idempotente.
 -- ===========================================================================
 
 -- --------------------------- AUDITORÍA ADMIN -------------------------------

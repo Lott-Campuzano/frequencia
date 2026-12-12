@@ -1,12 +1,19 @@
 -- ===========================================================================
--- FREQUENCIA 140.1 — esquema inicial
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl (us-east-2)
+-- La Freqüencia — migración 0001: esquema inicial, RLS, Storage y pg_cron
 --
--- Ejecuta este archivo completo en el SQL Editor del proyecto o con:
---   supabase db push
+-- Por qué está diseñada así:
+-- - Aplica Row Level Security (RLS) en todas las tablas públicas desde el día 1:
+--   `anon` y `authenticated` solo tienen `SELECT` sobre catálogo público (hosts,
+--   artistas activos, canciones, contexto local, patrocinadores activos y stats).
+-- - Las tablas operativas o sensibles (`listening_sessions`, `voice_segments`)
+--   tienen RLS activo sin políticas para `anon`, de modo que únicamente el servidor
+--   Next.js y las Edge Functions con `service_role` pueden leer/escribir.
+-- - No inserta artistas ni canciones inventadas: solo los 4 locutores del formato
+--   (editables luego desde `/admin` con sus Voice IDs reales de ElevenLabs).
 --
--- No inserta artistas ni canciones inventadas: solo los 4 hosts del formato,
--- que después se editan en /admin con sus Voice IDs reales.
+-- Cómo y cuándo ejecutarla:
+-- - Ejecuta este archivo completo una sola vez al crear tu proyecto Supabase
+--   (en el SQL Editor o con `supabase db push`). Es idempotente.
 -- ===========================================================================
 
 create extension if not exists pgcrypto;
@@ -19,7 +26,7 @@ create table if not exists public.hosts (
   genre_focus text not null,
   personality_prompt text not null,
   elevenlabs_voice_id text not null,
-  voice_settings jsonb not null default '{"stability":0.5,"style_exaggeration":0.5}'::jsonb,
+  voice_settings jsonb not null default '{"stability":0.55,"similarity_boost":0.75,"style_exaggeration":0.12,"speed":1.0,"use_speaker_boost":true}'::jsonb,
   catchphrase text not null,
   block_hours text not null,
   updated_at timestamptz not null default now()
@@ -204,7 +211,7 @@ values
     'EDM / Electrónica',
     'Relajado, desastroso y sumamente bromista. Se le olvidan las cosas y se ríe de sí mismo. Habla rápido, con energía. Nunca es serio por más de diez segundos. Usa la muletilla ''wey, neta'' una sola vez. Sari siempre lo regaña por desordenado; él la quiere pero le da igual. Pide perdón con humor cuando llega tarde o cuando deja todo tirado.',
     'REEMPLAZAR_VOZ_XANDER',
-    '{"stability":0.30,"style_exaggeration":0.70}'::jsonb,
+    '{"stability":0.52,"similarity_boost":0.75,"style_exaggeration":0.14,"speed":1.01,"use_speaker_boost":true}'::jsonb,
     'Wey, neta',
     '20:00 - 00:00'
   ),
@@ -214,7 +221,7 @@ values
     'Folk, Regional Mexicano, Alternativo / Bedroom Pop',
     'Mandona, ordenada y analítica. Pone orden. Habla claro, corrige y explica el porqué de las canciones. Es cálida pero directa cuando algo está mal. Usa la muletilla ''A ver, escucha bien'' una sola vez. Xander siempre llega tarde y deja todo desordenado: le molesta, pero lo quiere. Explica el contexto del artista con precisión, sin adornos.',
     'REEMPLAZAR_VOZ_SARI',
-    '{"stability":0.75,"style_exaggeration":0.20}'::jsonb,
+    '{"stability":0.62,"similarity_boost":0.75,"style_exaggeration":0.10,"speed":1.0,"use_speaker_boost":true}'::jsonb,
     'A ver, escucha bien',
     '08:00 - 12:00'
   ),
@@ -224,7 +231,7 @@ values
     'Rock, Metal y derivados, Música Retro',
     'Serio, friki y obsesionado con la cultura pop. Habla de datos curiosos, películas, videojuegos, anime e historia del rock. No cuenta chistes bobos. Usa la muletilla ''Dato curioso:'' una sola vez. Bry dice que habla demasiado de cultura pop. Conecta el dato con la canción que acaba de sonar sin inventar información.',
     'REEMPLAZAR_VOZ_JAI',
-    '{"stability":0.60,"style_exaggeration":0.40}'::jsonb,
+    '{"stability":0.60,"similarity_boost":0.75,"style_exaggeration":0.10,"speed":0.99,"use_speaker_boost":true}'::jsonb,
     'Dato curioso:',
     '16:00 - 20:00'
   ),
@@ -234,7 +241,7 @@ values
     'Pop, Urbano, Rap y derivados',
     'Directo, crudo, sin filtros y honesto. Le encanta la biología y la botánica. De repente mete un dato de plantas o animales para explicar una rola. No es grosero por ser grosero: es honesto. Usa la muletilla ''Mira, te lo digo en corto'' una sola vez. Le cae bien Jai porque es el único que sí lo escucha.',
     'REEMPLAZAR_VOZ_BRY',
-    '{"stability":0.45,"style_exaggeration":0.60}'::jsonb,
+    '{"stability":0.56,"similarity_boost":0.75,"style_exaggeration":0.12,"speed":1.0,"use_speaker_boost":true}'::jsonb,
     'Mira, te lo digo en corto',
     '12:00 - 16:00'
   )
@@ -279,13 +286,13 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 /**
- * Antes de programar, guarda los secretos en Vault (una sola vez):
+ * Antes de programar, guarda tus secretos en Supabase Vault (una sola vez):
  *
- *   select vault.create_secret('https://llhtwmbtpuzjuzijufnl.supabase.co', 'project_url');
+ *   select vault.create_secret('https://TU-PROYECTO.supabase.co', 'project_url');
  *   select vault.create_secret('<SERVICE_ROLE_KEY>', 'service_role_key');
  *
  * Después ejecuta este bloque. El job llama a la edge function
- * update_local_context cada 2 horas.
+ * `update_local_context` cada 2 horas.
  */
 do $$
 begin
@@ -301,7 +308,7 @@ select cron.schedule(
   select net.http_post(
     url := coalesce(
       (select decrypted_secret from vault.decrypted_secrets where name = 'project_url'),
-      'https://llhtwmbtpuzjuzijufnl.supabase.co'
+      'https://TU-PROYECTO.supabase.co'
     ) || '/functions/v1/update_local_context',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
