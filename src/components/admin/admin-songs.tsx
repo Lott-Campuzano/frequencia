@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Artist, SongWithArtist } from "@/lib/types";
-import { PlusIcon, TrashIcon, UploadIcon } from "@/components/icons";
+import { PlusIcon, RefreshIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import { AdminSection, ConfirmButton, Field, Notice, adminFetch } from "./admin-ui";
 
 type FormState = {
@@ -14,16 +14,34 @@ type FormState = {
   cover_url: string;
 };
 
+type ProbeResponse = {
+  ok: boolean;
+  normalizedUrl: string;
+  provider: string;
+  durationSec: number | null;
+  contentType: string | null;
+  bytes: number | null;
+  format: string | null;
+  error: string | null;
+};
+
+type SyncResponse = {
+  total: number;
+  updated: number;
+  failed: number;
+};
+
 const EMPTY: FormState = {
   artist_id: "",
   title: "",
   genre: "",
-  duration_sec: "30",
+  duration_sec: "",
   file_url: "",
   cover_url: "",
 };
 
 function mmss(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "--:--";
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
@@ -42,10 +60,14 @@ export function AdminSongs({
   const [file, setFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [probeInfo, setProbeInfo] = useState<{ ok: boolean; text: string } | null>(null);
+  const [syncingAll, setSyncingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const coverRef = useRef<HTMLInputElement | null>(null);
+  const lastProbedUrlRef = useRef<string>("");
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -56,7 +78,9 @@ export function AdminSongs({
     setEditing(null);
     setFile(null);
     setCoverFile(null);
+    setProbeInfo(null);
     setError(null);
+    lastProbedUrlRef.current = "";
     if (fileRef.current) fileRef.current.value = "";
     if (coverRef.current) coverRef.current.value = "";
   }
@@ -65,8 +89,10 @@ export function AdminSongs({
     setEditing(song.id);
     setError(null);
     setOk(null);
+    setProbeInfo(null);
     setFile(null);
     setCoverFile(null);
+    lastProbedUrlRef.current = song.file_url;
     setForm({
       artist_id: song.artist_id,
       title: song.title,
@@ -78,26 +104,150 @@ export function AdminSongs({
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function probeBrowserDuration(src: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      try {
+        const audio = new Audio();
+        audio.preload = "metadata";
+        const timeout = window.setTimeout(() => {
+          audio.src = "";
+          resolve(null);
+        }, 7000);
+        audio.addEventListener(
+          "loadedmetadata",
+          () => {
+            window.clearTimeout(timeout);
+            const dur =
+              Number.isFinite(audio.duration) && audio.duration >= 1
+                ? Math.round(audio.duration)
+                : null;
+            audio.src = "";
+            resolve(dur);
+          },
+          { once: true },
+        );
+        audio.addEventListener(
+          "error",
+          () => {
+            window.clearTimeout(timeout);
+            resolve(null);
+          },
+          { once: true },
+        );
+        audio.src = src;
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
   function pickFile(selected: File | null) {
     setFile(selected);
+    setProbeInfo(null);
     if (!selected) return;
     try {
       const url = URL.createObjectURL(selected);
-      const audio = new Audio();
-      audio.preload = "metadata";
-      audio.src = url;
-      audio.addEventListener(
-        "loadedmetadata",
-        () => {
-          if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            update("duration_sec", String(Math.round(audio.duration)));
-          }
-          URL.revokeObjectURL(url);
-        },
-        { once: true },
-      );
+      void probeBrowserDuration(url).then((dur) => {
+        if (dur) {
+          update("duration_sec", String(dur));
+          setProbeInfo({ ok: true, text: `Duración detectada del archivo: ${mmss(dur)}` });
+        }
+        URL.revokeObjectURL(url);
+      });
     } catch {
       /* duración manual */
+    }
+  }
+
+  async function probeExternalUrl(targetUrl?: string) {
+    const raw = (targetUrl ?? form.file_url).trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+
+    setProbing(true);
+    setProbeInfo(null);
+    lastProbedUrlRef.current = raw;
+
+    try {
+      const res = await fetch("/api/admin/probe-audio", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: raw }),
+      });
+      const data = (await res.json()) as ProbeResponse & { error?: string };
+
+      if (!data.ok) {
+        setProbeInfo({
+          ok: false,
+          text: data.error || "No se pudo verificar el enlace de audio.",
+        });
+        return;
+      }
+
+      if (data.normalizedUrl && data.normalizedUrl !== raw) {
+        lastProbedUrlRef.current = data.normalizedUrl;
+        update("file_url", data.normalizedUrl);
+      }
+
+      let detected = data.durationSec;
+      if (!detected) {
+        detected = await probeBrowserDuration(data.normalizedUrl || raw);
+      }
+
+      if (detected) {
+        update("duration_sec", String(detected));
+        const normalizedNote =
+          data.normalizedUrl && data.normalizedUrl !== raw ? " (enlace normalizado)" : "";
+        setProbeInfo({
+          ok: true,
+          text: `Detectada: ${mmss(detected)} · ${data.format ?? "Audio"} · ${data.provider}${normalizedNote}`,
+        });
+      } else {
+        setProbeInfo({
+          ok: true,
+          text: `Enlace válido en ${data.provider}; si no aparece la duración, se ajustará al reproducir.`,
+        });
+      }
+    } catch {
+      setProbeInfo({
+        ok: false,
+        text: "No se pudo consultar el enlace ahora. Al guardar se volverá a intentar.",
+      });
+    } finally {
+      setProbing(false);
+    }
+  }
+
+  // Detecta automáticamente duración y normaliza enlaces al pegar una URL externa (R2, Drive, Dropbox, etc.)
+  useEffect(() => {
+    const trimmed = form.file_url.trim();
+    if (!/^https?:\/\/.+\..+/i.test(trimmed)) return;
+    if (trimmed === lastProbedUrlRef.current) return;
+    const timer = window.setTimeout(() => {
+      void probeExternalUrl(trimmed);
+    }, 650);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.file_url]);
+
+  async function syncAllDurations() {
+    if (syncingAll) return;
+    setSyncingAll(true);
+    setError(null);
+    setOk(null);
+    try {
+      const res = await adminFetch<SyncResponse>("/api/admin/songs/sync-durations", {
+        method: "POST",
+      });
+      setOk(
+        `Duraciones sincronizadas: ${res.updated} actualizadas de ${res.total} enlaces externos${
+          res.failed > 0 ? ` (${res.failed} con aviso)` : ""
+        }.`,
+      );
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron sincronizar las duraciones.");
+    } finally {
+      setSyncingAll(false);
     }
   }
 
@@ -107,7 +257,7 @@ export function AdminSongs({
     setError(null);
     setOk(null);
     try {
-      let fileUrl = form.file_url;
+      let fileUrl = form.file_url.trim();
       let coverUrl = form.cover_url.trim();
 
       if (file) {
@@ -133,11 +283,13 @@ export function AdminSongs({
 
       if (!fileUrl) throw new Error("Sube un archivo de audio o pega una URL.");
 
+      const parsedDuration = Number(form.duration_sec);
       const payload = {
         artist_id: form.artist_id,
         title: form.title,
         genre: form.genre,
-        duration_sec: Number(form.duration_sec) || 30,
+        // Si se deja vacío (0), el backend detecta la duración real automáticamente desde el enlace.
+        duration_sec: Number.isFinite(parsedDuration) && parsedDuration > 0 ? Math.round(parsedDuration) : 0,
         file_url: fileUrl,
         cover_url: coverUrl || null,
       };
@@ -182,7 +334,7 @@ export function AdminSongs({
     <div className="space-y-4">
       <AdminSection
         title={editing ? "Editar canción" : "Subir canción"}
-        description="MP3, WAV, M4A, OGG, FLAC o AAC hasta 40 MB (o URL de Cloudflare R2). Si no subes carátula, el reproductor genera una automáticamente."
+        description="Acepta archivos locales (MP3, WAV, M4A, OGG, FLAC, AAC) o enlaces públicos de Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub o cualquier URL directa."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -222,7 +374,10 @@ export function AdminSongs({
                 maxLength={80}
               />
             </Field>
-            <Field label="Duración (segundos)" hint="Se calcula sola al elegir el audio.">
+            <Field
+              label="Duración (segundos)"
+              hint="Se detecta automáticamente al elegir archivo o pegar URL."
+            >
               <input
                 type="number"
                 min={1}
@@ -230,7 +385,7 @@ export function AdminSongs({
                 className="field"
                 value={form.duration_sec}
                 onChange={(e) => update("duration_sec", e.target.value)}
-                required
+                placeholder={probing ? "Detectando…" : "Automático"}
               />
             </Field>
           </div>
@@ -254,16 +409,37 @@ export function AdminSongs({
             </Field>
 
             <Field
-              label="O URL directa del audio"
-              hint="Ideal para Cloudflare R2 o Supabase Storage."
+              label="O URL directa / compartida del audio"
+              hint="Cloudflare R2, Google Drive (público), Dropbox, OneDrive, GitHub o enlace directo."
             >
-              <input
-                className="field"
-                value={form.file_url}
-                onChange={(e) => update("file_url", e.target.value)}
-                placeholder="https://musica.tudominio.com/cancion.mp3"
-                maxLength={1000}
-              />
+              <div className="flex gap-2">
+                <input
+                  className="field flex-1"
+                  value={form.file_url}
+                  onChange={(e) => update("file_url", e.target.value)}
+                  placeholder="https://…r2.dev/rola.mp3 o enlace de Drive/Dropbox"
+                  maxLength={1000}
+                />
+                <button
+                  type="button"
+                  onClick={() => void probeExternalUrl()}
+                  disabled={probing || !/^https?:\/\//i.test(form.file_url.trim())}
+                  className="btn btn-ghost shrink-0 px-3 text-xs"
+                  title="Normalizar enlace y detectar duración"
+                >
+                  {probing ? "Leyendo…" : "Detectar"}
+                </button>
+              </div>
+              {probeInfo ? (
+                <p
+                  className={`mt-1.5 font-mono text-[11px] ${
+                    probeInfo.ok ? "text-acid" : "text-live"
+                  }`}
+                >
+                  {probeInfo.ok ? "✓ " : "✗ "}
+                  {probeInfo.text}
+                </p>
+              ) : null}
             </Field>
           </div>
 
@@ -315,6 +491,17 @@ export function AdminSongs({
       <AdminSection
         title={`Canciones (${songs.length})`}
         description="Cada play se cuenta al iniciar la canción (candado de 3 minutos por sesión)."
+        actions={
+          <button
+            type="button"
+            className="btn btn-ghost min-h-8 px-3 py-1 text-xs"
+            onClick={() => void syncAllDurations()}
+            disabled={syncingAll || songs.length === 0}
+          >
+            <RefreshIcon className={`h-3.5 w-3.5 ${syncingAll ? "animate-spin" : ""}`} />
+            {syncingAll ? "Sincronizando…" : "Sincronizar duraciones"}
+          </button>
+        }
       >
         <div className="overflow-x-auto">
           <table className="admin-table min-w-[720px]">

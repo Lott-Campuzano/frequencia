@@ -58,7 +58,7 @@ export const songSchema = z.object({
   title: z.string().trim().min(1, "El título es obligatorio").max(160),
   file_url: safeMediaUrl.refine((v) => v.length > 0, "Falta el archivo"),
   cover_url: optionalMediaUrl,
-  duration_sec: z.coerce.number().int().min(1).max(60 * 60 * 3),
+  duration_sec: z.coerce.number().int().min(0).max(60 * 60 * 3).optional().default(0),
   genre: z.string().trim().min(1, "El género es obligatorio").max(80),
 });
 

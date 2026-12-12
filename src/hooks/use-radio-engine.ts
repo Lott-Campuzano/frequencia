@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { shouldPreferAudioProxy } from "@/lib/audio-meta";
 import type {
   DialogueLocutorId,
   DialogueResult,
@@ -121,6 +122,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const prefetchingRef = useRef<Set<string>>(new Set());
   const blockRef = useRef<PublicBlock | null>(initial?.block ?? null);
   const proxyOriginsRef = useRef<Set<string>>(new Set());
+  const syncedDurationsRef = useRef<Set<string>>(new Set());
+  const probedSongsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const hasInitialRef = useRef(Boolean(initial));
   if (itemsRef.current.length === 0 && initial?.items.length) {
@@ -132,6 +135,58 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     statusRef.current = next;
     setStatus(next);
   }, []);
+
+  /**
+   * Actualiza la duración real de una canción en la cola local y, si difiere de
+   * la guardada en base de datos, dispara la verificación en servidor para curarla.
+   */
+  const applySongDuration = useCallback(
+    (songId: string, durationSec: number, persistIfChanged = true) => {
+      const rounded = Math.round(durationSec);
+      if (!Number.isFinite(rounded) || rounded < 1 || rounded > 10800) return;
+
+      let previousDuration: number | null = null;
+      let changed = false;
+      const nextList = itemsRef.current.map((entry) => {
+        if (entry.type === "song" && entry.song.id === songId) {
+          previousDuration = entry.song.duration_sec;
+          if (Math.abs(entry.song.duration_sec - rounded) >= 1) {
+            changed = true;
+            return { ...entry, song: { ...entry.song, duration_sec: rounded } };
+          }
+        }
+        return entry;
+      });
+
+      if (changed) {
+        itemsRef.current = nextList;
+        setItems(nextList);
+        const active = nextList[indexRef.current];
+        if (active?.type === "song" && active.song.id === songId) {
+          setCurrent(active);
+          setProgress((prev) => ({
+            current: prev.current,
+            duration: prev.duration && Math.abs(prev.duration - rounded) < 1 ? prev.duration : rounded,
+          }));
+        }
+      }
+
+      if (
+        persistIfChanged &&
+        previousDuration !== null &&
+        Math.abs(previousDuration - rounded) >= 2 &&
+        !syncedDurationsRef.current.has(songId)
+      ) {
+        syncedDurationsRef.current.add(songId);
+        void fetch("/api/songs/duration", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ songId }),
+        }).catch(() => undefined);
+      }
+    },
+    [],
+  );
 
   const masterVolume = useCallback(() => {
     if (masterRef.current && ctxRef.current) {
@@ -342,10 +397,19 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         /* url relativa */
       }
 
-      // Si este dominio externo ya falló por CORS antes, vamos directo al proxy same-origin.
-      if (isCrossOrigin && proxyUrl && proxyOriginsRef.current.has(origin)) {
+      // Si el proveedor bloquea CORS/enlaces compartidos (Drive, Dropbox, OneDrive)
+      // o ya falló antes, vamos directo al proxy same-origin.
+      const preferProxy =
+        isCrossOrigin &&
+        Boolean(proxyUrl) &&
+        (shouldPreferAudioProxy(url) || proxyOriginsRef.current.has(origin));
+
+      if (preferProxy && proxyUrl) {
         const proxied = await tryPlay(proxyUrl);
         if (proxied.ok) return { ok: true };
+        if (proxied.errName === "NotAllowedError") {
+          return { ok: false, error: "Toca Play una vez más para iniciar el audio." };
+        }
       } else {
         const direct = await tryPlay(url);
         if (direct.ok) return { ok: true };
@@ -360,20 +424,26 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         }
       }
 
-      // Diagnóstico puntual si el archivo remoto devolvió 404/403.
+      // Diagnóstico puntual si el archivo remoto devolvió 404/403/422.
       if (proxyUrl) {
         try {
           const probe = await fetch(proxyUrl, { method: "HEAD", cache: "no-store" });
           if (probe.status === 404) {
             return {
               ok: false,
-              error: "El archivo MP3 no existe en esa URL (HTTP 404). Revisa el nombre en Cloudflare R2.",
+              error: "El archivo de audio no existe en esa URL (HTTP 404). Revisa el enlace.",
             };
           }
           if (probe.status === 403) {
             return {
               ok: false,
-              error: "Acceso denegado al archivo (HTTP 403). Verifica que el acceso público del bucket R2 esté activo.",
+              error: "Acceso denegado al archivo (HTTP 403). Verifica que el archivo sea público.",
+            };
+          }
+          if (probe.status === 422) {
+            return {
+              ok: false,
+              error: "El enlace devolvió una página web en vez de audio. Verifica que el archivo sea público y directo.",
             };
           }
           if (!probe.ok) {
@@ -471,7 +541,18 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       indexRef.current = targetIndex;
       setIndex(targetIndex);
       setCurrent(item);
-      setProgress({ current: 0, duration: item.type === "song" ? item.song.duration_sec : 0 });
+
+      const activeEl = elementFor(other);
+      const liveDuration =
+        activeEl && Number.isFinite(activeEl.duration) && activeEl.duration > 0
+          ? activeEl.duration
+          : item.type === "song"
+            ? item.song.duration_sec
+            : 0;
+      setProgress({ current: activeEl?.currentTime ?? 0, duration: liveDuration });
+      if (item.type === "song" && activeEl && Number.isFinite(activeEl.duration) && activeEl.duration >= 1) {
+        applySongDuration(item.song.id, activeEl.duration);
+      }
 
       if (item.type === "voice") {
         setVoiceText(segment && "text" in segment ? segment.text : null);
@@ -506,7 +587,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         navigator.mediaSession.metadata = md;
       }
     },
-    [ensureGraph, fade, fetchSegment, prefetchNeighbour, resolveNextPlayable, sendHeartbeat, setEngineStatus, startOn],
+    [applySongDuration, ensureGraph, fade, fetchSegment, prefetchNeighbour, resolveNextPlayable, sendHeartbeat, setEngineStatus, startOn],
   );
 
   const nextPlayableIndex = useCallback(async () => {
@@ -796,40 +877,181 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     document.documentElement.dataset.host = block.host.id;
   }, [block?.host.id]);
 
-  // Progreso + crossfade
+  // Progreso + metadatos de duración + crossfade (escucha ambos decks A/B para no perder eventos al alternar)
   useEffect(() => {
-    const el = elementFor(activeRef.current);
-    if (!el) return;
+    const a = audioARef.current;
+    const b = audioBRef.current;
+    const decks: { which: "a" | "b"; el: HTMLAudioElement }[] = [];
+    if (a) decks.push({ which: "a", el: a });
+    if (b) decks.push({ which: "b", el: b });
+    if (!decks.length) return;
 
-    const onTime = () => {
-      if (!el.duration || Number.isNaN(el.duration)) return;
-      setProgress({ current: el.currentTime, duration: el.duration });
-      if (statusRef.current !== "playing" || transitioningRef.current) return;
-      const remaining = el.duration - el.currentTime;
-      if (el.duration > 12 && remaining <= 3.4 && remaining > 0) {
-        const list = itemsRef.current;
-        const next = list[(indexRef.current + 1) % Math.max(list.length, 1)];
-        if (!next) return;
-        if (next.type === "song") {
-          void advance();
-        } else {
-          const cached = segmentsRef.current.get(next.id);
-          if (cached && !("skip" in cached) && cached.audioUrl) void advance();
+    const cleanups = decks.map(({ which, el }) => {
+      const readSafeDuration = (): number => {
+        if (Number.isFinite(el.duration) && el.duration > 0) return el.duration;
+        const activeItem = itemsRef.current[indexRef.current];
+        return activeItem?.type === "song" ? activeItem.song.duration_sec : 0;
+      };
+
+      const onMeta = () => {
+        if (activeRef.current !== which) return;
+        const dur = readSafeDuration();
+        if (dur > 0) {
+          setProgress({ current: el.currentTime || 0, duration: dur });
+        }
+        const activeItem = itemsRef.current[indexRef.current];
+        if (
+          activeItem?.type === "song" &&
+          Number.isFinite(el.duration) &&
+          el.duration >= 1
+        ) {
+          applySongDuration(activeItem.song.id, el.duration);
+        }
+      };
+
+      const onTime = () => {
+        if (activeRef.current !== which) return;
+        const dur = readSafeDuration();
+        setProgress({ current: el.currentTime || 0, duration: dur });
+
+        const activeItem = itemsRef.current[indexRef.current];
+        if (
+          activeItem?.type === "song" &&
+          Number.isFinite(el.duration) &&
+          el.duration >= 1 &&
+          Math.abs(el.duration - activeItem.song.duration_sec) >= 2
+        ) {
+          applySongDuration(activeItem.song.id, el.duration);
+        }
+
+        if (statusRef.current !== "playing" || transitioningRef.current) return;
+        if (!Number.isFinite(el.duration) || el.duration <= 12) return;
+        const remaining = el.duration - el.currentTime;
+        if (remaining <= 3.4 && remaining > 0) {
+          const list = itemsRef.current;
+          const next = list[(indexRef.current + 1) % Math.max(list.length, 1)];
+          if (!next) return;
+          if (next.type === "song") {
+            void advance();
+          } else {
+            const cached = segmentsRef.current.get(next.id);
+            if (cached && !("skip" in cached) && cached.audioUrl) void advance();
+          }
+        }
+      };
+
+      const onEnded = () => {
+        if (activeRef.current !== which) return;
+        void advance();
+      };
+
+      el.addEventListener("loadedmetadata", onMeta);
+      el.addEventListener("durationchange", onMeta);
+      el.addEventListener("timeupdate", onTime);
+      el.addEventListener("ended", onEnded);
+
+      return () => {
+        el.removeEventListener("loadedmetadata", onMeta);
+        el.removeEventListener("durationchange", onMeta);
+        el.removeEventListener("timeupdate", onTime);
+        el.removeEventListener("ended", onEnded);
+      };
+    });
+
+    return () => {
+      for (const cleanup of cleanups) cleanup();
+    };
+  }, [advance, applySongDuration]);
+
+  // Precarga automática de duración para enlaces externos (R2, Drive, Dropbox, etc.) antes de dar Play
+  useEffect(() => {
+    if (typeof window === "undefined" || !items.length) return;
+    let cancelled = false;
+
+    const candidates: { id: string; duration_sec: number }[] = [];
+    const seen = new Set<string>();
+    for (const entry of items) {
+      if (entry.type !== "song") continue;
+      const { id, file_url, duration_sec } = entry.song;
+      if (seen.has(id) || probedSongsRef.current.has(id)) continue;
+      if (!/^https?:\/\//i.test(file_url)) continue;
+      // Precargamos solo canciones con duración sospechosa de default (<= 1 o 30s)
+      if (duration_sec <= 1 || duration_sec === 30) {
+        seen.add(id);
+        candidates.push({ id, duration_sec });
+      }
+    }
+
+    if (!candidates.length) return;
+
+    const probeBrowserMeta = (songId: string): Promise<number | null> =>
+      new Promise((resolve) => {
+        const audio = new Audio();
+        audio.preload = "metadata";
+        const timeout = window.setTimeout(() => {
+          audio.src = "";
+          resolve(null);
+        }, 6000);
+        audio.addEventListener(
+          "loadedmetadata",
+          () => {
+            window.clearTimeout(timeout);
+            const dur =
+              Number.isFinite(audio.duration) && audio.duration >= 1
+                ? Math.round(audio.duration)
+                : null;
+            audio.src = "";
+            resolve(dur);
+          },
+          { once: true },
+        );
+        audio.addEventListener(
+          "error",
+          () => {
+            window.clearTimeout(timeout);
+            resolve(null);
+          },
+          { once: true },
+        );
+        audio.src = `/api/audio-proxy?songId=${encodeURIComponent(songId)}`;
+      });
+
+    void (async () => {
+      for (const song of candidates.slice(0, 6)) {
+        if (cancelled) break;
+        probedSongsRef.current.add(song.id);
+        try {
+          const res = await fetch("/api/songs/duration", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ songId: song.id }),
+          });
+          if (cancelled) break;
+          if (res.ok) {
+            const data = (await res.json()) as { durationSec?: number; updated?: boolean };
+            if (data.durationSec && data.durationSec !== song.duration_sec) {
+              applySongDuration(song.id, data.durationSec, false);
+              continue;
+            }
+          }
+        } catch {
+          /* fallback a metadatos del navegador */
+        }
+
+        // Si el servidor no pudo detectar el códec por cabecera, el navegador lee el encabezado vía proxy
+        if (!cancelled) {
+          const browserDur = await probeBrowserMeta(song.id);
+          if (!cancelled && browserDur && browserDur !== song.duration_sec) {
+            applySongDuration(song.id, browserDur, false);
+          }
         }
       }
-    };
+    })();
 
-    const onEnded = () => {
-      void advance();
-    };
-
-    el.addEventListener("timeupdate", onTime);
-    el.addEventListener("ended", onEnded);
     return () => {
-      el.removeEventListener("timeupdate", onTime);
-      el.removeEventListener("ended", onEnded);
+      cancelled = true;
     };
-  }, [advance, current]);
+  }, [items, applySongDuration]);
 
   // Heartbeat
   useEffect(() => {

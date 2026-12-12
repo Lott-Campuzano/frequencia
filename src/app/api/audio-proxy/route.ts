@@ -1,59 +1,14 @@
+import {
+  inferAudioMime,
+  isSafePublicAudioUrl,
+  normalizeExternalAudioUrl,
+} from "@/lib/audio-meta";
 import { getSongById } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const EXT_MIME: Record<string, string> = {
-  ".mp3": "audio/mpeg",
-  ".wav": "audio/wav",
-  ".ogg": "audio/ogg",
-  ".oga": "audio/ogg",
-  ".m4a": "audio/mp4",
-  ".mp4": "audio/mp4",
-  ".aac": "audio/aac",
-  ".flac": "audio/flac",
-  ".webm": "audio/webm",
-};
-
-function inferAudioMime(url: string, upstreamType: string | null): string {
-  const clean = (upstreamType ?? "").split(";")[0].trim().toLowerCase();
-  if (clean.startsWith("audio/")) return clean;
-  try {
-    const pathname = new URL(url).pathname.toLowerCase();
-    for (const [ext, mime] of Object.entries(EXT_MIME)) {
-      if (pathname.endsWith(ext)) return mime;
-    }
-  } catch {
-    /* ignore */
-  }
-  return "audio/mpeg";
-}
-
-function isAllowedUpstream(rawUrl: string): URL | null {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "0.0.0.0" ||
-      host === "::1" ||
-      host === "[::1]" ||
-      host.endsWith(".local") ||
-      host.startsWith("10.") ||
-      host.startsWith("192.168.") ||
-      host.startsWith("169.254.") ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 async function handleProxy(request: Request, method: "GET" | "HEAD"): Promise<Response> {
   const url = new URL(request.url);
@@ -72,7 +27,9 @@ async function handleProxy(request: Request, method: "GET" | "HEAD"): Promise<Re
     return Response.redirect(new URL(song.file_url, url.origin), 302);
   }
 
-  const upstreamUrl = isAllowedUpstream(song.file_url);
+  // Normaliza enlaces compartidos de Google Drive, Dropbox, OneDrive, GitHub, R2, etc.
+  const norm = normalizeExternalAudioUrl(song.file_url);
+  const upstreamUrl = isSafePublicAudioUrl(norm.url);
   if (!upstreamUrl) {
     return Response.json({ error: "URL de audio no permitida." }, { status: 400 });
   }
@@ -89,27 +46,48 @@ async function handleProxy(request: Request, method: "GET" | "HEAD"): Promise<Re
       method,
       headers: forwardHeaders,
       redirect: "follow",
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(25000),
       cache: "no-store",
     });
   } catch {
     return Response.json(
-      { error: "No se pudo conectar con el servidor del archivo de audio." },
+      { error: `No se pudo conectar con ${norm.provider} para leer el audio.` },
       { status: 502 },
     );
+  }
+
+  // Protección SSRF también sobre el destino final tras redirecciones
+  if (upstream.url && !isSafePublicAudioUrl(upstream.url)) {
+    return Response.json({ error: "Redirección de audio no permitida." }, { status: 400 });
   }
 
   if (!upstream.ok && upstream.status !== 206) {
     return Response.json(
       {
-        error: `El servidor del audio respondió HTTP ${upstream.status}.`,
+        error: `${norm.provider} respondió HTTP ${upstream.status}.`,
         upstreamStatus: upstream.status,
       },
       { status: upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 502 },
     );
   }
 
-  const contentType = inferAudioMime(upstreamUrl.toString(), upstream.headers.get("content-type"));
+  const rawType = (upstream.headers.get("content-type") ?? "").toLowerCase();
+  if (rawType.includes("text/html")) {
+    return Response.json(
+      {
+        error:
+          norm.provider === "Google Drive"
+            ? "Google Drive devolvió HTML en lugar de audio. Verifica que el archivo sea público ('Cualquier persona con el enlace')."
+            : `${norm.provider} devolvió una página HTML en lugar del archivo de audio directo.`,
+      },
+      { status: 422 },
+    );
+  }
+
+  const contentType = inferAudioMime(
+    upstream.url || upstreamUrl.toString(),
+    upstream.headers.get("content-type"),
+  );
   const headers = new Headers();
   headers.set("content-type", contentType);
   headers.set("accept-ranges", upstream.headers.get("accept-ranges") || "bytes");
@@ -136,8 +114,9 @@ async function handleProxy(request: Request, method: "GET" | "HEAD"): Promise<Re
 
 /**
  * Proxy de audio same-origin seguro (solo reproduce canciones registradas por UUID en DB).
- * Resuelve problemas de CORS en buckets Cloudflare R2/S3 externos y normaliza Content-Type
- * para que Web Audio API (espectrograma + crossfade) y Safari iOS funcionen siempre.
+ * Soporta Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, Supabase Storage y URLs
+ * directas; resuelve CORS, normaliza enlaces compartidos y preserva Range/206 + Content-Length
+ * para que la duración, el seek y el espectrograma funcionen siempre.
  */
 export async function GET(request: Request) {
   return handleProxy(request, "GET");
