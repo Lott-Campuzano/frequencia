@@ -84,6 +84,20 @@ export async function listSongs(includeInactive = true): Promise<SongWithArtist[
   });
 }
 
+export async function getSongById(id: string): Promise<Song | null> {
+  const client = sb();
+  if (!client) {
+    return readDB((db) => db.songs.find((s) => s.id === id) ?? null);
+  }
+  const { data, error } = await client
+    .from("songs")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return null;
+  return (data as Song) ?? null;
+}
+
 export async function listSponsors(): Promise<Sponsor[]> {
   const client = sb();
   if (!client) return readDB((db) => db.sponsors);

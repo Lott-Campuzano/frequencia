@@ -120,6 +120,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const segmentsRef = useRef<Map<string, SegmentEntry>>(new Map());
   const prefetchingRef = useRef<Set<string>>(new Set());
   const blockRef = useRef<PublicBlock | null>(initial?.block ?? null);
+  const proxyOriginsRef = useRef<Set<string>>(new Set());
   const initializedRef = useRef(false);
   const hasInitialRef = useRef(Boolean(initial));
   if (itemsRef.current.length === 0 && initial?.items.length) {
@@ -306,26 +307,87 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     which === "a" ? gainARef.current : gainBRef.current;
 
   const startOn = useCallback(
-    async (which: "a" | "b", url: string, fadeSeconds: number): Promise<boolean> => {
+    async (
+      which: "a" | "b",
+      url: string,
+      fadeSeconds: number,
+      proxyUrl?: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
       const el = elementFor(which);
       const gain = gainFor(which);
-      if (!el || !gain) return false;
+      if (!el || !gain) return { ok: false, error: "Reproductor no inicializado." };
+
+      const tryPlay = async (src: string): Promise<{ ok: boolean; errName?: string }> => {
+        try {
+          el.crossOrigin = "anonymous";
+          el.src = src;
+          el.volume = 1;
+          gain.gain.value = 0;
+          el.load();
+          await el.play();
+          fade(gain, 1, fadeSeconds);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, errName: err instanceof Error ? err.name : undefined };
+        }
+      };
+
+      let origin = "";
+      let isCrossOrigin = false;
       try {
         const absolute = new URL(url, window.location.href);
-        if (absolute.origin !== window.location.origin) {
-          el.crossOrigin = "anonymous";
-        } else {
-          el.removeAttribute("crossorigin");
-        }
-        el.src = url;
-        el.volume = 1;
-        gain.gain.value = 0;
-        await el.play();
-        fade(gain, 1, fadeSeconds);
-        return true;
+        origin = absolute.origin;
+        isCrossOrigin = absolute.origin !== window.location.origin;
       } catch {
-        return false;
+        /* url relativa */
       }
+
+      // Si este dominio externo ya falló por CORS antes, vamos directo al proxy same-origin.
+      if (isCrossOrigin && proxyUrl && proxyOriginsRef.current.has(origin)) {
+        const proxied = await tryPlay(proxyUrl);
+        if (proxied.ok) return { ok: true };
+      } else {
+        const direct = await tryPlay(url);
+        if (direct.ok) return { ok: true };
+
+        if (isCrossOrigin && proxyUrl) {
+          proxyOriginsRef.current.add(origin);
+          const proxied = await tryPlay(proxyUrl);
+          if (proxied.ok) return { ok: true };
+          if (proxied.errName === "NotAllowedError") {
+            return { ok: false, error: "Toca Play una vez más para iniciar el audio." };
+          }
+        }
+      }
+
+      // Diagnóstico puntual si el archivo remoto devolvió 404/403.
+      if (proxyUrl) {
+        try {
+          const probe = await fetch(proxyUrl, { method: "HEAD", cache: "no-store" });
+          if (probe.status === 404) {
+            return {
+              ok: false,
+              error: "El archivo MP3 no existe en esa URL (HTTP 404). Revisa el nombre en Cloudflare R2.",
+            };
+          }
+          if (probe.status === 403) {
+            return {
+              ok: false,
+              error: "Acceso denegado al archivo (HTTP 403). Verifica que el acceso público del bucket R2 esté activo.",
+            };
+          }
+          if (!probe.ok) {
+            return {
+              ok: false,
+              error: `No se pudo leer el audio remoto (HTTP ${probe.status}). Revisa la URL del archivo.`,
+            };
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+
+      return { ok: false, error: "No se pudo reproducir el audio. Revisa la URL o el formato del archivo." };
     },
     [fade],
   );
@@ -389,12 +451,15 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       }
 
       setEngineStatus("loading");
-      const ok = await startOn(other, url, fadeSeconds);
-      if (!ok) {
+      const proxyUrl =
+        item.type === "song" ? `/api/audio-proxy?songId=${encodeURIComponent(item.song.id)}` : undefined;
+      const result = await startOn(other, url, fadeSeconds, proxyUrl);
+      if (!result.ok) {
         setEngineStatus("error");
-        setWarning("No se pudo reproducir el audio. Revisa la URL del archivo.");
+        setWarning(result.error ?? "No se pudo reproducir el audio. Revisa la URL del archivo.");
         return;
       }
+      setWarning(null);
 
       fade(gainFor(which), 0, fadeSeconds);
       window.setTimeout(() => {
@@ -513,7 +578,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       void load();
       return;
     }
-    void playAt(0, 0.6);
+    ensureGraph();
+    void playAt(indexRef.current, 0.6);
   }, [ensureGraph, load, masterVolume, playAt, sendHeartbeat, setEngineStatus]);
 
   const skip = useCallback(() => {
