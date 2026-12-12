@@ -1,0 +1,4 @@
+Fix reproducción Cloudflare R2 (CORS + Safari iOS):
+- Nuevo endpoint GET/HEAD /api/audio-proxy?songId=<uuid> con lookup por PK en Supabase (sin SSRF), streaming directo, soporte HTTP Range (206) y normalización de Content-Type (application/octet-stream -> audio/mpeg).
+- crossOrigin='anonymous' fijo en <audio> de PlayerProvider para evitar fallos de WebKit con createMediaElementSource.
+- Fallback automático en useRadioEngine con caché de orígenes que requieren proxy y diagnóstico HTTP 404/403 claro.
