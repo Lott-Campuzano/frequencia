@@ -1,8 +1,13 @@
-Parche de emergencia v2.3.0 (OpenAI + ElevenLabs + Supabase Storage):
-- src/lib/storage.ts: subir Buffer en vez de Blob a bucket voice_segments y reportar errores reales de Supabase Storage.
-- src/lib/elevenlabs.ts: cliente HTTP puro con .trim() en claves/voiceId, reintento automatico ante HTTP 429/5xx y parseo exacto de errores JSON (401/402/404/429).
-- src/lib/dialogue.ts: bajar concurrencia de ElevenLabs de 4 a 2 (limite plan Free), propagar errores exactos de OpenAI/ElevenLabs/Storage.
-- src/lib/locutors.ts: priorizar Voice IDs reales de Supabase (/admin) sobre placeholders en variables de entorno VOICE_ID_LOCUTOR_*.
-- src/app/api/segment/route.ts: añadir maxDuration = 60 en Vercel.
-- src/app/api/admin/ai-test/route.ts + admin-dialogue.tsx: diagnostico en vivo 1-clic (OpenAI, TTS real de las 4 voces en ElevenLabs, subida a Storage y HEAD de canciones en R2).
-- scripts/unit-tests.mjs: 8 pruebas unitarias (incluye mock HTTP 429/402, stitchMp3 y prioridad de Voice IDs).
+v2.4.0 — Parche de estabilidad para ElevenLabs, Supabase Storage (Buffer) y diagnóstico en vivo
+
+Qué problemas pasaban en producción:
+1. Al generar voz de los locutores, el reproductor fallaba al reproducir el clip porque storeVoiceAudio subía un Blob al SDK de Supabase Storage y fallaba silenciosamente en Node 22/Vercel.
+2. En diálogos de 6+ turnos, lanzar 4 peticiones simultáneas a ElevenLabs disparaba HTTP 429 en el plan gratuito.
+3. Dejar placeholders (REEMPLAZAR_VOZ_*) en variables de entorno sobrescribía los Voice IDs reales editados en /admin.
+4. /api/segment no declaraba maxDuration=60, arriesgando cortes por timeout de 10 s en Vercel.
+
+Cómo se resolvió y cómo verificarlo:
+- src/lib/storage.ts convierte a Node Buffer y propaga errores reales de Storage.
+- Nuevo cliente HTTP puro src/lib/elevenlabs.ts con .trim(), reintentos ante 429/5xx y parseo exacto de errores JSON (401/402/404/429); concurrencia reducida de 4 a 2 en src/lib/dialogue.ts.
+- src/lib/locutors.ts prioriza siempre Voice IDs válidos de Supabase sobre .env.
+- Nuevo diagnóstico en vivo 1-clic POST /api/admin/ai-test (botón 'Probar APIs en vivo' en /admin -> Locutores IA) y pruebas unitarias con servidor HTTP mock.
