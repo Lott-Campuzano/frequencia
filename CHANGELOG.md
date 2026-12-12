@@ -8,6 +8,28 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [2.4.1] — 2026-12-12
+
+### Corrección de audio roto, sintético y "voz de ardilla" en transiciones e intervenciones
+- **Causa raíz principal resuelta en [`src/lib/audio-stitch.ts`](src/lib/audio-stitch.ts)**:
+  - **Canal Mono vs. Joint Stereo ("voz de ardilla"):** ElevenLabs (`mp3_44100_128`) devuelve MPEG-1 Layer III **Mono (`0xC0`/`0xC4`, 1 canal)**, pero `silentFrames()` insertaba silencios **Joint Stereo (`0x40`, 2 canales)** entre turnos. El cambio de topología de canales a mitad del stream (especialmente conectado a `AudioContext.createMediaElementSource`) hacía que los decodificadores reprodujeran al doble de velocidad y +1 octava ("voz de ardilla") o se cortaran en cada cambio de turno. Ahora `parseMp3Frame` lee `channelMode` y `silentFrames()` genera silencios con el **mismo modo de canal, versión MPEG, frecuencia y bitrate** que el audio real, sin anteponer jamás silencio al turno 0.
+  - **Corrupción del *bit reservoir* MP3 (`main_data_begin`) en transiciones:** cuando `pausa_previa_ms < 0` (frecuente en `interrupcion_cambio`), `trimStartMs()` amputaba frames iniciales dejando punteros `main_data_begin > 0` leyendo los bytes del locutor anterior → chirridos metálicos/sintéticos y primeras sílabas cortadas. Ahora una pausa negativa une turnos a ras (`0 ms`) sin cortar frames, y `trimStartMs()` respeta fronteras `main_data_begin === 0`.
+  - **Limpieza de cabeceras `Xing` / `Info` / `VBRI`, etiquetas APEv2 y validación de sincronía encadenada:** evita que el frame `Info` de LAME del primer turno (a veces de 32 kbps) arruine la duración reportada en `<audio>` o contamine el `template`, ignora falsos syncs (`0xFF 0xE?`) en basura inicial y omite clips con tasa o canales incompatibles.
+- **Prosodia limpia entre locutores ([`src/lib/dialogue.ts`](src/lib/dialogue.ts) y [`src/lib/elevenlabs.ts`](src/lib/elevenlabs.ts)):** `previous_text` y `next_text` ahora solo se envían cuando el turno adyacente pertenece al **mismo locutor** y se omiten en `eleven_v3`/`v4` (donde ElevenLabs no soporta request stitching). También se corrigió el manejo de `0` explícito con `Number.isFinite`.
+- **Cierre completo de intervenciones ([`src/hooks/use-radio-engine.ts`](src/hooks/use-radio-engine.ts)):** el crossfade anticipado (`remaining <= 3.4 s`) ahora aplica solo a canciones; las intervenciones y transiciones de voz terminan íntegras hasta `ended` en lugar de cortarse los últimos ~3 s.
+- **Presets seguros de voz ([`src/lib/locutors.ts`](src/lib/locutors.ts), [`src/lib/seed.ts`](src/lib/seed.ts), [`src/components/admin/admin-hosts.tsx`](src/components/admin/admin-hosts.tsx), [`0001_init.sql`](supabase/migrations/0001_init.sql)):** `speed` por defecto en `1.00x` y `style_exaggeration` en `0.10`–`0.14` (con aviso preventivo en `/admin → Locutores` cuando `style > 0.35`, `stability < 0.40` o `speed > 1.08`).
+
+### Limpieza open source, endurecimiento de Edge Functions y documentación por qué/cómo/cuándo
+- Eliminadas las referencias a proyectos privados en las 7 migraciones SQL ([`0001_init.sql`](supabase/migrations/0001_init.sql)–[`0007_host_topics.sql`](supabase/migrations/0007_host_topics.sql)) y añadidos encabezados explicando RLS, mínimo privilegio, índices y retención.
+- Endurecidas las Edge Functions públicas [`get_now_playing`](supabase/functions/get_now_playing/index.ts) y [`get_queue`](supabase/functions/get_queue/index.ts) para seleccionar únicamente columnas públicas de `hosts` (sin filtrar `personality_prompt` ni `elevenlabs_voice_id`), y alineada [`generate_host_segment`](supabase/functions/generate_host_segment/index.ts) con los 5 parámetros de ElevenLabs v2/v3/v4.
+- Documentación del *por qué / cómo / cuándo* añadida a infraestructura y capas base ([`next.config.ts`](next.config.ts), [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml), [`src/lib/supabase.ts`](src/lib/supabase.ts), [`src/lib/local-store.ts`](src/lib/local-store.ts), [`src/app/layout.tsx`](src/app/layout.tsx), [`src/components/player-provider.tsx`](src/components/player-provider.tsx) y [`src/components/spectrogram.tsx`](src/components/spectrogram.tsx)).
+- Suite unitaria ampliada a **12 pruebas** en [`scripts/unit-tests.mjs`](scripts/unit-tests.mjs) verificando uniformidad Mono/44.1 kHz, limpieza `Xing`/`Info`, falsos syncs, `main_data_begin` y rechazo de clips incompatibles.
+
+### Pendiente / hoja de ruta (`v2.5.0`)
+- Integrar el endpoint nativo `POST /v1/text-to-dialogue` de ElevenLabs cuando el usuario active `ELEVENLABS_MODEL=eleven_v3` o `eleven_v4` para generar diálogos multi-voz con interrupciones encimadas reales en una sola petición sin empalme manual.
+
+---
+
 ## [2.4.0] — 2026-12-12
 
 ### Proxy de audio universal y detección automática de duración (`audio-meta` + `/api/audio-proxy`)

@@ -1,9 +1,16 @@
 -- ===========================================================================
--- FREQUENCIA 140.1 — solicitudes públicas (artistas y patrocinios)
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl (Bakend de sideprojects)
+-- La Freqüencia — migración 0003: solicitudes públicas (artistas y patrocinios)
 --
--- Ejecuta este archivo DESPUÉS de 0001_init.sql y 0002_hardening.sql.
--- Es idempotente: puedes correrlo varias veces sin romper nada.
+-- Por qué está diseñada así:
+-- - Las solicitudes contienen datos de contacto (email/teléfono/IP), por lo que
+--   la tabla queda 100% privada (`RLS` sin políticas para `anon`/`authenticated`).
+-- - El público solo crea filas pasando por `POST /api/submissions` (que valida
+--   esquema Zod, honeypot y rate limit antes de insertar con `service_role`).
+-- - Un job diario (`cleanup-submissions`) elimina solicitudes cerradas con más
+--   de 24 meses para cumplir con el aviso de privacidad (`/privacidad`).
+--
+-- Cuándo ejecutarla:
+-- - Después de `0001_init.sql` y `0002_hardening.sql`. Es idempotente.
 -- ===========================================================================
 
 create table if not exists public.submissions (

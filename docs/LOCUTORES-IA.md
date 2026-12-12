@@ -31,7 +31,7 @@ La Freqüencia combina intervenciones individuales (`/api/segment`) y conversaci
 2. **Cuándo elegir `eleven_multilingual_v2` vs `eleven_v3`:**
    - **`eleven_multilingual_v2` (por defecto):** ideal cuando quieres ajustar los 5 parámetros continuos (`stability`, `style`, `similarity_boost`, `speed`, `use_speaker_boost`). El sanitizador (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`) limpia cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y logra la expresividad mediante ritmo hablado (`"Ash..."`, `"¡Ora!"`, `"No mames..."`).
    - **`eleven_v3` (activando `ELEVENLABS_MODEL=eleven_v3`):** ideal si quieres gestos vocales literales generados por el motor: el sistema habilita automáticamente los **audio tags nativos** (`[scoffs]` para tronar la boca / incredulidad, `[sighs]` para fastidio y `[chuckles]`/`[snorts]`/`[laughs]` para risas burlonas reales), ajusta `stability` automáticamente a los modos discretos que exige v3 (`0.0`, `0.5` o `1.0`) y omite los campos no soportados (`style`, `speed`, `use_speaker_boost`).
-3. **Continuidad prosódica:** cada turno del diálogo envía `previous_text` y `next_text` a ElevenLabs para que la entonación responda con naturalidad a la réplica anterior y siguiente.
+3. **Continuidad prosódica segura:** `previous_text` y `next_text` se envían únicamente cuando dos turnos seguidos pertenecen al **mismo locutor** en `eleven_multilingual_v2` (en `eleven_v3`/`v4` se omiten porque la API de ElevenLabs no los soporta en `/v1/text-to-speech`). Pasar el texto del *otro* locutor alteraba la entonación y aceleraba turnos cortos.
 
 ---
 
@@ -42,36 +42,39 @@ Los 5 parámetros oficiales de `voice_settings` de ElevenLabs se guardan en `pub
 | Parámetro | Rango | Recomendado para charla natural |
 | --- | --- | --- |
 | **Estabilidad (`stability`)** | `0.00 – 1.00` | **`0.50 – 0.65`** (en `eleven_v3` se ajusta a `0.0 / 0.5 / 1.0`) |
-| **Exageración de estilo (`style_exaggeration`)** | `0.00 – 1.00` | **`0.10 – 0.25`** (valores > `0.35` suenan teatrales en `v2`) |
+| **Exageración de estilo (`style_exaggeration`)** | `0.00 – 1.00` | **`0.08 – 0.20`** (valores > `0.35` producen timbre sintético o teatral en `v2`) |
 | **Similitud (`similarity_boost`)** | `0.00 – 1.00` | **`0.70 – 0.80`** |
-| **Velocidad (`speed`)** | `0.70 – 1.20` | **`1.02x – 1.06x`** (ritmo casual de conversación en `v2`) |
+| **Velocidad (`speed`)** | `0.70 – 1.20` | **`0.98x – 1.03x`** (`1.00x` es lo más natural; > `1.08x` puede sonar acelerada/aguda) |
 | **Realce (`use_speaker_boost`)** | `true / false` | `true` (desactívalo si alguna voz suena metálica en `v2`) |
 
-El panel incluye además **3 presets de 1 clic** por locutor:
-- **Compas natural (recomendado):** `0.55 · 0.75 · 0.18 · 1.04x · boost on`
-- **Tranquilo / nocturno:** `0.68 · 0.75 · 0.12 · 0.98x · boost on`
-- **Más energía:** `0.45 · 0.78 · 0.28 · 1.07x · boost on`
+El panel incluye además **3 presets de 1 clic** por locutor y un aviso automático si combinas `style > 0.35`, `stability < 0.40` o `speed > 1.08`:
+- **Compas natural (recomendado):** `0.55 · 0.75 · 0.12 · 1.00x · boost on`
+- **Tranquilo / nocturno:** `0.65 · 0.75 · 0.08 · 0.96x · boost on`
+- **Más energía:** `0.48 · 0.75 · 0.20 · 1.03x · boost on`
 
-*(Si usas `ELEVENLABS_MODEL=eleven_v3` o `eleven_v4`, el cliente omite automáticamente `style`, `speed` y `use_speaker_boost` conforme a la API oficial de ElevenLabs.)*
+*(Si usas `ELEVENLABS_MODEL=eleven_v3` o `eleven_v4`, el cliente omite automáticamente `style`, `speed`, `use_speaker_boost` y `previous_text`/`next_text` conforme a la API oficial de ElevenLabs.)*
 
 ---
 
-## 4. Flujo de audio, concurrencia y almacenamiento
+## 4. Flujo de audio, concurrencia y empalme MP3 sin distorsión (`v2.4.1`)
 
 ```text
 guion JSON (OpenAI gpt-4o-mini / LM Studio)
    │
    ▼  sanitizeSpokenText() + concurrencia máxima 2 (compatible con plan Free) + reintento 429/5xx
-   ├─ turno 1 (+ next_text)            ──► ElevenLabs /v1/text-to-speech/{voice_id} ──► MP3
-   ├─ turno 2 (+ prev_text, next_text) ──► ElevenLabs …                              ──► MP3
-   └─ turno N (+ prev_text)            ──► …
+   ├─ turno 1 ──► ElevenLabs /v1/text-to-speech/{voice_id}?output_format=mp3_44100_128 ──► MP3 Mono
+   ├─ turno 2 ──► ElevenLabs …                                                        ──► MP3 Mono
+   └─ turno N ──► …                                                                   ──► MP3 Mono
    │
-   ▼  src/lib/audio-stitch.ts (sin ffmpeg)
-quita ID3 por clip · inserta silencio o recorta inicio · pega frames MP3 CBR
+   ▼  src/lib/audio-stitch.ts (sin ffmpeg, ISO/IEC 11172-3 estricto)
+quita ID3v2/ID3v1/APEv2 y cabeceras Xing/Info · valida sincronía encadenada ·
+inserta silencios con el MISMO canal Mono (0xC0/0xC4) · une pausas <= 0 a ras sin romper bit reservoir
    │
    ▼  src/lib/storage.ts (Buffer binario, no Blob)
 Supabase Storage bucket `voice_segments` (o public/voice en local)
 ```
+
+> **Nota de arquitectura (`v2.4.1`):** anteriormente `silentFrames()` inyectaba frames Joint Stereo (`0x40`, 2 canales) entre clips Mono (`0xC0`, 1 canal) de ElevenLabs y `trimStartMs()` cortaba frames con `main_data_begin > 0`, provocando el efecto de "voz de ardilla" (2× velocidad / +1 octava) y chirridos sintéticos en las transiciones. Desde `v2.4.1` todos los frames del diálogo empalmado comparten exactamente el mismo formato (MPEG-1 Layer III, 44.1 kHz, Mono) y las voces terminan íntegras hasta `ended`. Como evolución futura (`v2.5.0`), se planea integrar `POST /v1/text-to-dialogue` para modelos `eleven_v3`/`v4`.
 
 ---
 

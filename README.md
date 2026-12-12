@@ -111,10 +111,11 @@ tailscale funnel 3000
 
 Todas las versiones publicadas están disponibles en [**Releases / Versiones**](https://github.com/Lott-Campuzano/frequencia/releases) con notas detalladas e imágenes, además de [`CHANGELOG.md`](CHANGELOG.md) y `git notes`.
 
-> **Convención de nombres:** únicamente las **versiones mayores** (`v1.0.0`, `v2.0.0`, `v3.0.0`…) llevan el nombre de un personaje de **Kaiju No. 8** (en orden de protagonistas y divisiones). Las versiones menores y parches (`2.0.1`, `2.1.0`, `2.2.0`, `2.3.0`, `2.4.0`) no llevan nombre en clave.
+> **Convención de nombres:** únicamente las **versiones mayores** (`v1.0.0`, `v2.0.0`, `v3.0.0`…) llevan el nombre de un personaje de **Kaiju No. 8** (en orden de protagonistas y divisiones). Las versiones menores y parches (`2.0.1`, `2.1.0`, `2.2.0`, `2.3.0`, `2.4.0`, `2.4.1`) no llevan nombre en clave.
 
 | Versión | Nombre clave (solo mayores) | Fecha | Resumen | Notas |
 | --- | --- | --- | --- | --- |
+| [**`v2.4.1`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.1) | — | 2026-12-12 | Fix de audio roto, sintético y "voz de ardilla" en transiciones e intervenciones (silencios Mono uniformes, limpieza `Xing`/`Info`, protección del *bit reservoir* MP3, prosodia por mismo locutor y fin del corte prematuro de voz), endurecimiento de Edge Functions y limpieza open source de migraciones SQL y documentación de código. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.1) |
 | [**`v2.4.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.0) | — | 2026-12-12 | Proxy de audio universal + detección automática de duración vía HTTP Range (R2, Google Drive, Dropbox, OneDrive, GitHub), fix de duración en decks A/B, parche ElevenLabs + Storage `Buffer` + diagnóstico en vivo 1-clic, 5 parámetros de voz + 3 presets en `/admin`, y guiones naturales de compas mexicanos con género gramatical explícito. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.4.0) |
 | [**`v2.3.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) | — | 2026-12-11 | Página `/anuncios` (convocatoria abierta de talento en Supabase), motor de temas reales por identidad y lugar de origen para los 4 locutores (`host_topics`) y convención Kaiju No. 8 para versiones mayores. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.3.0) |
 | [**`v2.2.0`**](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) | — | 2026-12-11 | Interfaz simplificada, Times New Roman + Inter/Helvetica, color dinámico por locutor, retratos cuadrados, sin `140.1` ni nombres de bloque. | [Ver versión](https://github.com/Lott-Campuzano/frequencia/releases/tag/v2.2.0) |
@@ -137,7 +138,7 @@ git log --show-notes -n 15
 ## Pruebas y documentación
 
 ```bash
-pnpm test:unit       # 11 pruebas unitarias (cola, horarios, ElevenLabs, Range/duración, género, SSRF)
+pnpm test:unit       # 12 pruebas unitarias (cola, horarios, ElevenLabs, empalme MP3 Mono, Range/duración, género, SSRF)
 pnpm test:security   # Auditoría básica de cabeceras, RLS y endpoints
 pnpm test:load       # Simulación de tráfico concurrente (también existe scripts/k6-traffic.js)
 ```

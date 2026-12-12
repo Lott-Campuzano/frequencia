@@ -1,11 +1,16 @@
 -- ===========================================================================
--- La Freqüencia — temas por locutor (intereses reales, origen y vida cotidiana)
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl
+-- La Freqüencia — migración 0007: temas reales por locutor (`host_topics`)
 --
--- Almacena noticias reales por identidad (anime, videojuegos, cine, Linux,
--- botánica, café, deportes), clima/contexto real del lugar de origen de cada
--- locutor y viñetas cotidianas, con rotación por menos usado para que nunca
--- se queden sin tema ni repitan lo mismo. Es idempotente.
+-- Por qué existe:
+-- - Almacena noticias reales por identidad (anime, cine, videojuegos, Linux,
+--   botánica, café, deportes), clima del origen de cada locutor y viñetas base.
+-- - El índice compuesto `(host_id, used_count asc, last_used_at asc nulls first,
+--   fetched_at desc)` evita repetir el mismo tema consecutivo sin escanear toda la tabla.
+-- - La tabla es 100% privada para `service_role` (solo la consume el generador de
+--   guiones en el servidor) y limpia automáticamente entradas efímeras > 14 días.
+--
+-- Cuándo ejecutarla:
+-- - Después de `0001_init.sql`. Es idempotente.
 -- ===========================================================================
 
 create table if not exists public.host_topics (

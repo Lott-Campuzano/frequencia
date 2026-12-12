@@ -1,9 +1,15 @@
 -- ===========================================================================
--- FREQUENCIA — dedicatorias y mensajes de oyentes
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl (Bakend de sideprojects)
+-- La Freqüencia — migración 0004: dedicatorias y mensajes de oyentes
 --
--- Ejecuta este archivo DESPUÉS de 0001_init.sql, 0002_hardening.sql y
--- 0003_submissions.sql. Es idempotente.
+-- Por qué está diseñada así:
+-- - Los mensajes pasan por moderación y solo se leen al aire en el servidor;
+--   por eso la tabla es privada para `service_role` y nunca exponemos emails ni
+--   IPs al navegador.
+-- - El índice compuesto `(status, created_at desc)` hace instantánea la consulta
+--   del siguiente mensaje `pending` al generar un corte de voz.
+--
+-- Cuándo ejecutarla:
+-- - Después de `0001_init.sql`..`0003_submissions.sql`. Es idempotente.
 -- ===========================================================================
 
 create table if not exists public.messages (

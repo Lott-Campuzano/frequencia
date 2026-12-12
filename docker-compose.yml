@@ -1,3 +1,11 @@
+# Orquestación Docker Compose para autohospedar La Freqüencia en un servidor propio o local.
+#
+# Por qué está configurado así:
+# - Publica el puerto únicamente en `127.0.0.1:3000` (loopback) para que el contenedor
+#   no quede expuesto directo a internet; delante va un reverse proxy TLS (Caddy, Nginx,
+#   Cloudflare Tunnel o Tailscale Serve/Funnel).
+# - Monta 3 volúmenes persistentes (`.data`, `public/uploads`, `public/voice`) para
+#   conservar la base local JSON y audios entre reinicios cuando se opera sin Supabase.
 services:
   frequencia:
     build:

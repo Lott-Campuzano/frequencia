@@ -1,4 +1,12 @@
 # syntax=docker/dockerfile:1.7
+#
+# Imagen de producción multi-stage para autohospedaje (VPS, homelab o Docker local).
+# Por qué 3 etapas (`deps → builder → runner`):
+# - Separa caché de dependencias (`pnpm`) del código fuente y deja en la imagen final
+#   solo `.next/standalone`, activos estáticos y el usuario sin privilegios `nextjs`
+#   (UID 1001), reduciendo el tamaño final y la superficie de ataque.
+# - Genera los WAV demo con `scripts/generate-demo-audio.mjs` durante el build para que
+#   cualquier despliegue arranque sonando incluso sin claves de Supabase o ElevenLabs.
 
 FROM node:22-alpine AS deps
 WORKDIR /app

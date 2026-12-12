@@ -1,3 +1,16 @@
+/**
+ * Conexión de servidor con Supabase y detección automática del modo de datos (`supabase` | `local`).
+ *
+ * Por qué existe este módulo separado de `supabase-browser.ts`:
+ * - Mantiene `SUPABASE_SERVICE_ROLE_KEY` estrictamente del lado del servidor (API routes
+ *   y Server Components), donde se valida cada operación con Zod, cookie de admin y rate limit.
+ * - Desactiva `persistSession` y `autoRefreshToken` porque el servidor no mantiene sesiones
+ *   de usuario de Supabase Auth, evitando timers o fugas de estado en funciones serverless.
+ * - Reutiliza un único cliente en memoria (`cached`) para aprovechar el pool HTTP interno.
+ *
+ * Cuándo se usa:
+ * - En `src/lib/repo.ts`, `src/lib/storage.ts` y `/api/health` (`connectorStatus()`).
+ */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let cached: SupabaseClient | null = null;

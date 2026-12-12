@@ -1,9 +1,14 @@
 -- ===========================================================================
--- La Freqüencia — solicitudes de talento / colaboradores desde /anuncios
--- Proyecto Supabase: llhtwmbtpuzjuzijufnl
+-- La Freqüencia — migración 0006: solicitudes de talento/colaboradores
 --
--- Amplía el constraint de public.submissions(kind) para aceptar 'talent'
--- además de 'artist' y 'sponsor'. Es idempotente.
+-- Por qué usa un bloque DO para reemplazar el CHECK constraint:
+-- - PostgreSQL no soporta `ALTER TABLE ... ADD CONSTRAINT IF NOT EXISTS` ni
+--   modificar un `CHECK` inline. Buscamos dinámicamente el constraint anterior
+--   sobre `submissions(kind)` en `pg_constraint`, lo eliminamos y creamos
+--   `submissions_kind_check` aceptando `'artist'`, `'sponsor'` y `'talent'`.
+--
+-- Cuándo ejecutarla:
+-- - Después de `0003_submissions.sql`. Es idempotente.
 -- ===========================================================================
 
 do $$

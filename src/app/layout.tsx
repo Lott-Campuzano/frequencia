@@ -31,9 +31,15 @@ export const viewport: Viewport = {
 };
 
 /**
- * Aplica antes del primer pintado:
- * 1) Tema claro de 07:00 a 18:59 y oscuro de noche (o preferencia guardada).
- * 2) Color de resalte del locutor activo (guardado o según la hora).
+ * Script inline síncrono ejecutado en `<head>` antes del primer pintado e hidratación:
+ *
+ * Por qué existe (evita FOUC / parpadeo de tema y color de acento):
+ * - El servidor SSR no conoce la hora local del visitante ni su preferencia en `localStorage`.
+ *   Aplicar `data-theme` (`light` 07:00–18:59 / `dark` de noche o valor guardado en `fq_theme`)
+ *   y `data-host` (acento por locutor en `fq_host` o por horario) antes de que pinte el CSS
+ *   evita que la pantalla parpadee en claro/oscuro al cargar.
+ * - `<html>` lleva `suppressHydrationWarning` específicamente porque este script muta sus
+ *   atributos `data-*` antes de que React hidrate el árbol.
  */
 const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var pref=localStorage.getItem('fq_theme')||'auto';var h=new Date().getHours();var theme=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');d.dataset.theme=theme;d.dataset.themePref=pref;var savedHost=localStorage.getItem('fq_host');var valid=['xander','sari','jai','bry'];var byHour=h>=8&&h<12?'sari':h>=12&&h<16?'bry':h>=16&&h<20?'jai':'xander';d.dataset.host=valid.indexOf(savedHost)>=0?savedHost:byHour;}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.host='sari';}})();`;
 
