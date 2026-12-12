@@ -1,4 +1,4 @@
-# Configurar Supabase para La Frequencia
+# Configurar Supabase para La Freqüencia
 
 Proyecto obligatorio: **`llhtwmbtpuzjuzijufnl`**
 Región: `us-east-2` · URL: `https://llhtwmbtpuzjuzijufnl.supabase.co`
@@ -7,14 +7,13 @@ La app funciona sin Supabase (store local en `.data/db.json`), pero la versión
 "de verdad" —con cron, Storage, Edge Functions y métricas compartidas— vive en
 este proyecto. Nada de esto toca otro proyecto.
 
-> **Estado actual:** las 5 migraciones (`0001_init.sql` a `0005_covers_and_photos.sql`)
-> **ya fueron aplicadas** en `llhtwmbtpuzjuzijufnl` (11 tablas con RLS activo, 3 buckets
+> **Estado actual (`v2.4.0`):** las **7 migraciones** (`0001_init.sql` a `0007_host_topics.sql`)
+> **ya fueron aplicadas** en `llhtwmbtpuzjuzijufnl` (**12 tablas con RLS activo**, 3 buckets
 > de Storage y permisos de funciones RPC verificados sin alertas de seguridad).
-> Solo falta pegar tus claves (`SUPABASE_SERVICE_ROLE_KEY`, etc.) en Vercel o en tu `.env`.
 
 ---
 
-## 1. Lo que solo tú debes configurar
+## 1. Configuración y migraciones
 
 1. Entra a <https://supabase.com/dashboard/project/llhtwmbtpuzjuzijufnl>.
 2. **Project Settings → API**:
@@ -29,6 +28,8 @@ este proyecto. Nada de esto toca otro proyecto.
    - `supabase/migrations/0003_submissions.sql`
    - `supabase/migrations/0004_messages.sql`
    - `supabase/migrations/0005_covers_and_photos.sql`
+   - `supabase/migrations/0006_talent_submissions.sql`
+   - `supabase/migrations/0007_host_topics.sql`
 
 Todos los scripts son idempotentes: se pueden correr más de una vez sin romper datos.
 
@@ -36,22 +37,23 @@ Resumen de tablas y almacenamiento creados:
 
 | Tabla | Para qué |
 | --- | --- |
-| `hosts` | Los 4 locutores, su personalidad, Voice ID y `photo_url` |
+| `hosts` | Los 4 locutores, personalidad, Voice ID, `voice_settings` (5 parámetros JSONB) y `photo_url` |
 | `artists` | Artistas locales (`bio_short` obligatoria para intervenciones con voz) |
-| `songs` | Catálogo, `file_url`, `cover_url` y `plays_count` |
+| `songs` | Catálogo, `file_url`, `cover_url`, `duration_sec` y `plays_count` |
 | `local_context` | Clima + noticia local verificados (histórico) |
 | `listening_sessions` | Heartbeats de oyentes (privado) |
 | `artist_stats` | Agregados de plays, oyentes y retención |
 | `voice_segments` | Guiones y audios generados (privado) |
 | `sponsors` | Patrocinios por bloque |
-| `admin_audit` | Auditoría del panel (migración 0002) |
-| `submissions` | Solicitudes de artistas y patrocinios (migración 0003) |
-| `messages` | Dedicatorias de oyentes (migración 0004) |
+| `admin_audit` | Auditoría del panel (migración `0002`) |
+| `submissions` | Solicitudes de artistas, patrocinios y talento `/anuncios` (migraciones `0003` + `0006`) |
+| `messages` | Dedicatorias de oyentes (migración `0004`) |
+| `host_topics` | Temas reales por identidad y lugar de origen de cada locutor (migración `0007`) |
 
-Buckets públicos de Storage (escritura solo desde servidor con `service_role`):
+Buckets públicos de Storage (escritura solo desde servidor con `service_role` usando `Buffer`):
 - `songs` (audio hasta 40 MB)
 - `voice_segments` (MP3 de voz hasta 10 MB)
-- `media` (carátulas y fotos de locutores en JPG/PNG/WebP hasta 5 MB, migración 0005)
+- `media` (carátulas y fotos de locutores en JPG/PNG/WebP hasta 5 MB, migración `0005`)
 
 También quedan creadas las funciones RPC `increment_song_plays(uuid)` y `refresh_artist_stats()` (revocadas de `anon`/`authenticated`, solo `service_role`) y los jobs de `pg_cron`.
 

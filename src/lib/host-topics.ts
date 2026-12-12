@@ -20,7 +20,7 @@ export {
 
 export type NewHostTopic = Omit<HostTopic, "id" | "used_count" | "last_used_at">;
 
-const USER_AGENT = "LaFrequencia/2.3 (+https://github.com/Lott-Campuzano/frequencia)";
+const USER_AGENT = "LaFrequencia/2.4 (+https://github.com/Lott-Campuzano/frequencia)";
 const REFRESH_TTL_MS = 4 * 60 * 60 * 1000; // 4 horas
 const inFlightRefresh = new Map<string, Promise<unknown>>();
 

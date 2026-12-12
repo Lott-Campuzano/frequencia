@@ -8,6 +8,36 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [2.4.0] — 2026-12-12
+
+### Proxy de audio universal y detección automática de duración (`audio-meta` + `/api/audio-proxy`)
+- Nuevo módulo puro sin dependencias [`src/lib/audio-meta.ts`](src/lib/audio-meta.ts):
+  - Normaliza automáticamente enlaces compartidos de **Google Drive** (`/file/d/...`, `/open?id=...`), **Dropbox** (`dl=0` → `raw=1`), **OneDrive / SharePoint**, **GitHub** (`/blob/` → `raw.githubusercontent.com`), **Cloudflare R2**, **Supabase Storage**, **S3** y cualquier URL HTTP(S) directa, con protección SSRF (`isSafePublicAudioUrl`).
+  - Parser binario vía **HTTP Range** (sin descargar archivos completos ni depender de `ffmpeg`) que detecta la duración real en **MP3 CBR y VBR (`Xing`/`Info`/`VBRI`)** —incluyendo salto automático de carátulas **ID3v2 grandes (>131 KB)**—, **WAV**, **FLAC**, **M4A/MP4 (`mvhd` al inicio o al final)** y **OGG (Vorbis/Opus)**.
+  - Rechaza páginas `text/html` (como archivos privados de Google Drive) con aviso claro en lugar de pasar HTML al `<audio>`.
+- Proxy *same-origin* seguro [`GET/HEAD /api/audio-proxy?songId=<uuid>`](src/app/api/audio-proxy/route.ts) con soporte `Range`/`206`, normalización de `Content-Type` y validación SSRF sobre redirecciones; resuelve problemas de CORS en buckets de Cloudflare R2 y en enlaces de Drive/Dropbox/OneDrive.
+- **Corrección crítica en el motor de audio ([`src/hooks/use-radio-engine.ts`](src/hooks/use-radio-engine.ts))**: los eventos `loadedmetadata`, `durationchange`, `timeupdate` y `ended` ahora escuchan ambos decks (`audioA` y `audioB`), eliminando el bug donde la primera canción quedaba congelada en `0:00 / 0:30` al alternar de deck; maneja `Infinity`/`NaN` y precarga automáticamente las duraciones reales antes de pulsar Play.
+- Nuevos endpoints y mejoras en [`/admin → Canciones`](src/components/admin/admin-songs.tsx):
+  - `POST /api/admin/probe-audio`: auto-detección y normalización instantánea al pegar cualquier enlace externo (debounced + botón **Detectar** + respaldo automático al guardar en `POST/PATCH /api/admin/songs`).
+  - `POST /api/admin/songs/sync-durations`: botón **"Sincronizar duraciones"** en 1 clic para recalcular todas las canciones existentes en Supabase.
+  - `POST /api/songs/duration`: auto-curación verificada en servidor (solo recibe `songId`, valida y persiste la duración real en Supabase).
+
+### Estabilidad de OpenAI, ElevenLabs, Supabase Storage y diagnóstico en vivo
+- Subida de MP3 de voz en [`src/lib/storage.ts`](src/lib/storage.ts) migrada de `Blob` a Node `Buffer` (`storeVoiceAudioDetailed`), evitando fallos silenciosos en Node 22/Vercel y reportando errores reales de Storage.
+- Nuevo cliente HTTP puro [`src/lib/elevenlabs.ts`](src/lib/elevenlabs.ts): `.trim()` en claves/Voice IDs, reintento automático ante `HTTP 429`/`5xx`, extracción exacta de errores JSON (`401`, `402`, `404`, `429`) y soporte de modelos v2/v4.
+- Concurrencia de turnos en [`src/lib/dialogue.ts`](src/lib/dialogue.ts) reducida de `4 → 2` (compatible con el límite del plan Free de ElevenLabs), prioridad de Voice IDs reales de Supabase sobre placeholders en variables de entorno ([`src/lib/locutors.ts`](src/lib/locutors.ts)) y `maxDuration = 60` en [`/api/segment`](src/app/api/segment/route.ts).
+- Nuevo endpoint [`POST /api/admin/ai-test`](src/app/api/admin/ai-test/route.ts) y botón **"Probar APIs en vivo"** en [`/admin → Locutores IA`](src/components/admin/admin-dialogue.tsx): prueba en segundos OpenAI, síntesis TTS real de las 4 voces en ElevenLabs, subida a Supabase Storage con reproductor `<audio>` y `HEAD`/CORS de canciones en R2.
+
+### Voces naturales de compas mexicanos y controles completos de ElevenLabs en `/admin`
+- Rediseño de prompts ([`src/lib/dialogue-prompt.ts`](src/lib/dialogue-prompt.ts) y [`src/lib/radio.ts`](src/lib/radio.ts)) y sanitizador [`sanitizeSpokenText`](src/lib/elevenlabs.ts):
+  - **Género gramatical explícito** (`DialogueLocutor.gender`): **Sari** siempre en femenino; **Xander, Jai y Bry** siempre en masculino.
+  - Dinámica de **carrilla burlona entre compas mexicanos** (falsa indignación, exageración absurda cotidiana, réplica rápida, remates secos de Jai y analogías de Bry) con prohibición explícita de jerga streamer, insultos secos/pesados y risas escritas robóticas (`jajaja`, `pfff`, `*cof*`, `mmmjum`, `nmms`).
+  - Continuidad prosódica entre turnos enviando `previous_text` y `next_text` a ElevenLabs.
+- Los **5 parámetros reales de ElevenLabs** ahora son editables por locutor en [`/admin → Locutores`](src/components/admin/admin-hosts.tsx) (`stability`, `style_exaggeration`, `similarity_boost`, `speed` 0.70x–1.20x y `use_speaker_boost`), con **3 presets de 1 clic** (*Compas natural*, *Tranquilo / nocturno*, *Más energía*) y sincronización inmediata hacia segmentos individuales y diálogos.
+- Suite unitaria ampliada a **11 pruebas** en [`scripts/unit-tests.mjs`](scripts/unit-tests.mjs) (incluyendo servidores HTTP mock para ElevenLabs `429`/`402`, Range `206` con ID3v2 de 160 KB, rechazo HTML, `sanitizeSpokenText` y género gramatical).
+
+---
+
 ## [2.3.0] — 2026-12-11
 
 ### Página de Anuncios (`/anuncios`) y convocatoria de talento
