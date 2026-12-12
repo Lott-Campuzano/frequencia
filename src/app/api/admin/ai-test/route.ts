@@ -120,7 +120,10 @@ async function testElevenLabsAndStorage() {
           voiceId: vid,
           text: "Al aire.",
           stability: host.voice_settings.stability,
+          similarityBoost: host.voice_settings.similarity_boost ?? 0.75,
           style: host.voice_settings.style_exaggeration,
+          speed: host.voice_settings.speed ?? 1.0,
+          useSpeakerBoost: host.voice_settings.use_speaker_boost ?? true,
         });
         if (res.bytes) {
           return {

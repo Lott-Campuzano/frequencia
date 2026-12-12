@@ -1,7 +1,7 @@
 import type { Host } from "./types";
 import type { PromptInput } from "./radio";
 import { buildSegmentPrompt, segmentSystemPrompt, hostRotationSeed } from "./radio";
-import { extractApiError, requestElevenLabsMp3 } from "./elevenlabs";
+import { extractApiError, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
 import { storeVoiceAudioDetailed } from "./storage";
 
 export { requestElevenLabsMp3 };
@@ -10,13 +10,7 @@ const DEFAULT_OPENAI = "https://api.openai.com/v1";
 const DEMO_STING = "/audio/station-sting.wav";
 
 function cleanScript(raw: string): string {
-  return raw
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/[*_#`]/g, "")
-    .replace(/^["'“”]+|["'“”]+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 700);
+  return sanitizeSpokenText(raw).slice(0, 700);
 }
 
 async function callChat(
@@ -175,8 +169,10 @@ export async function synthesizeVoice(text: string, host: Host): Promise<TtsResu
     voiceId,
     text,
     stability: host.voice_settings.stability,
-    similarityBoost: 0.75,
+    similarityBoost: host.voice_settings.similarity_boost ?? 0.75,
     style: host.voice_settings.style_exaggeration,
+    speed: host.voice_settings.speed ?? 1.0,
+    useSpeakerBoost: host.voice_settings.use_speaker_boost ?? true,
   });
 
   if (!tts.bytes) {

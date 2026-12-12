@@ -231,7 +231,8 @@ export function AdminDialogue({ hosts }: { hosts: Host[] }) {
               </p>
               <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.1em] text-muted">
                 stability {locutor.stability.toFixed(2)} · similarity{" "}
-                {locutor.similarityBoost.toFixed(2)} · style {locutor.style.toFixed(2)}
+                {locutor.similarityBoost.toFixed(2)} · style {locutor.style.toFixed(2)} · vel{" "}
+                {(locutor.speed ?? 1).toFixed(2)}x
               </p>
             </article>
           ))}

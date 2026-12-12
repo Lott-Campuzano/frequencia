@@ -5,6 +5,33 @@ import type { Host, SegmentResult } from "@/lib/types";
 import { MicIcon, UploadIcon } from "@/components/icons";
 import { AdminSection, Field, Notice, adminFetch } from "./admin-ui";
 
+const VOICE_PRESETS = [
+  {
+    label: "Compas natural (recomendado)",
+    stability: 0.55,
+    similarity_boost: 0.75,
+    style_exaggeration: 0.18,
+    speed: 1.04,
+    use_speaker_boost: true,
+  },
+  {
+    label: "Tranquilo / nocturno",
+    stability: 0.68,
+    similarity_boost: 0.75,
+    style_exaggeration: 0.12,
+    speed: 0.98,
+    use_speaker_boost: true,
+  },
+  {
+    label: "Más energía",
+    stability: 0.45,
+    similarity_boost: 0.78,
+    style_exaggeration: 0.28,
+    speed: 1.07,
+    use_speaker_boost: true,
+  },
+] as const;
+
 function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> }) {
   const [form, setForm] = useState({
     genre_focus: host.genre_focus,
@@ -13,7 +40,10 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
     elevenlabs_voice_id: host.elevenlabs_voice_id,
     personality_prompt: host.personality_prompt,
     stability: host.voice_settings.stability,
+    similarity_boost: host.voice_settings.similarity_boost ?? 0.75,
     style_exaggeration: host.voice_settings.style_exaggeration,
+    speed: host.voice_settings.speed ?? 1.0,
+    use_speaker_boost: host.voice_settings.use_speaker_boost ?? true,
     photo_url: host.photo_url ?? "",
   });
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -26,6 +56,17 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
 
   const demoVoice = form.elevenlabs_voice_id.startsWith("REEMPLAZAR");
   const previewSrc = form.photo_url.trim() || `/hosts/${host.id}-square.jpg`;
+
+  function applyPreset(preset: (typeof VOICE_PRESETS)[number]) {
+    setForm((f) => ({
+      ...f,
+      stability: preset.stability,
+      similarity_boost: preset.similarity_boost,
+      style_exaggeration: preset.style_exaggeration,
+      speed: preset.speed,
+      use_speaker_boost: preset.use_speaker_boost,
+    }));
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -59,11 +100,14 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
           photo_url: photoUrl || null,
           voice_settings: {
             stability: Number(form.stability),
+            similarity_boost: Number(form.similarity_boost),
             style_exaggeration: Number(form.style_exaggeration),
+            speed: Number(form.speed),
+            use_speaker_boost: Boolean(form.use_speaker_boost),
           },
         }),
       });
-      setOk("Locutor actualizado. El próximo segmento ya usa esta configuración.");
+      setOk("Locutor actualizado. El próximo segmento y diálogo ya usan estos parámetros.");
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo guardar el locutor.");
@@ -194,7 +238,7 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
 
         <Field
           label={`Personalidad (${form.personality_prompt.length}/4000)`}
-          hint="Se lee desde la base en cada generación; aplica al siguiente segmento."
+          hint="Se lee desde Supabase en cada segmento y diálogo; aplica al guardar."
         >
           <textarea
             className="field min-h-28 resize-y"
@@ -206,31 +250,97 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
           />
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={`Stability · ${Number(form.stability).toFixed(2)}`}>
+        <div className="space-y-3 rounded-lg border border-line bg-surface-2/40 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-paper">Parámetros de voz (ElevenLabs)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {VOICE_PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className="btn btn-ghost min-h-7 px-2.5 py-0.5 text-[11px]"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label={`Estabilidad (Stability) · ${Number(form.stability).toFixed(2)}`}
+              hint="0.45–0.65 suena más humano; muy bajo se distorsiona y muy alto suena plano."
+            >
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={form.stability}
+                onChange={(e) => setForm((f) => ({ ...f, stability: Number(e.target.value) }))}
+                className="input-range w-full"
+              />
+            </Field>
+            <Field
+              label={`Exageración de estilo (Style) · ${Number(form.style_exaggeration).toFixed(2)}`}
+              hint="Déjalo bajo (0.10–0.25) para evitar entonación teatral o robótica."
+            >
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={form.style_exaggeration}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, style_exaggeration: Number(e.target.value) }))
+                }
+                className="input-range w-full"
+              />
+            </Field>
+            <Field
+              label={`Similitud (Similarity boost) · ${Number(form.similarity_boost).toFixed(2)}`}
+              hint="Fidelidad al timbre original de la voz (recomendado 0.70–0.80)."
+            >
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={form.similarity_boost}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, similarity_boost: Number(e.target.value) }))
+                }
+                className="input-range w-full"
+              />
+            </Field>
+            <Field
+              label={`Velocidad (Speed) · ${Number(form.speed).toFixed(2)}x`}
+              hint="Entre 1.02x y 1.06x suena ágil como plática entre amigos (0.70–1.20)."
+            >
+              <input
+                type="range"
+                min={0.7}
+                max={1.2}
+                step={0.02}
+                value={form.speed}
+                onChange={(e) => setForm((f) => ({ ...f, speed: Number(e.target.value) }))}
+                className="input-range w-full"
+              />
+            </Field>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-paper-dim">
             <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={form.stability}
-              onChange={(e) => setForm((f) => ({ ...f, stability: Number(e.target.value) }))}
-              className="input-range w-full"
+              type="checkbox"
+              checked={form.use_speaker_boost}
+              onChange={(e) => setForm((f) => ({ ...f, use_speaker_boost: e.target.checked }))}
+              className="h-4 w-4 accent-[var(--signal)]"
             />
-          </Field>
-          <Field label={`Style exaggeration · ${Number(form.style_exaggeration).toFixed(2)}`}>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={form.style_exaggeration}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, style_exaggeration: Number(e.target.value) }))
-              }
-              className="input-range w-full"
-            />
-          </Field>
+            <span>
+              Realce de voz (Speaker boost) — desactívalo si notas la voz metálica o muy procesada.
+            </span>
+          </label>
         </div>
 
         <div className="flex flex-wrap gap-2">

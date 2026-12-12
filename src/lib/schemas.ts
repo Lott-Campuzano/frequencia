@@ -70,6 +70,9 @@ export const hostSchema = z.object({
   voice_settings: z.object({
     stability: z.coerce.number().min(0).max(1),
     style_exaggeration: z.coerce.number().min(0).max(1),
+    similarity_boost: z.coerce.number().min(0).max(1).optional().default(0.75),
+    speed: z.coerce.number().min(0.7).max(1.2).optional().default(1.0),
+    use_speaker_boost: z.boolean().optional().default(true),
   }),
   genre_focus: z.string().trim().min(1).max(160),
   catchphrase: z.string().trim().min(1).max(80),

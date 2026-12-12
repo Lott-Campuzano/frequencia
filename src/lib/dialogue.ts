@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { extractApiError, requestElevenLabsMp3 } from "./elevenlabs";
+import { extractApiError, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
 import { mp3DurationSec, stitchMp3 } from "./audio-stitch";
 import {
   buildDialogueUserPrompt,
@@ -56,14 +56,7 @@ export type ScriptResult = {
 };
 
 function cleanTts(raw: string): string {
-  return raw
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/[_#]/g, "")
-    .replace(/^["'“”]+|["'“”]+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 700);
+  return sanitizeSpokenText(raw).slice(0, 700);
 }
 
 function parseJson(raw: string): unknown {
@@ -246,6 +239,8 @@ export async function generateDialogueScript(
 async function synthesizeTurn(
   locutor: DialogueLocutor,
   text: string,
+  previousText?: string,
+  nextText?: string,
 ): Promise<{ bytes: Uint8Array | null; error: string | null }> {
   const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
   if (!apiKey || !locutor.voiceConfigured) {
@@ -258,6 +253,10 @@ async function synthesizeTurn(
     stability: locutor.stability,
     similarityBoost: locutor.similarityBoost,
     style: locutor.style,
+    speed: locutor.speed,
+    useSpeakerBoost: locutor.useSpeakerBoost,
+    previousText,
+    nextText,
   });
   return { bytes: result.bytes, error: result.error };
 }
@@ -425,10 +424,12 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
   }
 
   // ElevenLabs plan Free permite máximo 2 peticiones simultáneas (concurrency=4 dispara HTTP 429).
-  const audioResults = await mapLimit(finalTurns, 2, (turn) => {
+  const audioResults = await mapLimit(finalTurns, 2, (turn, index) => {
     const locutor = locutorById.get(turn.locutor_id);
     if (!locutor) return Promise.resolve({ bytes: null, error: "Locutor no encontrado." });
-    return synthesizeTurn(locutor, turn.texto_tts);
+    const prev = index > 0 ? finalTurns[index - 1]?.texto_tts : undefined;
+    const next = index + 1 < finalTurns.length ? finalTurns[index + 1]?.texto_tts : undefined;
+    return synthesizeTurn(locutor, turn.texto_tts, prev, next);
   });
 
   const failedTurn = audioResults.find((clip) => !clip.bytes);
