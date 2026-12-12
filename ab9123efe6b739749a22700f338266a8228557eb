@@ -1,0 +1,8 @@
+Parche de emergencia v2.3.0 (OpenAI + ElevenLabs + Supabase Storage):
+- src/lib/storage.ts: subir Buffer en vez de Blob a bucket voice_segments y reportar errores reales de Supabase Storage.
+- src/lib/elevenlabs.ts: cliente HTTP puro con .trim() en claves/voiceId, reintento automatico ante HTTP 429/5xx y parseo exacto de errores JSON (401/402/404/429).
+- src/lib/dialogue.ts: bajar concurrencia de ElevenLabs de 4 a 2 (limite plan Free), propagar errores exactos de OpenAI/ElevenLabs/Storage.
+- src/lib/locutors.ts: priorizar Voice IDs reales de Supabase (/admin) sobre placeholders en variables de entorno VOICE_ID_LOCUTOR_*.
+- src/app/api/segment/route.ts: añadir maxDuration = 60 en Vercel.
+- src/app/api/admin/ai-test/route.ts + admin-dialogue.tsx: diagnostico en vivo 1-clic (OpenAI, TTS real de las 4 voces en ElevenLabs, subida a Storage y HEAD de canciones en R2).
+- scripts/unit-tests.mjs: 8 pruebas unitarias (incluye mock HTTP 429/402, stitchMp3 y prioridad de Voice IDs).
