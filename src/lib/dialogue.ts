@@ -454,11 +454,15 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
   }
 
   // ElevenLabs plan Free permite máximo 2 peticiones simultáneas (concurrency=4 dispara HTTP 429).
+  // `previous_text` y `next_text` en ElevenLabs son para continuar la prosodia de UN MISMO
+  // hablante en textos largos; pasar el texto incompleto del otro locutor distorsiona la cadencia.
   const audioResults = await mapLimit(finalTurns, 2, (turn, index) => {
     const locutor = locutorById.get(turn.locutor_id);
     if (!locutor) return Promise.resolve({ bytes: null, error: "Locutor no encontrado." });
-    const prev = index > 0 ? finalTurns[index - 1]?.texto_tts : undefined;
-    const next = index + 1 < finalTurns.length ? finalTurns[index + 1]?.texto_tts : undefined;
+    const prevTurn = index > 0 ? finalTurns[index - 1] : undefined;
+    const nextTurn = index + 1 < finalTurns.length ? finalTurns[index + 1] : undefined;
+    const prev = prevTurn?.locutor_id === turn.locutor_id ? prevTurn.texto_tts : undefined;
+    const next = nextTurn?.locutor_id === turn.locutor_id ? nextTurn.texto_tts : undefined;
     return synthesizeTurn(locutor, turn.texto_tts, prev, next);
   });
 

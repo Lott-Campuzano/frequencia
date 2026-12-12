@@ -149,14 +149,18 @@ export async function requestElevenLabsMp3(options: {
 
   const isV3 = /^eleven_v3/i.test(modelId);
   const isV4 = /^eleven_v4/i.test(modelId);
-  const clampedStability = Math.min(1, Math.max(0, Number(options.stability) || 0.55));
-  const clampedSimilarity = Math.min(1, Math.max(0, Number(options.similarityBoost ?? 0.75)));
-  const clampedStyle = Math.min(1, Math.max(0, Number(options.style) || 0));
-  const clampedSpeed = Math.min(1.2, Math.max(0.7, Number(options.speed ?? 1.0) || 1.0));
+  const rawStability = Number(options.stability);
+  const rawSimilarity = Number(options.similarityBoost ?? 0.75);
+  const rawStyle = Number(options.style);
+  const rawSpeed = Number(options.speed ?? 1.0);
+  const clampedStability = Math.min(1, Math.max(0, Number.isFinite(rawStability) ? rawStability : 0.55));
+  const clampedSimilarity = Math.min(1, Math.max(0, Number.isFinite(rawSimilarity) ? rawSimilarity : 0.75));
+  const clampedStyle = Math.min(1, Math.max(0, Number.isFinite(rawStyle) ? rawStyle : 0));
+  const clampedSpeed = Math.min(1.2, Math.max(0.7, Number.isFinite(rawSpeed) ? rawSpeed : 1.0));
   const speakerBoost = options.useSpeakerBoost ?? true;
 
   // ElevenLabs v3 exige valores discretos de stability (0.0 Creative / 0.5 Natural / 1.0 Robust)
-  // y ni v3 ni v4 aceptan style/use_speaker_boost.
+  // y ni v3 ni v4 aceptan style/speed/use_speaker_boost ni request stitching (previous_text/next_text).
   const v3Stability = clampedStability < 0.25 ? 0.0 : clampedStability <= 0.75 ? 0.5 : 1.0;
 
   const voiceSettings = isV3
@@ -182,10 +186,10 @@ export async function requestElevenLabsMp3(options: {
     model_id: modelId,
     voice_settings: voiceSettings,
   };
-  if (options.previousText?.trim()) {
+  if (!isV3 && !isV4 && options.previousText?.trim()) {
     payload.previous_text = options.previousText.trim().slice(0, 300);
   }
-  if (options.nextText?.trim()) {
+  if (!isV3 && !isV4 && options.nextText?.trim()) {
     payload.next_text = options.nextText.trim().slice(0, 300);
   }
 

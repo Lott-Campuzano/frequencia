@@ -74,12 +74,16 @@ const PROFILES: Record<DialogueLocutorId, LocutorProfile> = {
   },
 };
 
-/** Ajustes por defecto balanceados para que la voz suene natural y conversacional. */
+/**
+ * Ajustes por defecto balanceados para que la voz suene natural y conversacional.
+ * ElevenLabs recomienda mantener `speed` en 1.0 y `style` bajo (<= 0.20) para evitar
+ * voces aceleradas, agudas o con artefactos sintéticos en `eleven_multilingual_v2`.
+ */
 export const DIALOGUE_VOICE_SETTINGS = {
   stability: 0.55,
   similarityBoost: 0.75,
-  style: 0.18,
-  speed: 1.03,
+  style: 0.12,
+  speed: 1.0,
   useSpeakerBoost: true,
 } as const;
 

@@ -10,24 +10,24 @@ const VOICE_PRESETS = [
     label: "Compas natural (recomendado)",
     stability: 0.55,
     similarity_boost: 0.75,
-    style_exaggeration: 0.18,
-    speed: 1.04,
+    style_exaggeration: 0.12,
+    speed: 1.0,
     use_speaker_boost: true,
   },
   {
     label: "Tranquilo / nocturno",
-    stability: 0.68,
+    stability: 0.65,
     similarity_boost: 0.75,
-    style_exaggeration: 0.12,
-    speed: 0.98,
+    style_exaggeration: 0.08,
+    speed: 0.96,
     use_speaker_boost: true,
   },
   {
     label: "Más energía",
-    stability: 0.45,
-    similarity_boost: 0.78,
-    style_exaggeration: 0.28,
-    speed: 1.07,
+    stability: 0.48,
+    similarity_boost: 0.75,
+    style_exaggeration: 0.2,
+    speed: 1.03,
     use_speaker_boost: true,
   },
 ] as const;
@@ -316,7 +316,7 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
             </Field>
             <Field
               label={`Velocidad (Speed) · ${Number(form.speed).toFixed(2)}x`}
-              hint="Entre 1.02x y 1.06x suena ágil como plática entre amigos (0.70–1.20)."
+              hint="1.00x es lo más natural (0.70–1.20). Arriba de 1.08x puede acelerar o agudizar la voz."
             >
               <input
                 type="range"
@@ -329,6 +329,15 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
               />
             </Field>
           </div>
+
+          {Number(form.style_exaggeration) > 0.35 ||
+          Number(form.stability) < 0.4 ||
+          Number(form.speed) > 1.08 ? (
+            <Notice tone="warn">
+              Estos valores (style alto, estabilidad muy baja o velocidad &gt; 1.08x) pueden volver
+              la voz sintética o acelerada en ElevenLabs. Usa &ldquo;Compas natural&rdquo; como base.
+            </Notice>
+          ) : null}
 
           <label className="flex cursor-pointer items-center gap-2 text-xs text-paper-dim">
             <input

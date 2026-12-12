@@ -950,6 +950,10 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         }
 
         if (statusRef.current !== "playing" || transitioningRef.current) return;
+        // El crossfade anticipado (3.4 s) solo aplica a canciones con cierre musical.
+        // En intervenciones/transiciones de voz dejamos que el locutor termine su frase
+        // hasta `ended` para no amputar los últimos 2–3 segundos al anunciar la siguiente rola.
+        if (activeItem?.type !== "song") return;
         if (!Number.isFinite(el.duration) || el.duration <= 12) return;
         const remaining = el.duration - el.currentTime;
         if (remaining <= 3.4 && remaining > 0) {
