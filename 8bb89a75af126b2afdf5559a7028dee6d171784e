@@ -1,0 +1,14 @@
+Problema:
+Quedaban referencias a un ID de proyecto Supabase privado en las 7 migraciones SQL (`0001`–`0007`), las Edge Functions públicas `get_now_playing` y `get_queue` hacían `select("*")` sobre `hosts` (exponiendo `personality_prompt` y `elevenlabs_voice_id`), y faltaba documentar el *por qué / cómo / cuándo* en infraestructura, almacén local y capas base de frontend para la comunidad open source.
+
+Por qué se cambió:
+La Freqüencia es un repositorio público bajo licencia MIT: nadie debería encontrar IDs privados en SQL, ninguna ruta pública debe filtrar prompts/Voice IDs y cualquier contribuidor debe poder leer en el propio archivo por qué existen reglas como RLS, CSP, `standalone`, guardado atómico JSON o el script pre-hidratación.
+
+Cómo se resolvió:
+- Limpiadas las 7 migraciones (`0001`–`0007`), actualizados los `voice_settings` semilla de `0001_init.sql` a valores estables y documentados RLS, mínimo privilegio, índices y retención.
+- Restringido el `select` de `hosts` en `get_now_playing` y `get_queue` a columnas públicas; alineada `generate_host_segment` con ElevenLabs v2/v3/v4.
+- Documentados `next.config.ts`, `Dockerfile`, `docker-compose.yml`, `src/lib/supabase.ts`, `src/lib/local-store.ts`, `src/app/layout.tsx`, `src/components/player-provider.tsx`, `src/components/spectrogram.tsx`, `CHANGELOG.md`, `README.md`, `docs/ARQUITECTURA.md` y `docs/LOCUTORES-IA.md` para `v2.4.1`.
+
+Verificación:
+- Escaneo completo del árbol sin `node_modules`: 0 referencias privadas.
+- Validación sintáctica TypeScript (`stripTypeScriptTypes` transform) en todos los archivos modificados y build de Vercel Preview aprobado.
