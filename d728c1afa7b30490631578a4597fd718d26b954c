@@ -1,0 +1,3 @@
+Merge PR #15 — Cierre de v2.4.0: código y guías documentadas para comunidad Open Source
+
+Deja el repositorio público libre de referencias a instancias privadas, explica el porqué, cómo y cuándo en los módulos principales y sincroniza toda la historia de git notes con los problemas reales que motivaron cada cambio.
