@@ -511,12 +511,89 @@ await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed
     },
   ]);
   const xander = resolved.find((l) => l.id === "locutor_1");
+  const sari = resolved.find((l) => l.id === "locutor_2");
+  const jai = resolved.find((l) => l.id === "locutor_3");
+  const bry = resolved.find((l) => l.id === "locutor_4");
+  assert(
+    xander?.gender === "hombre" &&
+      sari?.gender === "mujer" &&
+      jai?.gender === "hombre" &&
+      bry?.gender === "hombre",
+    "Género de locutores incorrecto (Sari debe ser mujer, Xander/Jai/Bry hombres)",
+  );
   assert(
     xander?.speed === 1.04 &&
       xander.similarityBoost === 0.8 &&
       xander.useSpeakerBoost === false &&
       xander.personality.includes("panel admin"),
     `dialogueLocutors no propagó voice_settings/personalidad: ${JSON.stringify(xander)}`,
+  );
+
+  const { DIALOGUE_SYSTEM_PROMPT, buildDialogueUserPrompt } = await import("../src/lib/dialogue-prompt.ts");
+  assert(
+    DIALOGUE_SYSTEM_PROMPT.includes("GÉNERO GRAMATICAL") &&
+      DIALOGUE_SYSTEM_PROMPT.includes("PROHIBIDO sonar a streamer"),
+    "DIALOGUE_SYSTEM_PROMPT debe incluir reglas de género y anti-streamer",
+  );
+  const samplePrompt = buildDialogueUserPrompt({
+    mode: "rutina_libre",
+    locutors: [xander, sari],
+    incoming: null,
+    outgoing: null,
+    nextSong: {
+      id: "s1",
+      artist_id: "a1",
+      title: "Saturno",
+      file_url: "/a.mp3",
+      duration_sec: 180,
+      plays_count: 1,
+      genre: "Alternativo",
+      created_at: "",
+      artist: {
+        id: "a1",
+        name: "oyexino",
+        city: "Toluca",
+        state: "Edomex",
+        genre: "Alternativo",
+        bio_short: "Bio real.",
+        instagram: null,
+        is_active: true,
+        created_at: "",
+      },
+    },
+    previousSong: {
+      id: "s2",
+      artist_id: "a1",
+      title: "Infancia",
+      file_url: "/b.mp3",
+      duration_sec: 180,
+      plays_count: 1,
+      genre: "Alternativo",
+      created_at: "",
+      artist: null,
+    },
+    context: null,
+    sponsor: null,
+    block: {
+      key: "noche",
+      label: "20:00 – 08:00",
+      starts: "20:00",
+      ends: "08:00",
+      host: {
+        id: "xander",
+        name: "Xander",
+        genre_focus: "EDM",
+        personality_prompt: "x",
+        elevenlabs_voice_id: "v",
+        voice_settings: { stability: 0.5, style_exaggeration: 0.2 },
+        catchphrase: "wey",
+        block_hours: "20:00 - 00:00",
+      },
+    },
+  });
+  assert(
+    samplePrompt.includes("Sari (MUJER — usar SIEMPRE adjetivos/carrilla en femenino"),
+    "El prompt debe marcar a Sari en femenino explícitamente",
   );
 
   let receivedBody = null;

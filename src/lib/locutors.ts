@@ -28,6 +28,7 @@ export const LOCUTOR_TO_HOST: Record<DialogueLocutorId, HostId> = {
 
 type LocutorProfile = {
   name: string;
+  gender: "hombre" | "mujer";
   hostId: HostId;
   personality: string;
 };
@@ -35,27 +36,31 @@ type LocutorProfile = {
 const PROFILES: Record<DialogueLocutorId, LocutorProfile> = {
   locutor_1: {
     name: "Xander",
+    gender: "hombre",
     hostId: "xander",
     personality:
-      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola. Ama Linux y el EDM, se burla de sus propios errores con naturalidad y buena onda.",
+      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola. Ama Linux y el EDM, se defiende con excusas absurdas y se ríe de sus propios errores con buena onda.",
   },
   locutor_2: {
     name: "Sari",
+    gender: "mujer",
     hostId: "sari",
     personality:
-      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa y organizada; siempre trae café y pone orden con cariño cuando Xander se distrae. Habla claro y relajado.",
+      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa, rápida para contestar carrilla y súper organizada; siempre trae café y le tira carrilla con cariño a Xander cuando se distrae.",
   },
   locutor_3: {
     name: "Jai",
+    gender: "hombre",
     hostId: "jai",
     personality:
-      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo, nerd buena onda de robots sumo, rock, cine y videojuegos. Suelta datos curiosos reales con calma y humor seco.",
+      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo, nerd buena onda de robots sumo, rock, cine y videojuegos. Suelta remates secos e inesperados con cara de poker que sacan de onda a los demás.",
   },
   locutor_4: {
     name: "Bry",
+    gender: "hombre",
     hostId: "bry",
     personality:
-      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas y los animales. Habla al grano, como compa en la sobremesa.",
+      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas y los animales. Suelta verdades al chile y remata comparando excusas con plantas o animales.",
   },
 };
 
@@ -112,6 +117,7 @@ export function dialogueLocutors(hosts: Host[] = []): DialogueLocutor[] {
     return {
       id,
       name: profile.name,
+      gender: profile.gender,
       voiceId,
       stability: vs?.stability ?? DIALOGUE_VOICE_SETTINGS.stability,
       similarityBoost: vs?.similarity_boost ?? DIALOGUE_VOICE_SETTINGS.similarityBoost,

@@ -207,6 +207,7 @@ export type DialogueScript = {
 export type DialogueLocutor = {
   id: DialogueLocutorId;
   name: string;
+  gender: "hombre" | "mujer";
   voiceId: string;
   stability: number;
   similarityBoost: number;
