@@ -297,4 +297,190 @@ await test("dialogueLocutors prioriza Voice IDs reales de Supabase sobre placeho
   }
 });
 
+await test("audio-meta normaliza enlaces de Google Drive, Dropbox, OneDrive, GitHub y R2 con protección SSRF", async () => {
+  const {
+    normalizeExternalAudioUrl,
+    isSafePublicAudioUrl,
+    shouldPreferAudioProxy,
+  } = await import("../src/lib/audio-meta.ts");
+
+  const drive = normalizeExternalAudioUrl(
+    "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing",
+  );
+  assert(
+    drive.url === "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUv&export=download&confirm=t",
+    `Drive URL inesperada: ${drive.url}`,
+  );
+  assert(drive.provider === "Google Drive" && drive.requiresProxy, "Drive debe requerir proxy");
+
+  const dropbox = normalizeExternalAudioUrl(
+    "https://www.dropbox.com/scl/fi/xyz123/mi-rola.mp3?rlkey=secret123&dl=0",
+  );
+  assert(
+    dropbox.url.includes("raw=1") && dropbox.url.includes("rlkey=secret123") && !dropbox.url.includes("dl=0"),
+    `Dropbox URL inesperada: ${dropbox.url}`,
+  );
+  assert(shouldPreferAudioProxy(dropbox.url), "Dropbox debe preferir proxy");
+
+  const gh = normalizeExternalAudioUrl("https://github.com/Lott-Campuzano/frequencia/blob/main/public/audio/a.mp3");
+  assert(
+    gh.url === "https://raw.githubusercontent.com/Lott-Campuzano/frequencia/main/public/audio/a.mp3",
+    `GitHub URL inesperada: ${gh.url}`,
+  );
+
+  const r2 = normalizeExternalAudioUrl("https://pub-4b4f9ab88eb5493c98d0a77167445f57.r2.dev/sentirse%20vivo.mp3");
+  assert(r2.provider === "Cloudflare R2" && !r2.changed, "R2 debe conservar URL exacta");
+
+  assert(isSafePublicAudioUrl("https://pub-4b4f9ab88eb5493c98d0a77167445f57.r2.dev/a.mp3") !== null, "R2 es pública");
+  assert(isSafePublicAudioUrl("http://127.0.0.1:8080/a.mp3") === null, "Debe bloquear loopback");
+  assert(isSafePublicAudioUrl("http://169.254.169.254/latest/meta-data") === null, "Debe bloquear metadata IP");
+  assert(isSafePublicAudioUrl("http://192.168.1.50/a.mp3") === null, "Debe bloquear LAN privada");
+});
+
+await test("audio-meta detecta duración real de MP3 CBR/VBR, WAV, FLAC, M4A, OGG y vía HTTP Range (incl. ID3v2 grande)", async () => {
+  const http = await import("node:http");
+  const { parseAudioDurationFromBuffer, probeRemoteAudio } = await import("../src/lib/audio-meta.ts");
+
+  // 1) WAV de 125 segundos (byteRate = 176400)
+  const wav = new Uint8Array(64);
+  const wv = new DataView(wav.buffer);
+  wav.set(Buffer.from("RIFF"), 0);
+  wv.setUint32(4, 36 + 176400 * 125, true);
+  wav.set(Buffer.from("WAVEfmt "), 8);
+  wv.setUint32(16, 16, true);
+  wv.setUint16(20, 1, true);
+  wv.setUint16(22, 2, true);
+  wv.setUint32(24, 44100, true);
+  wv.setUint32(28, 176400, true);
+  wv.setUint16(32, 4, true);
+  wv.setUint16(34, 16, true);
+  wav.set(Buffer.from("data"), 36);
+  wv.setUint32(40, 176400 * 125, true);
+  const wavMeta = parseAudioDurationFromBuffer(wav);
+  assert(wavMeta && Math.round(wavMeta.durationSec) === 125, `WAV esperado 125s, dio ${wavMeta?.durationSec}`);
+
+  // 2) FLAC de 187 segundos @ 44100 Hz
+  const flac = new Uint8Array(48);
+  flac.set(Buffer.from("fLaC"), 0);
+  flac[4] = 0x80; // last block + STREAMINFO (0)
+  flac[7] = 34; // length 34
+  const sr = 44100;
+  const totalSamples = sr * 187;
+  flac[18] = (sr >> 12) & 0xff;
+  flac[19] = (sr >> 4) & 0xff;
+  flac[20] = (sr & 0x0f) << 4;
+  flac[21] = Math.floor(totalSamples / 4294967296) & 0x0f;
+  new DataView(flac.buffer).setUint32(22, totalSamples >>> 0, false);
+  const flacMeta = parseAudioDurationFromBuffer(flac);
+  assert(flacMeta && Math.round(flacMeta.durationSec) === 187, `FLAC esperado 187s, dio ${flacMeta?.durationSec}`);
+
+  // 3) M4A/MP4 con moov -> mvhd v0 de 213 segundos
+  const mp4 = new Uint8Array(64);
+  const mv = new DataView(mp4.buffer);
+  mv.setUint32(0, 16, false);
+  mp4.set(Buffer.from("ftypM4A "), 4);
+  mv.setUint32(16, 40, false);
+  mp4.set(Buffer.from("moov"), 20);
+  mv.setUint32(24, 32, false);
+  mp4.set(Buffer.from("mvhd"), 28);
+  mp4[32] = 0; // version 0
+  mv.setUint32(44, 1000, false); // timescale
+  mv.setUint32(48, 213000, false); // duration = 213s
+  const mp4Meta = parseAudioDurationFromBuffer(mp4);
+  assert(mp4Meta && Math.round(mp4Meta.durationSec) === 213, `M4A esperado 213s, dio ${mp4Meta?.durationSec}`);
+
+  // 4) OGG/Opus de 95 segundos (48000 Hz)
+  const oggHead = new Uint8Array(64);
+  oggHead.set(Buffer.from("OggS"), 0);
+  oggHead.set(Buffer.from("OpusHead"), 28);
+  const oggTail = new Uint8Array(48);
+  oggTail.set(Buffer.from("OggS"), 10);
+  const granule = 48000 * 95;
+  new DataView(oggTail.buffer).setUint32(16, granule >>> 0, true);
+  new DataView(oggTail.buffer).setUint32(20, Math.floor(granule / 4294967296), true);
+  const oggMeta = parseAudioDurationFromBuffer(oggHead, { tail: oggTail });
+  assert(oggMeta && Math.round(oggMeta.durationSec) === 95, `OGG esperado 95s, dio ${oggMeta?.durationSec}`);
+
+  // 5) MP3 VBR con cabecera Xing (7650 frames @ 44.1kHz = ~200s)
+  const xingBuf = new Uint8Array(417 * 3);
+  for (let i = 0; i < 3; i += 1) {
+    const o = i * 417;
+    xingBuf[o] = 0xff;
+    xingBuf[o + 1] = 0xfb;
+    xingBuf[o + 2] = 0x90; // 128 kbps 44.1kHz
+    xingBuf[o + 3] = 0x00; // stereo (sideInfo = 32)
+  }
+  xingBuf.set(Buffer.from("Xing"), 36);
+  new DataView(xingBuf.buffer).setUint32(40, 1, false); // frames flag
+  new DataView(xingBuf.buffer).setUint32(44, 7650, false);
+  const xingMeta = parseAudioDurationFromBuffer(xingBuf, { totalBytes: 3_000_000 });
+  assert(xingMeta && Math.round(xingMeta.durationSec) === 200, `MP3 Xing esperado 200s, dio ${xingMeta?.durationSec}`);
+
+  // 6) Servidor HTTP Range mock: MP3 CBR 128kbps con carátula ID3v2 gigante (160 KB) + 215s de audio
+  const id3Payload = 160_000;
+  const id3Total = 10 + id3Payload;
+  const audioSize = 16000 * 215; // 128kbps = 16000 bytes/s -> 215 segundos
+  const totalFileSize = id3Total + audioSize;
+
+  const id3Header = new Uint8Array(10);
+  id3Header.set(Buffer.from("ID3"), 0);
+  id3Header[3] = 3;
+  id3Header[6] = (id3Payload >> 21) & 0x7f;
+  id3Header[7] = (id3Payload >> 14) & 0x7f;
+  id3Header[8] = (id3Payload >> 7) & 0x7f;
+  id3Header[9] = id3Payload & 0x7f;
+
+  const sampleFrames = new Uint8Array(417 * 12);
+  for (let i = 0; i < 12; i += 1) {
+    const o = i * 417;
+    sampleFrames[o] = 0xff;
+    sampleFrames[o + 1] = 0xfb;
+    sampleFrames[o + 2] = 0x90; // 128 kbps 44.1kHz
+    sampleFrames[o + 3] = 0x40;
+  }
+
+  const server = http.createServer((req, res) => {
+    if (req.url === "/private-drive") {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end("<!doctype html><html><body>Sign in to Google Drive</body></html>");
+      return;
+    }
+    const range = req.headers.range ?? "bytes=0-131071";
+    const m = range.match(/bytes=(\d+)-(\d+)/);
+    const start = m ? Number(m[1]) : 0;
+    const end = Math.min(totalFileSize - 1, m ? Number(m[2]) : 131071);
+    const len = end - start + 1;
+    const chunk = new Uint8Array(len);
+    if (start === 0) {
+      chunk.set(id3Header, 0);
+    } else if (start === id3Total) {
+      chunk.set(sampleFrames.subarray(0, Math.min(len, sampleFrames.length)), 0);
+    }
+    res.writeHead(206, {
+      "content-type": "audio/mpeg",
+      "content-range": `bytes ${start}-${end}/${totalFileSize}`,
+      "content-length": String(len),
+      "accept-ranges": "bytes",
+    });
+    res.end(Buffer.from(chunk));
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  try {
+    const probed = await probeRemoteAudio(`http://127.0.0.1:${port}/song.mp3`, { allowPrivate: true });
+    assert(probed.ok, `probeRemoteAudio falló: ${probed.error}`);
+    assert(
+      probed.durationSec && Math.abs(probed.durationSec - 215) <= 1,
+      `Duración Range+ID3v2 esperada ~215s, dio ${probed.durationSec}`,
+    );
+
+    const htmlErr = await probeRemoteAudio(`http://127.0.0.1:${port}/private-drive`, { allowPrivate: true });
+    assert(!htmlErr.ok && htmlErr.error?.includes("HTML"), `Debe rechazar HTML: ${htmlErr.error}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 console.log(`\nListo: ${passed} pruebas unitarias aprobadas.\n`);
