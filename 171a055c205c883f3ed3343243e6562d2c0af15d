@@ -1,0 +1,2 @@
+Release v2.4.1 (parche sin nombre en clave Kaiju No. 8):
+Integra el PR #16 con la corrección completa del empalme MP3 Mono / bit reservoir / corte prematuro de intervenciones de voz ("voz de ardilla" y audio sintético en transiciones), endurecimiento de Edge Functions públicas, limpieza de referencias privadas en migraciones SQL 0001–0007 y documentación comunitaria del por qué / cómo / cuándo.
