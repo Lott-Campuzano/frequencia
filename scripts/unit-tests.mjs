@@ -483,14 +483,37 @@ await test("audio-meta detecta duración real de MP3 CBR/VBR, WAV, FLAC, M4A, OG
   }
 });
 
-await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed, similarity_boost, speaker_boost y contexto", async () => {
+await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3 y ElevenLabs envía parámetros correctos", async () => {
   const http = await import("node:http");
-  const { sanitizeSpokenText, requestElevenLabsMp3 } = await import("../src/lib/elevenlabs.ts");
+  const { sanitizeSpokenText, requestElevenLabsMp3, modelSupportsAudioTags } = await import(
+    "../src/lib/elevenlabs.ts"
+  );
   const { dialogueLocutors } = await import("../src/lib/locutors.ts");
 
-  const cleaned = sanitizeSpokenText("Pfff, jajaja *cof* nmms [se ríe] qué buena rola, mmmjum!");
-  assert(!/jajaja|pfff|cof|mmmjum|nmms|se ríe/i.test(cleaned), `No limpió muletillas robóticas: ${cleaned}`);
-  assert(cleaned.includes("no manches") && cleaned.includes("qué buena rola"), `Texto inesperado: ${cleaned}`);
+  assert(!modelSupportsAudioTags("eleven_multilingual_v2"), "v2 no usa audio tags");
+  assert(modelSupportsAudioTags("eleven_v3"), "v3 sí soporta audio tags");
+
+  const cleanedV2 = sanitizeSpokenText(
+    "[scoffs] Pfff, jajaja *cof* nmms [se ríe] qué buena rola, güey, mmmjum!",
+    { allowAudioTags: false },
+  );
+  assert(!/jajaja|pfff|cof|mmmjum|nmms|se ríe|\[scoffs\]/i.test(cleanedV2), `No limpió v2: ${cleanedV2}`);
+  assert(
+    cleanedV2.includes("no mames") && cleanedV2.includes("güey") && cleanedV2.includes("Ash"),
+    `Texto v2 inesperado: ${cleanedV2}`,
+  );
+
+  const cleanedV3 = sanitizeSpokenText(
+    "[scoffs] ¡Ora! [chuckles] Qué pendejo, güey [tag_inventado] jajaja",
+    { allowAudioTags: true },
+  );
+  assert(
+    cleanedV3.includes("[scoffs]") &&
+      cleanedV3.includes("[chuckles]") &&
+      !cleanedV3.includes("[tag_inventado]") &&
+      !/jajaja/i.test(cleanedV3),
+    `Texto v3 inesperado: ${cleanedV3}`,
+  );
 
   const resolved = dialogueLocutors([
     {
@@ -529,11 +552,19 @@ await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed
     `dialogueLocutors no propagó voice_settings/personalidad: ${JSON.stringify(xander)}`,
   );
 
-  const { DIALOGUE_SYSTEM_PROMPT, buildDialogueUserPrompt } = await import("../src/lib/dialogue-prompt.ts");
+  const { buildDialogueSystemPrompt, buildDialogueUserPrompt } = await import(
+    "../src/lib/dialogue-prompt.ts"
+  );
+  const sysV2 = buildDialogueSystemPrompt(false);
+  const sysV3 = buildDialogueSystemPrompt(true);
   assert(
-    DIALOGUE_SYSTEM_PROMPT.includes("GÉNERO GRAMATICAL") &&
-      DIALOGUE_SYSTEM_PROMPT.includes("PROHIBIDO sonar a streamer"),
-    "DIALOGUE_SYSTEM_PROMPT debe incluir reglas de género y anti-streamer",
+    sysV2.includes("GÉNERO GRAMATICAL") &&
+      sysV2.includes("PROHIBIDO sonar a streamer") &&
+      sysV2.includes("pendeja") &&
+      sysV2.includes("cabrona") &&
+      sysV3.includes("[scoffs]") &&
+      sysV3.includes("[chuckles]"),
+    "System prompts deben incluir reglas de género, modismos y soporte v3",
   );
   const samplePrompt = buildDialogueUserPrompt({
     mode: "rutina_libre",
@@ -592,18 +623,18 @@ await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed
     },
   });
   assert(
-    samplePrompt.includes("Sari (MUJER — usar SIEMPRE adjetivos/carrilla en femenino"),
+    samplePrompt.includes("Sari (MUJER — usar SIEMPRE femenino"),
     "El prompt debe marcar a Sari en femenino explícitamente",
   );
 
-  let receivedBody = null;
+  const receivedBodies = [];
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (chunk) => {
       raw += chunk;
     });
     req.on("end", () => {
-      receivedBody = JSON.parse(raw);
+      receivedBodies.push(JSON.parse(raw));
       res.writeHead(200, { "content-type": "audio/mpeg" });
       res.end(Buffer.alloc(1200, 0xff));
     });
@@ -612,10 +643,10 @@ await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed
   const { port } = server.address();
 
   try {
-    const out = await requestElevenLabsMp3({
+    const outV2 = await requestElevenLabsMp3({
       apiKey: "sk_test",
       voiceId: "DztwMme0Y3ValLL6YsYN",
-      text: "Qué buena rola acaba de sonar.",
+      text: "Qué buena rola acaba de sonar, güey.",
       stability: 0.55,
       similarityBoost: 0.8,
       style: 0.18,
@@ -623,16 +654,37 @@ await test("sanitizeSpokenText limpia risas robóticas y ElevenLabs envía speed
       useSpeakerBoost: false,
       previousText: "Oye, ¿qué sigue en la lista?",
       nextText: "Ahorita ponemos una de oyexino.",
+      modelId: "eleven_multilingual_v2",
       baseUrl: `http://127.0.0.1:${port}`,
     });
-    assert(out.bytes && receivedBody, "Debe recibir payload válido");
+    const outV3 = await requestElevenLabsMp3({
+      apiKey: "sk_test",
+      voiceId: "DztwMme0Y3ValLL6YsYN",
+      text: "[scoffs] ¡Ora! Qué pendejo, güey.",
+      stability: 0.58,
+      similarityBoost: 0.78,
+      style: 0.2,
+      speed: 1.04,
+      useSpeakerBoost: true,
+      modelId: "eleven_v3",
+      baseUrl: `http://127.0.0.1:${port}`,
+    });
+    assert(outV2.bytes && outV3.bytes && receivedBodies.length === 2, "Debe recibir ambos payloads");
+    const [b2, b3] = receivedBodies;
     assert(
-      receivedBody.voice_settings.speed === 1.04 &&
-        receivedBody.voice_settings.similarity_boost === 0.8 &&
-        receivedBody.voice_settings.use_speaker_boost === false &&
-        receivedBody.previous_text.includes("qué sigue") &&
-        receivedBody.next_text.includes("oyexino"),
-      `Payload ElevenLabs inesperado: ${JSON.stringify(receivedBody)}`,
+      b2.voice_settings.speed === 1.04 &&
+        b2.voice_settings.similarity_boost === 0.8 &&
+        b2.voice_settings.use_speaker_boost === false &&
+        b2.previous_text.includes("qué sigue") &&
+        b2.next_text.includes("oyexino"),
+      `Payload v2 inesperado: ${JSON.stringify(b2)}`,
+    );
+    assert(
+      b3.model_id === "eleven_v3" &&
+        b3.voice_settings.stability === 0.5 &&
+        b3.voice_settings.style === undefined &&
+        b3.voice_settings.speed === undefined,
+      `Payload v3 debe ajustar stability discreta y omitir style/speed: ${JSON.stringify(b3)}`,
     );
   } finally {
     await new Promise((resolve) => server.close(resolve));

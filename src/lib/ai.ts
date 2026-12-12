@@ -1,7 +1,12 @@
 import type { Host } from "./types";
 import type { PromptInput } from "./radio";
 import { buildSegmentPrompt, segmentSystemPrompt, hostRotationSeed } from "./radio";
-import { extractApiError, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
+import {
+  extractApiError,
+  modelSupportsAudioTags,
+  requestElevenLabsMp3,
+  sanitizeSpokenText,
+} from "./elevenlabs";
 import { storeVoiceAudioDetailed } from "./storage";
 
 export { requestElevenLabsMp3 };
@@ -10,7 +15,7 @@ const DEFAULT_OPENAI = "https://api.openai.com/v1";
 const DEMO_STING = "/audio/station-sting.wav";
 
 function cleanScript(raw: string): string {
-  return sanitizeSpokenText(raw).slice(0, 700);
+  return sanitizeSpokenText(raw, { allowAudioTags: modelSupportsAudioTags() }).slice(0, 700);
 }
 
 async function callChat(
