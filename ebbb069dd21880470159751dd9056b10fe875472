@@ -1,0 +1,9 @@
+Versión v2.0.0 "Mina Ashiro" — Reescritura a Next.js 15, Supabase y Web Audio API
+
+Problema en v1.0.0:
+- El prototipo estático no escalaba para gestionar artistas locales, métricas, formularios reales ni cortes de voz generados con datos verificados.
+
+Por qué se rediseñó así:
+- Next.js 15 (App Router) + TypeScript permite mantener todas las llaves privadas (Supabase service_role, OpenAI, ElevenLabs) exclusivamente en el servidor.
+- Se diseñó una frontera única de datos (src/lib/repo.ts) para que el proyecto funcione con Supabase en producción y también en modo demo local (.data/db.json) para cualquier persona que clone el repo sin API keys.
+- Regla editorial central: nunca inventar biografías ni noticias (si falta bio_short, se omite el segmento de voz).
