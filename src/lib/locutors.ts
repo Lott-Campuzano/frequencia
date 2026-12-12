@@ -91,14 +91,22 @@ export function isUsableVoiceId(value: string | null | undefined): boolean {
 }
 
 /**
- * Construye los perfiles con la voz efectiva: variable de entorno primero y,
- * si no existe, el Voice ID guardado en el host correspondiente.
+ * Construye los perfiles con la voz efectiva: prioriza el Voice ID real
+ * guardado en Supabase (/admin) para que los cambios en el panel surtan efecto
+ * al instante y ningún placeholder en variables de entorno los sobreescriba;
+ * si no hay voz en DB, usa `VOICE_ID_LOCUTOR_1..4` del entorno.
  */
 export function dialogueLocutors(hosts: Host[] = []): DialogueLocutor[] {
   return (Object.keys(PROFILES) as DialogueLocutorId[]).map((id) => {
     const profile = PROFILES[id];
     const host = hosts.find((item) => item.id === profile.hostId);
-    const voiceId = envVoiceId(id) || (host?.elevenlabs_voice_id ?? "");
+    const hostVoice = (host?.elevenlabs_voice_id ?? "").trim();
+    const envVoice = envVoiceId(id);
+    const voiceId = isUsableVoiceId(hostVoice)
+      ? hostVoice
+      : isUsableVoiceId(envVoice)
+        ? envVoice
+        : hostVoice || envVoice;
     return {
       id,
       name: profile.name,
@@ -132,9 +140,9 @@ export type DialogueStatus = {
 
 export function dialogueStatus(hosts: Host[] = []): DialogueStatus {
   const locutors = dialogueLocutors(hosts);
-  const openai = Boolean(process.env.OPENAI_API_KEY);
-  const localLlm = Boolean(process.env.LOCAL_LLM_URL);
-  const elevenlabs = Boolean(process.env.ELEVENLABS_API_KEY);
+  const openai = Boolean(process.env.OPENAI_API_KEY?.trim());
+  const localLlm = Boolean(process.env.LOCAL_LLM_URL?.trim());
+  const elevenlabs = Boolean(process.env.ELEVENLABS_API_KEY?.trim());
   const missing: string[] = [];
 
   if (!openai && !localLlm) missing.push("OPENAI_API_KEY");

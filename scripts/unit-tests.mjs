@@ -177,4 +177,124 @@ await test("HOST_PROFILES define origen, intereses de bocetos y rotación sin re
   assert(prompt.includes("Kaiju No. 8"), "el prompt debe incluir el tema real verificado");
 });
 
+await test("ElevenLabs client reintenta ante HTTP 429, extrae errores 402 y stitchMp3 empalma frames", async () => {
+  const http = await import("node:http");
+  const { requestElevenLabsMp3 } = await import("../src/lib/elevenlabs.ts");
+  const { stitchMp3, mp3DurationSec } = await import("../src/lib/audio-stitch.ts");
+
+  // Construye 4 frames MPEG-1 Layer III 128kbps 44.1kHz válidos (417 bytes c/u = 1668 bytes).
+  function fakeMp3(frames = 4) {
+    const frameLen = 417;
+    const out = new Uint8Array(frames * frameLen);
+    for (let i = 0; i < frames; i += 1) {
+      const o = i * frameLen;
+      out[o] = 0xff;
+      out[o + 1] = 0xfb; // MPEG1 Layer III, no CRC
+      out[o + 2] = 0x90; // 128 kbps, 44.1 kHz, no padding
+      out[o + 3] = 0x40;
+    }
+    return out;
+  }
+
+  let calls = 0;
+  const server = http.createServer((req, res) => {
+    calls += 1;
+    if (req.url?.includes("VOICE_402")) {
+      res.writeHead(402, { "content-type": "application/json" });
+      res.end(JSON.stringify({ detail: { status: "payment_required", message: "Free users cannot use library voices via API" } }));
+      return;
+    }
+    if (calls === 1) {
+      res.writeHead(429, { "content-type": "application/json" });
+      res.end(JSON.stringify({ detail: { message: "Too many concurrent requests" } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "audio/mpeg" });
+    res.end(Buffer.from(fakeMp3(6)));
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Prueba reintento automático tras HTTP 429
+    const ok = await requestElevenLabsMp3({
+      apiKey: "  sk_test_key  ",
+      voiceId: "y2ijeTfmnXjzheHO6zeN",
+      text: "Prueba al aire.",
+      stability: 0.6,
+      style: 0.4,
+      baseUrl,
+      retryDelayMs: 40,
+    });
+    assert(ok.bytes && ok.bytes.byteLength >= 2000, `se esperaba MP3 tras reintento 429: ${ok.error}`);
+    assert(calls === 2, `se esperaban 2 intentos (429 + 200), hubo ${calls}`);
+
+    // 2. Prueba extracción de mensaje exacto ante HTTP 402
+    const err402 = await requestElevenLabsMp3({
+      apiKey: "sk_test_key",
+      voiceId: "VOICE_402",
+      text: "Prueba.",
+      stability: 0.5,
+      style: 0.3,
+      baseUrl,
+      retryDelayMs: 20,
+    });
+    assert(!err402.bytes && err402.error?.includes("library voices"), `error 402 inesperado: ${err402.error}`);
+
+    // 3. Prueba empalme de 2 clips MP3 con pausa positiva y solape negativo
+    const stitched = stitchMp3([
+      { bytes: ok.bytes, pauseMs: 0 },
+      { bytes: fakeMp3(5), pauseMs: 120 },
+      { bytes: fakeMp3(5), pauseMs: -50 },
+    ]);
+    assert(stitched.byteLength > ok.bytes.byteLength, "stitchMp3 debe unir los clips");
+    assert(mp3DurationSec(stitched) > 0.25, `duración MP3 inesperada: ${mp3DurationSec(stitched)}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+await test("dialogueLocutors prioriza Voice IDs reales de Supabase sobre placeholders en env", async () => {
+  const { dialogueLocutors } = await import("../src/lib/locutors.ts");
+  const prev1 = process.env.VOICE_ID_LOCUTOR_1;
+  const prev2 = process.env.VOICE_ID_LOCUTOR_2;
+  try {
+    process.env.VOICE_ID_LOCUTOR_1 = "REEMPLAZAR_CON_VOICE_ID_DE_XANDER";
+    process.env.VOICE_ID_LOCUTOR_2 = "ENV_FALLBACK_REAL_123";
+    const resolved = dialogueLocutors([
+      {
+        id: "xander",
+        name: "Xander",
+        genre_focus: "EDM",
+        personality_prompt: "x",
+        elevenlabs_voice_id: "DztwMme0Y3ValLL6YsYN",
+        voice_settings: { stability: 0.3, style_exaggeration: 0.7 },
+        catchphrase: "wey",
+        block_hours: "20:00 - 00:00",
+      },
+      {
+        id: "sari",
+        name: "Sari",
+        genre_focus: "Folk",
+        personality_prompt: "s",
+        elevenlabs_voice_id: "REEMPLAZAR_CON_VOICE_ID_DE_SARI",
+        voice_settings: { stability: 0.75, style_exaggeration: 0.2 },
+        catchphrase: "a ver",
+        block_hours: "08:00 - 12:00",
+      },
+    ]);
+    const xander = resolved.find((l) => l.id === "locutor_1");
+    const sari = resolved.find((l) => l.id === "locutor_2");
+    assert(xander?.voiceId === "DztwMme0Y3ValLL6YsYN" && xander.voiceConfigured, "Xander debe usar el Voice ID real de Supabase");
+    assert(sari?.voiceId === "ENV_FALLBACK_REAL_123" && sari.voiceConfigured, "Sari debe caer al Voice ID real de env si DB tiene placeholder");
+  } finally {
+    if (prev1 === undefined) delete process.env.VOICE_ID_LOCUTOR_1;
+    else process.env.VOICE_ID_LOCUTOR_1 = prev1;
+    if (prev2 === undefined) delete process.env.VOICE_ID_LOCUTOR_2;
+    else process.env.VOICE_ID_LOCUTOR_2 = prev2;
+  }
+});
+
 console.log(`\nListo: ${passed} pruebas unitarias aprobadas.\n`);

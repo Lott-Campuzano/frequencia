@@ -1,7 +1,10 @@
 import type { Host } from "./types";
 import type { PromptInput } from "./radio";
 import { buildSegmentPrompt, segmentSystemPrompt, hostRotationSeed } from "./radio";
-import { storeVoiceAudio } from "./storage";
+import { extractApiError, requestElevenLabsMp3 } from "./elevenlabs";
+import { storeVoiceAudioDetailed } from "./storage";
+
+export { requestElevenLabsMp3 };
 
 const DEFAULT_OPENAI = "https://api.openai.com/v1";
 const DEMO_STING = "/audio/station-sting.wav";
@@ -23,7 +26,7 @@ async function callChat(
   system: string,
   prompt: string,
   timeoutMs: number,
-): Promise<string | null> {
+): Promise<{ text: string | null; error: string | null }> {
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
@@ -43,14 +46,20 @@ async function callChat(
       signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const detail = await extractApiError(res);
+      console.error(`OpenAI/LLM HTTP ${res.status}:`, detail);
+      return { text: null, error: `OpenAI HTTP ${res.status}: ${detail}` };
+    }
     const data = (await res.json()) as {
       choices?: { message?: { content?: string } }[];
     };
     const text = data.choices?.[0]?.message?.content ?? "";
-    return text ? cleanScript(text) : null;
-  } catch {
-    return null;
+    return text ? { text: cleanScript(text), error: null } : { text: null, error: "Respuesta vacía de OpenAI." };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "error de red";
+    console.error("OpenAI/LLM request failed:", msg);
+    return { text: null, error: `OpenAI error de conexión: ${msg}` };
   }
 }
 
@@ -105,86 +114,82 @@ export type ScriptResult = {
   text: string;
   mode: "live" | "demo";
   provider: "openai" | "lmstudio" | "demo";
+  error?: string | null;
 };
 
 export async function generateScript(input: PromptInput): Promise<ScriptResult> {
   const prompt = buildSegmentPrompt(input);
   const system = segmentSystemPrompt(input.host);
+  let lastError: string | null = null;
 
-  if (process.env.OPENAI_API_KEY) {
-    const text = await callChat(
-      process.env.OPENAI_BASE_URL || DEFAULT_OPENAI,
-      process.env.OPENAI_API_KEY,
-      process.env.OPENAI_MODEL || "gpt-4o-mini",
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
+  if (openaiKey) {
+    const res = await callChat(
+      (process.env.OPENAI_BASE_URL || DEFAULT_OPENAI).trim(),
+      openaiKey,
+      (process.env.OPENAI_MODEL || "gpt-4o-mini").trim(),
       system,
       prompt,
       30000,
     );
-    if (text) return { text, mode: "live", provider: "openai" };
+    if (res.text) return { text: res.text, mode: "live", provider: "openai", error: null };
+    lastError = res.error;
   }
 
-  if (process.env.LOCAL_LLM_URL) {
-    const text = await callChat(
-      process.env.LOCAL_LLM_URL,
+  const localUrl = process.env.LOCAL_LLM_URL?.trim();
+  if (localUrl) {
+    const res = await callChat(
+      localUrl,
       null,
-      process.env.LOCAL_LLM_MODEL || "qwen3-8b",
+      (process.env.LOCAL_LLM_MODEL || "qwen3-8b").trim(),
       system,
       prompt,
       6000,
     );
-    if (text) return { text, mode: "live", provider: "lmstudio" };
+    if (res.text) return { text: res.text, mode: "live", provider: "lmstudio", error: null };
+    lastError = res.error ?? lastError;
   }
 
-  return { text: demoScript(input), mode: "demo", provider: "demo" };
+  return { text: demoScript(input), mode: "demo", provider: "demo", error: lastError };
 }
 
 export type TtsResult = {
   audioUrl: string | null;
   mode: "live" | "demo";
+  error?: string | null;
 };
 
 export async function synthesizeVoice(text: string, host: Host): Promise<TtsResult> {
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  const voiceId = host.elevenlabs_voice_id;
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
+  const voiceId = host.elevenlabs_voice_id?.trim();
 
-  if (!apiKey || !voiceId || voiceId.startsWith("REEMPLAZAR")) {
-    return { audioUrl: DEMO_STING, mode: "demo" };
+  if (!apiKey) {
+    return { audioUrl: DEMO_STING, mode: "demo", error: "Falta ELEVENLABS_API_KEY en el servidor." };
+  }
+  if (!voiceId || /^(REEMPLAZAR|TU_|CAMBIAR|VOICE_ID)/i.test(voiceId)) {
+    return { audioUrl: DEMO_STING, mode: "demo", error: `Falta Voice ID real para ${host.name}.` };
   }
 
-  try {
-    const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "audio/mpeg",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          text,
-          model_id: process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2",
-          voice_settings: {
-            stability: host.voice_settings.stability,
-            similarity_boost: 0.75,
-            style: host.voice_settings.style_exaggeration,
-            use_speaker_boost: true,
-          },
-        }),
-        signal: AbortSignal.timeout(45000),
-        cache: "no-store",
-      },
-    );
+  const tts = await requestElevenLabsMp3({
+    apiKey,
+    voiceId,
+    text,
+    stability: host.voice_settings.stability,
+    similarityBoost: 0.75,
+    style: host.voice_settings.style_exaggeration,
+  });
 
-    if (!res.ok) return { audioUrl: DEMO_STING, mode: "demo" };
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("audio")) return { audioUrl: DEMO_STING, mode: "demo" };
-
-    const bytes = await res.arrayBuffer();
-    if (bytes.byteLength < 1000) return { audioUrl: DEMO_STING, mode: "demo" };
-    const url = await storeVoiceAudio(bytes);
-    return url ? { audioUrl: url, mode: "live" } : { audioUrl: DEMO_STING, mode: "demo" };
-  } catch {
-    return { audioUrl: DEMO_STING, mode: "demo" };
+  if (!tts.bytes) {
+    return { audioUrl: DEMO_STING, mode: "demo", error: tts.error };
   }
+
+  const stored = await storeVoiceAudioDetailed(tts.bytes);
+  if (!stored.url) {
+    return {
+      audioUrl: DEMO_STING,
+      mode: "demo",
+      error: stored.error ?? "No se pudo guardar el MP3 de voz en Storage.",
+    };
+  }
+  return { audioUrl: stored.url, mode: "live", error: null };
 }

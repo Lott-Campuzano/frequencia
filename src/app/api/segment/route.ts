@@ -5,6 +5,7 @@ import { generateSegment, MissingBioError } from "@/lib/segment";
 import { segmentSchema, zodMessage } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return bad("Origen no permitido.", 403);
