@@ -1,0 +1,10 @@
+Versión v1.0.0 "Kafka Hibino" — Primer prototipo (Java Radio 140.1)
+
+Qué buscaba resolver:
+- Demostrar la idea de una radio musical automatizada 100% en línea sin programas en vivo y sin costos de infraestructura.
+
+Por qué se construyó así:
+- Un solo servidor Node.js (server.js) con frontend estático (public/) leyendo audio desde Google Drive permitía validar la experiencia rápido.
+
+Limitaciones que motivaron v2.0.0:
+- Sin persistencia estructurada ni panel de administración, sin crossfade real entre pistas y dependiente de descargas directas de Drive.
