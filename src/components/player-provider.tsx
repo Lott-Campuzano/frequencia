@@ -16,8 +16,20 @@ export function PlayerProvider({
   return (
     <RadioContext.Provider value={engine}>
       {children}
-      <audio ref={engine.audioRefs.a} preload="auto" playsInline className="hidden" />
-      <audio ref={engine.audioRefs.b} preload="auto" playsInline className="hidden" />
+      <audio
+        ref={engine.audioRefs.a}
+        crossOrigin="anonymous"
+        preload="auto"
+        playsInline
+        className="hidden"
+      />
+      <audio
+        ref={engine.audioRefs.b}
+        crossOrigin="anonymous"
+        preload="auto"
+        playsInline
+        className="hidden"
+      />
     </RadioContext.Provider>
   );
 }
