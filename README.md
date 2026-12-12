@@ -1,5 +1,12 @@
 <div align="center">
-
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <g stroke="#FF6B00" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(0 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(45 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(90 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(135 128 128)" />
+  </g>
+</svg>
 # La Freqüencia
 
 **Radio musical automatizada 100% en línea, hecha por Lott Campuzano.**  
