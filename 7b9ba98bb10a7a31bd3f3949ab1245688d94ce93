@@ -1,1 +1,3 @@
-Merge PR #14 — Modismos mexicanos con género exacto (güey, ora, no mames, pendejo/a, cabrón/a en tono burlón) y audio tags nativos de ElevenLabs v3/v4 incluidos en v2.4.0.
+Merge PR #14 — Modismos mexicanos con género y soporte automático ElevenLabs v3/v4 (incluido en v2.4.0)
+
+Habilita habla mexicana natural con género estricto y soporte dual automático para eleven_multilingual_v2 (por defecto) y eleven_v3 (audio tags vocales reales).
