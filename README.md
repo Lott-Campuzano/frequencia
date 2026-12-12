@@ -1,5 +1,7 @@
 <div align="center">
-![Isologo de La Freqüencia](docs/assets/gemini-svg.svg)
+<p align="center">
+  <img src="docs/assets/gemini-svg.svg" alt="Icono" width="100%" />
+</p>
   
 # La Freqüencia
 
