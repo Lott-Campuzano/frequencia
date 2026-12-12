@@ -1,1 +1,3 @@
-Merge PR #8 — Fix reproducción de audio en Cloudflare R2: proxy same-origin /api/audio-proxy?songId=<uuid> con soporte Range/206, normalización Content-Type, crossOrigin fijo y fallback automático.
+Merge PR #8 — Proxy same-origin seguro para audio externo (incluido en v2.4.0)
+
+Resuelve fallos de reproducción por CORS en Cloudflare R2 y Safari/WebKit preservando el espectrograma Web Audio y protección SSRF.
