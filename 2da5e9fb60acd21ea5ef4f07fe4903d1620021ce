@@ -1,1 +1,3 @@
-Merge PR #6 — Release v2.3.0: nueva página /anuncios con convocatoria abierta de talento (12 perfiles, conectada a Supabase vía 0006_talent_submissions.sql) y convención de nombres Kaiju No. 8 exclusiva para versiones mayores.
+Merge PR #6 — Página /anuncios y convención de versiones mayores en v2.3.0
+
+Agrega la convocatoria abierta de talento conectada a Supabase (0006_talent_submissions.sql) y oficializa los nombres clave Kaiju No. 8 solo para versiones mayores.
