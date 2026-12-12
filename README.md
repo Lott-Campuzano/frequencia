@@ -1,6 +1,6 @@
 <div align="center">
 <p align="center">
-  <img src="docs/assets/gemini-svg.svg" alt="Icono" width="100%" />
+  <img src="docs/assets/gemini-svg.svg" alt="Icono" width="24px" height="24px" />
 </p>
   
 # La Freqüencia
