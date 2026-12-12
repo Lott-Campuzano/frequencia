@@ -167,6 +167,7 @@ export type SegmentResult = {
   mode: "live" | "demo";
   sponsor: string | null;
   missingBio?: boolean;
+  notice?: string | null;
 };
 
 /* ------------------------- LOCUTORES DINÁMICOS ------------------------- */

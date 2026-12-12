@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { extractApiError, requestElevenLabsMp3 } from "./elevenlabs";
 import { mp3DurationSec, stitchMp3 } from "./audio-stitch";
 import {
   buildDialogueUserPrompt,
@@ -22,7 +23,7 @@ import {
   updateMessageStatus,
 } from "./repo";
 import { dialogueScriptSchema } from "./schemas";
-import { storeVoiceAudio } from "./storage";
+import { storeVoiceAudio, storeVoiceAudioDetailed } from "./storage";
 import type {
   DialogueLocutor,
   DialogueLocutorId,
@@ -83,9 +84,13 @@ function parseJson(raw: string): unknown {
   }
 }
 
-async function callOpenAI(input: DialoguePromptInput): Promise<DialogueScript | null> {
-  const baseUrl = process.env.OPENAI_BASE_URL || DEFAULT_OPENAI;
-  const model = process.env.OPENAI_MODEL || "gpt-4o-mini";
+async function callOpenAI(
+  input: DialoguePromptInput,
+): Promise<{ script: DialogueScript | null; error: string | null }> {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) return { script: null, error: "Falta OPENAI_API_KEY en el servidor." };
+  const baseUrl = (process.env.OPENAI_BASE_URL || DEFAULT_OPENAI).trim();
+  const model = (process.env.OPENAI_MODEL || "gpt-4o-mini").trim();
   const user = buildDialogueUserPrompt(input);
   const maxTokens = input.mode === "rutina_libre" ? 1400 : 600;
 
@@ -94,7 +99,7 @@ async function callOpenAI(input: DialoguePromptInput): Promise<DialogueScript | 
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${process.env.OPENAI_API_KEY ?? ""}`,
+        authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model,
@@ -123,35 +128,43 @@ async function callOpenAI(input: DialoguePromptInput): Promise<DialogueScript | 
 
   try {
     let res = await request(true);
-    // Algunos modelos/proxies compatibles no aceptan json_schema. Reintenta
-    // sin formato estructurado y valida el JSON con Zod.
     if (!res.ok && (res.status === 400 || res.status === 404 || res.status === 422)) {
       res = await request(false);
     }
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const detail = await extractApiError(res);
+      console.error("OpenAI dialogue HTTP", res.status, detail);
+      return { script: null, error: `OpenAI HTTP ${res.status}: ${detail}` };
+    }
     const data = (await res.json()) as {
       choices?: { message?: { content?: string | null; refusal?: string | null } }[];
     };
     const message = data.choices?.[0]?.message;
-    if (!message?.content || message.refusal) return null;
+    if (!message?.content || message.refusal) {
+      return { script: null, error: message?.refusal || "Respuesta vacía de OpenAI." };
+    }
     const parsed = parseJson(message.content);
-    if (!parsed) return null;
+    if (!parsed) return { script: null, error: "OpenAI no devolvió JSON válido para el diálogo." };
     const result = dialogueScriptSchema.safeParse(parsed);
-    return result.success ? (result.data as DialogueScript) : null;
-  } catch {
-    return null;
+    return result.success
+      ? { script: result.data as DialogueScript, error: null }
+      : { script: null, error: "El JSON de diálogo de OpenAI no cumplió el esquema esperado." };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "error de red";
+    console.error("OpenAI dialogue error:", msg);
+    return { script: null, error: `OpenAI error de conexión: ${msg}` };
   }
 }
 
 async function callLocalLlm(input: DialoguePromptInput): Promise<DialogueScript | null> {
-  const url = process.env.LOCAL_LLM_URL;
+  const url = process.env.LOCAL_LLM_URL?.trim();
   if (!url) return null;
   try {
     const res = await fetch(`${url.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        model: process.env.LOCAL_LLM_MODEL || "qwen3-8b",
+        model: (process.env.LOCAL_LLM_MODEL || "qwen3-8b").trim(),
         temperature: 0.9,
         max_tokens: input.mode === "rutina_libre" ? 1400 : 600,
         messages: [
@@ -208,13 +221,15 @@ function sanitizeScript(
 export async function generateDialogueScript(
   input: DialoguePromptInput,
 ): Promise<ScriptResult> {
-  if (process.env.OPENAI_API_KEY) {
-    const script = await callOpenAI(input);
-    if (script) {
-      return { script, mode: "live", provider: "openai", notice: null };
+  let openaiError: string | null = null;
+  if (process.env.OPENAI_API_KEY?.trim()) {
+    const res = await callOpenAI(input);
+    if (res.script) {
+      return { script: res.script, mode: "live", provider: "openai", notice: null };
     }
+    openaiError = res.error;
   }
-  if (process.env.LOCAL_LLM_URL) {
+  if (process.env.LOCAL_LLM_URL?.trim()) {
     const script = await callLocalLlm(input);
     if (script) return { script, mode: "live", provider: "lmstudio", notice: null };
   }
@@ -223,6 +238,7 @@ export async function generateDialogueScript(
     mode: "demo",
     provider: "demo",
     notice:
+      openaiError ??
       "No se generó guion con OpenAI: se usó el guion demo local. Configura OPENAI_API_KEY para la versión completa.",
   };
 }
@@ -230,45 +246,20 @@ export async function generateDialogueScript(
 async function synthesizeTurn(
   locutor: DialogueLocutor,
   text: string,
-): Promise<Uint8Array | null> {
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  if (!apiKey || !locutor.voiceConfigured) return null;
-
-  try {
-    const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
-        locutor.voiceId,
-      )}?output_format=mp3_44100_128`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          accept: "audio/mpeg",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          text,
-          model_id: process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2",
-          voice_settings: {
-            stability: locutor.stability,
-            similarity_boost: locutor.similarityBoost,
-            style: locutor.style,
-            use_speaker_boost: true,
-          },
-        }),
-        signal: AbortSignal.timeout(45000),
-        cache: "no-store",
-      },
-    );
-    if (!res.ok) return null;
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.includes("audio")) return null;
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.byteLength < 1000) return null;
-    return bytes;
-  } catch {
-    return null;
+): Promise<{ bytes: Uint8Array | null; error: string | null }> {
+  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
+  if (!apiKey || !locutor.voiceConfigured) {
+    return { bytes: null, error: `Voz no configurada para ${locutor.name}.` };
   }
+  const result = await requestElevenLabsMp3({
+    apiKey,
+    voiceId: locutor.voiceId,
+    text,
+    stability: locutor.stability,
+    similarityBoost: locutor.similarityBoost,
+    style: locutor.style,
+  });
+  return { bytes: result.bytes, error: result.error };
 }
 
 async function mapLimit<T, R>(
@@ -433,25 +424,28 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     };
   }
 
-  const audio = await mapLimit(finalTurns, 4, (turn) => {
+  // ElevenLabs plan Free permite máximo 2 peticiones simultáneas (concurrency=4 dispara HTTP 429).
+  const audioResults = await mapLimit(finalTurns, 2, (turn) => {
     const locutor = locutorById.get(turn.locutor_id);
-    if (!locutor) return Promise.resolve(null);
+    if (!locutor) return Promise.resolve({ bytes: null, error: "Locutor no encontrado." });
     return synthesizeTurn(locutor, turn.texto_tts);
   });
 
-  if (audio.some((clip) => !clip)) {
+  const failedTurn = audioResults.find((clip) => !clip.bytes);
+  if (failedTurn) {
     return {
       ...base,
       mode: "demo",
       audioUrl: DEMO_STING,
       duration_sec: Math.round((text.length / 14) * 10) / 10,
       notice:
+        failedTurn.error ??
         "ElevenLabs no devolvió audio para uno o más turnos. Se usa la cortinilla demo; revisa la clave, los Voice IDs y la cuota.",
     };
   }
 
   const clips = finalTurns.map((turn, index) => ({
-    bytes: audio[index] as Uint8Array,
+    bytes: audioResults[index].bytes as Uint8Array,
     pauseMs: turn.pausa_previa_ms,
   }));
 
@@ -466,7 +460,8 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
         "ElevenLabs devolvió audio que no se pudo empalmar. Se usa la cortinilla demo.",
     };
   }
-  const fullUrl = await storeVoiceAudio(stitched);
+  const storedFull = await storeVoiceAudioDetailed(stitched);
+  const fullUrl = storedFull.url;
 
   if (!fullUrl) {
     return {
@@ -475,11 +470,12 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
       audioUrl: DEMO_STING,
       duration_sec: mp3DurationSec(stitched),
       notice:
+        storedFull.error ??
         "El audio se generó pero no se pudo guardar. En producción configura Supabase Storage; en local revisa permisos de public/voice.",
     };
   }
 
-  const clipUrls = await mapLimit(clips, 4, async (clip) => storeVoiceAudio(clip.bytes));
+  const clipUrls = await mapLimit(clips, 3, async (clip) => storeVoiceAudio(clip.bytes));
   const turnsWithAudio: DialogueTurn[] = finalTurns.map((turn, index) => ({
     ...turn,
     audio_url: clipUrls[index] ?? null,

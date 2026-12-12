@@ -62,30 +62,55 @@ function sniffImage(buffer: Buffer): SniffedFile | null {
   return null;
 }
 
-export async function storeVoiceAudio(bytes: ArrayBuffer | Uint8Array): Promise<string | null> {
+export type StoreVoiceResult = {
+  url: string | null;
+  error: string | null;
+};
+
+export async function storeVoiceAudioDetailed(
+  bytes: ArrayBuffer | Uint8Array,
+): Promise<StoreVoiceResult> {
   const id = randomUUID();
   const client = serverSupabase();
+  const buffer =
+    bytes instanceof Uint8Array
+      ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : Buffer.from(bytes);
 
+  let storageError: string | null = null;
   if (client) {
     const objectPath = `${new Date().toISOString().slice(0, 10)}/${id}.mp3`;
-    const payload = new Blob([bytes], { type: "audio/mpeg" });
     const { error } = await client.storage
       .from(VOICE_BUCKET)
-      .upload(objectPath, payload, { contentType: "audio/mpeg", upsert: false });
+      .upload(objectPath, buffer, { contentType: "audio/mpeg", upsert: false });
     if (!error) {
-      return client.storage.from(VOICE_BUCKET).getPublicUrl(objectPath).data.publicUrl;
+      return {
+        url: client.storage.from(VOICE_BUCKET).getPublicUrl(objectPath).data.publicUrl,
+        error: null,
+      };
     }
+    storageError = `Supabase Storage (${VOICE_BUCKET}): ${error.message}`;
+    console.error("storeVoiceAudio upload failed:", storageError);
   }
 
   try {
     const dir = path.join(process.cwd(), "public", "voice");
     await fs.mkdir(dir, { recursive: true });
     const file = path.join(dir, `${id}.mp3`);
-    await fs.writeFile(file, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
-    return `/voice/${id}.mp3`;
-  } catch {
-    return null;
+    await fs.writeFile(file, buffer);
+    return { url: `/voice/${id}.mp3`, error: null };
+  } catch (err) {
+    const fsMsg = err instanceof Error ? err.message : "filesystem no escribible";
+    return {
+      url: null,
+      error: storageError ?? `No se pudo guardar el audio local (${fsMsg}).`,
+    };
   }
+}
+
+export async function storeVoiceAudio(bytes: ArrayBuffer | Uint8Array): Promise<string | null> {
+  const result = await storeVoiceAudioDetailed(bytes);
+  return result.url;
 }
 
 export async function storeSongAudio(

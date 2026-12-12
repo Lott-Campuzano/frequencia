@@ -19,6 +19,17 @@ type Status = {
   missing: string[];
 };
 
+type LiveDiagCheck = { ok: boolean; ms: number; detail: string };
+type LiveDiagnostics = {
+  checkedAt: string;
+  openai: LiveDiagCheck;
+  elevenlabs: LiveDiagCheck;
+  storage: LiveDiagCheck;
+  voices: { id: string; name: string; voiceId: string; ok: boolean; detail: string }[];
+  sampleAudioUrl: string | null;
+  songs: { id: string; title: string; ok: boolean; status: number; contentType: string; cors: boolean }[];
+};
+
 const LOCUTOR_IDS: DialogueLocutorId[] = [
   "locutor_1",
   "locutor_2",
@@ -56,6 +67,8 @@ export function AdminDialogue({ hosts }: { hosts: Host[] }) {
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DialogueResult | null>(null);
+  const [testingApis, setTestingApis] = useState(false);
+  const [diag, setDiag] = useState<LiveDiagnostics | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -70,6 +83,20 @@ export function AdminDialogue({ hosts }: { hosts: Host[] }) {
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
+
+  async function runDiagnostics() {
+    if (testingApis) return;
+    setTestingApis(true);
+    setError(null);
+    try {
+      const fresh = await adminFetch<LiveDiagnostics>("/api/admin/ai-test", { method: "POST" });
+      setDiag(fresh);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo ejecutar la prueba de APIs.");
+    } finally {
+      setTestingApis(false);
+    }
+  }
 
   async function generate() {
     if (busy) return;
@@ -104,14 +131,69 @@ export function AdminDialogue({ hosts }: { hosts: Host[] }) {
         title="Locutores IA"
         description="Guiones de OpenAI y voces de ElevenLabs. Las claves viven solo en el servidor."
         actions={
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Flag on={Boolean(status?.openai)} label="OpenAI" />
             <Flag on={Boolean(status?.localLlm)} label="LLM local" />
             <Flag on={Boolean(status?.elevenlabs)} label="ElevenLabs" />
+            <button
+              type="button"
+              onClick={runDiagnostics}
+              disabled={testingApis}
+              className="btn min-h-7 px-2.5 py-1 text-xs"
+            >
+              {testingApis ? "Probando…" : "Probar APIs en vivo"}
+            </button>
           </div>
         }
       >
         {error ? <Notice tone="error">{error}</Notice> : null}
+
+        {diag ? (
+          <div className="mb-4 space-y-2 rounded-lg border border-line bg-surface-2/50 p-3.5 text-xs">
+            <p className="font-semibold text-paper">Diagnóstico en vivo</p>
+            <div className="space-y-1.5 font-mono text-[11px]">
+              <p className={diag.openai.ok ? "text-acid" : "text-live"}>
+                [{diag.openai.ok ? "OK" : "ERROR"}] OpenAI ({diag.openai.ms} ms): {diag.openai.detail}
+              </p>
+              <p className={diag.elevenlabs.ok ? "text-acid" : "text-live"}>
+                [{diag.elevenlabs.ok ? "OK" : "ERROR"}] ElevenLabs ({diag.elevenlabs.ms} ms):{" "}
+                {diag.elevenlabs.detail}
+              </p>
+              <p className={diag.storage.ok ? "text-acid" : "text-live"}>
+                [{diag.storage.ok ? "OK" : "ERROR"}] Storage ({diag.storage.ms} ms): {diag.storage.detail}
+              </p>
+            </div>
+
+            {diag.voices.length > 0 ? (
+              <div className="grid gap-1.5 border-t border-line pt-2 sm:grid-cols-2">
+                {diag.voices.map((v) => (
+                  <p
+                    key={v.id}
+                    className={`font-mono text-[10px] ${v.ok ? "text-paper-dim" : "text-live"}`}
+                  >
+                    {v.ok ? "✓" : "✗"} {v.name}: {v.detail}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+
+            {diag.sampleAudioUrl ? (
+              <audio controls src={diag.sampleAudioUrl} className="mt-2 w-full" />
+            ) : null}
+
+            {diag.songs.length > 0 ? (
+              <div className="border-t border-line pt-2 font-mono text-[10px] text-muted">
+                <p className="mb-1 text-paper-dim">Canciones (Cloudflare R2 / CDN):</p>
+                {diag.songs.map((s) => (
+                  <p key={s.id} className={s.ok ? "text-paper-dim" : "text-live"}>
+                    {s.ok ? "✓" : "✗"} {s.title} — HTTP {s.status} · {s.contentType} ·{" "}
+                    {s.cors ? "CORS OK" : "sin CORS (usa proxy automático)"}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {status?.missing.length ? (
           <Notice tone="warn">

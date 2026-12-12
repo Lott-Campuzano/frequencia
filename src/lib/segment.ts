@@ -113,6 +113,7 @@ export async function generateSegment(options: {
     audioUrl: segment.audio_url,
     mode: segment.mode,
     sponsor: sponsor?.name ?? null,
+    notice: tts.error ?? script.error ?? null,
   };
 }
 

@@ -261,6 +261,11 @@ function HostEditor({ host, reload }: { host: Host; reload: () => Promise<void> 
               </span>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-paper-dim">{segment.text}</p>
+            {segment.notice ? (
+              <p className="mt-2 rounded border border-signal/40 bg-signal/10 px-2.5 py-1.5 font-mono text-[11px] text-signal">
+                {segment.notice}
+              </p>
+            ) : null}
             {segment.audioUrl ? (
               <audio controls src={segment.audioUrl} className="mt-3 w-full">
                 Tu navegador no soporta audio.
