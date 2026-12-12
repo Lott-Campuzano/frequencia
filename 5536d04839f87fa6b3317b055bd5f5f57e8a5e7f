@@ -1,7 +1,10 @@
-Corrección de duración y soporte universal de enlaces externos (v2.3.0):
-- src/lib/audio-meta.ts: normalizador universal (Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub, S3) con protección SSRF + parser binario de duración vía HTTP Range (MP3 CBR/VBR Xing/VBRI + salto de ID3v2 grande, WAV, FLAC, M4A/MP4 moov/mvhd, OGG Vorbis/Opus).
-- src/hooks/use-radio-engine.ts: corregido bug crítico donde timeupdate/ended quedaban amarrados al deck A al arrancar la primera canción en el deck B; ahora ambos decks A/B escuchan loadedmetadata/durationchange/timeupdate/ended, ignoran Infinity/NaN y precargan automáticamente la duración real antes de dar Play.
-- src/app/api/audio-proxy/route.ts: normaliza Drive/Dropbox/OneDrive/GitHub al vuelo, valida redirecciones SSRF y detecta respuestas text/html (HTTP 422).
-- Nuevos endpoints: POST /api/admin/probe-audio, POST /api/admin/songs/sync-durations y POST /api/songs/duration (auto-curación verificada por el servidor).
-- src/components/admin/admin-songs.tsx: auto-detección al pegar URL, botón 'Detectar' y botón 'Sincronizar duraciones'.
-- scripts/unit-tests.mjs: 10/10 pruebas aprobadas.
+v2.4.0 — Fix crítico de duración en decks A/B y soporte universal de enlaces externos
+
+Qué dos problemas reales pasaban:
+1. La barra de progreso de la primera canción en R2 se quedaba congelada en 0:00 / 0:30: el useEffect amarraba timeupdate y ended solo a audioA, pero al pulsar Play la pista arrancaba en audioB sin re-ejecutar el efecto.
+2. Cualquier canción agregada por URL externa (R2, Google Drive, Dropbox, OneDrive, GitHub) quedaba guardada con duración default de 30 s, y los enlaces compartidos de Drive/Dropbox devolvían HTML o requerían transformación.
+
+Por qué se resolvió así (sin depender de ffmpeg):
+- src/lib/audio-meta.ts (puro, sin dependencias) normaliza enlaces compartidos, protege contra SSRF (incluyendo redirecciones) y detecta la duración real pidiendo solo los primeros 128 KB vía HTTP Range (MP3 CBR/VBR con salto de carátulas ID3v2 >131 KB, WAV, FLAC, M4A/MP4 y OGG), rechazando respuestas text/html (HTTP 422).
+- src/hooks/use-radio-engine.ts escucha ambos decks A/B permanentemente (filtrando por activeRef.current), ignora Infinity/NaN y precarga duraciones antes de Play.
+- Auto-curación verificada 100% en servidor (POST /api/songs/duration) + auto-detección al pegar URL (POST /api/admin/probe-audio) + botón 'Sincronizar duraciones' en /admin.
