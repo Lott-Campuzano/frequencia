@@ -1,0 +1,19 @@
+Problema:
+Al reproducir diálogos de dos locutores (transiciones `interrupcion_cambio` e intervenciones `rutina_libre`), el audio se rompía, sonaba metálico/sintético o acelerado con "voz de ardilla" (+1 octava / 2x), y las intervenciones mayores a 12 s se cortaban ~3 s antes de terminar.
+
+Por qué ocurría:
+1. `silentFrames()` en `src/lib/audio-stitch.ts` hardcodeaba `0x40` (Joint Stereo, 2 canales) en medio de clips de ElevenLabs (`mp3_44100_128`) que vienen en Mono (`0xC0`/`0xC4`, 1 canal). Al pasar por `<audio>` + `AudioContext.createMediaElementSource()`, el cambio de canales a mitad del stream hacía que el decodificador empaquetara muestras mono en 2 canales (2x velocidad / tono agudo) o fallara en cada turno.
+2. `trimStartMs()` amputaba frames iniciales cuando `pausa_previa_ms < 0`, rompiendo el *bit reservoir* MP3 (`main_data_begin > 0`) y obligando al decodificador a leer bits del locutor anterior.
+3. No se eliminaban cabeceras LAME `Xing`/`Info`/`VBRI` (a veces a 32 kbps) ni se validaba sincronía encadenada contra falsos syncs (`0xFF 0xE?`).
+4. `dialogue.ts` enviaba `previous_text`/`next_text` del *otro* locutor (y también en `eleven_v3`, donde no existe request stitching).
+5. `use-radio-engine.ts` disparaba el crossfade anticipado (`remaining <= 3.4 s`) también sobre intervenciones de voz.
+
+Cómo se resolvió:
+- `parseMp3Frame()` ahora lee `channelMode`, `channels`, `hasCrc` y `sideInfoSize`; `silentFrames()` hereda exactamente el `channelMode`, versión MPEG, tasa y bitrate del audio real y nunca antepone silencio al turno 0.
+- `stitchMp3()` elimina ID3v2/ID3v1/APEv2 y cabeceras `Xing`/`Info`/`VBRI`, exige sincronía encadenada en el arranque, omite clips incompatibles y trata pausas `<= 0` como unión inmediata a ras sin destruir el bit reservoir (`trimStartMs()` solo corta en fronteras `main_data_begin === 0`).
+- `previous_text`/`next_text` solo se pasan entre turnos del mismo locutor en v2 y se omiten en v3/v4; `Number.isFinite` evita sobreescribir `0`.
+- `use-radio-engine.ts` limita el crossfade anticipado de 3.4 s a `type === "song"` para que las voces cierren íntegras en `ended`.
+- Presets afinados a `speed: 1.00x` y `style <= 0.14` con aviso preventivo en `/admin → Locutores`.
+
+Verificación:
+- `node scripts/unit-tests.mjs`: 12/12 pruebas aprobadas, incluyendo regresión Mono/44.1 kHz/128 kbps sin Xing/Info, falsos syncs, protección `main_data_begin` y rechazo de clips con tasa incompatible.
