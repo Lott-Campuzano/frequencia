@@ -1,1 +1,3 @@
-Merge PR #9 (parche de emergencia OpenAI/ElevenLabs/Storage + diagnóstico en vivo) incluido en v2.3.0.
+Merge PR #9 — Estabilidad OpenAI/ElevenLabs/Storage y diagnóstico en vivo (incluido en v2.4.0)
+
+Corrige la subida binaria de clips de voz con Buffer, la concurrencia de ElevenLabs (plan Free), la prioridad de Voice IDs en Supabase y añade diagnóstico 1-clic desde /admin.
