@@ -23,12 +23,12 @@ La Freqüencia combina intervenciones individuales (`/api/segment`) y conversaci
 
 ---
 
-## 2. Reglas de naturalidad y sanitizador (`sanitizeSpokenText`)
+## 2. Modismos mexicanos, género y efectos vocales (`v2` vs `eleven_v3`)
 
-En ElevenLabs `eleven_multilingual_v2`, escribir risas literales (`"jajaja"`, `"pfff"`, `"*cof*"`, `"mmmjum"`, `"nmms"`) o insultos secos produce lecturas robóticas o agresivas. Por eso:
-
-1. **Carrilla burlona de compas (sin sonar a streamers):** los prompts en `src/lib/dialogue-prompt.ts` y `src/lib/radio.ts` fomentan incredulidad burlona (*"¿cómo que trajiste tres cables y ninguno carga?!"*), exageración absurda cotidiana, réplica rápida y remates secos, prohibiendo jerga de streamers (*chat, stream, directo, clip, suscríbanse, bro*) e insultos pesados en seco.
-2. **Sanitizador automático (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`):** antes de enviar cualquier texto a ElevenLabs, limpia `jajaja/jejeje`, `pfff`, `*cof*`, `[se ríe]`, `(risas)`, `mmmjum` y convierte `nmms` → `no manches`.
+1. **Modismos y carrilla de compas (sin sonar a streamers):** los guiones usan español mexicano real (`güey` con diéresis, `ora`, `no mames`, `ash`, `neta`, `chale`) y carrilla burlona con género gramatical exacto (`pendejo`/`cabrón` para Xander, Jai y Bry; `pendeja`/`cabrona` para Sari), rematando anécdotas tristes o penosas con humor entre amigos. Se prohíbe la jerga de streamers (*chat, stream, clip, bro*) y los insultos secos o agresivos.
+2. **Efectos vocales reales con `ELEVENLABS_MODEL=eleven_v3` (opcional):**
+   - Si configuras `ELEVENLABS_MODEL=eleven_v3` en Vercel, el sistema activa automáticamente los **audio tags nativos** de ElevenLabs (`[scoffs]` para tronar la boca / incredulidad, `[sighs]` para fastidio y `[chuckles]`/`[snorts]`/`[laughs]` para risas burlonas reales) y ajusta `stability` automáticamente a los modos discretos de v3 (`0.0 / 0.5 / 1.0`).
+   - En el modelo por defecto (`eleven_multilingual_v2`), el sanitizador (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`) limpia automáticamente cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y usa ritmo hablado con `"Ash..."`, `"¡Ora!"` y `"No mames..."`.
 3. **Continuidad prosódica:** cada turno del diálogo manda `previous_text` y `next_text` a ElevenLabs para que la entonación responda con fluidez a lo que acaba de decir el otro compa.
 
 ---
@@ -39,18 +39,18 @@ Los 5 parámetros oficiales de `voice_settings` de ElevenLabs se guardan en `pub
 
 | Parámetro | Rango | Recomendado para charla natural |
 | --- | --- | --- |
-| **Estabilidad (`stability`)** | `0.00 – 1.00` | **`0.50 – 0.65`** (muy bajo distorsiona; muy alto suena plano) |
-| **Exageración de estilo (`style_exaggeration`)** | `0.00 – 1.00` | **`0.10 – 0.25`** (valores > `0.35` suenan teatrales/robóticos) |
+| **Estabilidad (`stability`)** | `0.00 – 1.00` | **`0.50 – 0.65`** (en `eleven_v3` se ajusta a `0.0 / 0.5 / 1.0`) |
+| **Exageración de estilo (`style_exaggeration`)** | `0.00 – 1.00` | **`0.10 – 0.25`** (valores > `0.35` suenan teatrales en `v2`) |
 | **Similitud (`similarity_boost`)** | `0.00 – 1.00` | **`0.70 – 0.80`** |
-| **Velocidad (`speed`)** | `0.70 – 1.20` | **`1.02x – 1.06x`** (ritmo casual de conversación) |
-| **Realce (`use_speaker_boost`)** | `true / false` | `true` (desactívalo si alguna voz suena metálica) |
+| **Velocidad (`speed`)** | `0.70 – 1.20` | **`1.02x – 1.06x`** (ritmo casual de conversación en `v2`) |
+| **Realce (`use_speaker_boost`)** | `true / false` | `true` (desactívalo si alguna voz suena metálica en `v2`) |
 
 El panel incluye además **3 presets de 1 clic** por locutor:
 - **Compas natural (recomendado):** `0.55 · 0.75 · 0.18 · 1.04x · boost on`
 - **Tranquilo / nocturno:** `0.68 · 0.75 · 0.12 · 0.98x · boost on`
 - **Más energía:** `0.45 · 0.78 · 0.28 · 1.07x · boost on`
 
-*(Nota: si cambias `ELEVENLABS_MODEL` a `eleven_v4*`, el cliente omite automáticamente `style`, `speed` y `use_speaker_boost` conforme a la especificación de ElevenLabs v4.)*
+*(Si usas `ELEVENLABS_MODEL=eleven_v3` o `eleven_v4`, el cliente omite automáticamente `style`, `speed` y `use_speaker_boost` conforme a la API oficial de ElevenLabs.)*
 
 ---
 

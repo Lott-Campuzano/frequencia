@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { extractApiError, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
+import {
+  extractApiError,
+  modelSupportsAudioTags,
+  requestElevenLabsMp3,
+  sanitizeSpokenText,
+} from "./elevenlabs";
 import { mp3DurationSec, stitchMp3 } from "./audio-stitch";
 import {
+  buildDialogueSystemPrompt,
   buildDialogueUserPrompt,
   demoDialogue,
   DIALOGUE_JSON_SCHEMA,
-  DIALOGUE_SYSTEM_PROMPT,
   type DialoguePromptInput,
 } from "./dialogue-prompt";
 import {
@@ -56,7 +61,7 @@ export type ScriptResult = {
 };
 
 function cleanTts(raw: string): string {
-  return sanitizeSpokenText(raw).slice(0, 700);
+  return sanitizeSpokenText(raw, { allowAudioTags: modelSupportsAudioTags() }).slice(0, 700);
 }
 
 function parseJson(raw: string): unknown {
@@ -84,6 +89,7 @@ async function callOpenAI(
   if (!apiKey) return { script: null, error: "Falta OPENAI_API_KEY en el servidor." };
   const baseUrl = (process.env.OPENAI_BASE_URL || DEFAULT_OPENAI).trim();
   const model = (process.env.OPENAI_MODEL || "gpt-4o-mini").trim();
+  const system = buildDialogueSystemPrompt(Boolean(input.allowAudioTags));
   const user = buildDialogueUserPrompt(input);
   const maxTokens = input.mode === "rutina_libre" ? 1400 : 600;
 
@@ -99,7 +105,7 @@ async function callOpenAI(
         temperature: 0.95,
         max_tokens: maxTokens,
         messages: [
-          { role: "system", content: DIALOGUE_SYSTEM_PROMPT },
+          { role: "system", content: system },
           { role: "user", content: user },
         ],
         ...(withSchema
@@ -161,7 +167,7 @@ async function callLocalLlm(input: DialoguePromptInput): Promise<DialogueScript 
         temperature: 0.9,
         max_tokens: input.mode === "rutina_libre" ? 1400 : 600,
         messages: [
-          { role: "system", content: DIALOGUE_SYSTEM_PROMPT },
+          { role: "system", content: buildDialogueSystemPrompt(Boolean(input.allowAudioTags)) },
           { role: "user", content: buildDialogueUserPrompt(input) },
         ],
       }),
@@ -371,6 +377,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
       ? { name: listenerMessage.name, message: listenerMessage.message }
       : null,
     minuteSeed: new Date().getMinutes(),
+    allowAudioTags: modelSupportsAudioTags(),
   };
 
   const scriptResult = await generateDialogueScript(promptInput);

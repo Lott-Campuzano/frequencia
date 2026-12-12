@@ -1,26 +1,72 @@
 /**
  * Cliente HTTP puro (sin dependencias externas) para ElevenLabs TTS,
- * sanitizador de texto hablado (elimina onomatopeyas robóticas como "jajaja"
- * o "*cof*") y extracción de errores de APIs (OpenAI / ElevenLabs).
+ * sanitizador de texto hablado (compatible con v2 y audio tags nativos de v3/v4)
+ * y extracción de errores de APIs (OpenAI / ElevenLabs).
  */
 
+const ALLOWED_AUDIO_TAGS = new Set([
+  "laughs",
+  "chuckles",
+  "scoffs",
+  "sighs",
+  "snorts",
+  "giggles",
+  "exhales",
+  "sarcastic",
+  "whispering",
+  "whispers",
+]);
+
+/** Devuelve el modelo ElevenLabs activo (por defecto eleven_multilingual_v2). */
+export function activeElevenLabsModel(override?: string): string {
+  return (override || process.env.ELEVENLABS_MODEL || "eleven_multilingual_v2").trim();
+}
+
 /**
- * Limpia muletillas textuales que ElevenLabs v2 pronuncia de forma robótica
- * ("jajaja", "pfff", "*cof*", "mmmjum", "nmms") manteniendo el ritmo hablado
- * natural en español mexicano.
+ * ElevenLabs v3 y v4 soportan audio tags reales en corchetes como [scoffs]
+ * (tronar la boca / incredulidad), [sighs] (fastidio) y [chuckles]/[laughs]
+ * (risa burlona natural). En v2 esos corchetes se leen mal y deben quitarse.
  */
-export function sanitizeSpokenText(raw: string): string {
-  return raw
+export function modelSupportsAudioTags(modelId?: string): boolean {
+  return /^eleven_v[34]/i.test(activeElevenLabsModel(modelId));
+}
+
+/**
+ * Limpia muletillas que ElevenLabs lee de forma robótica ("jajaja", "pfff",
+ * "*cof*", "mmmjum", "nmms") manteniendo el habla natural en español mexicano
+ * (incluyendo "güey", "ora", "no mames", etc.).
+ * Si `allowAudioTags` es true (modelos eleven_v3/v4), conserva únicamente los
+ * audio tags oficiales permitidos ([scoffs], [sighs], [chuckles], [laughs], [snorts]).
+ */
+export function sanitizeSpokenText(
+  raw: string,
+  options?: { allowAudioTags?: boolean },
+): string {
+  const allowTags = options?.allowAudioTags ?? false;
+
+  const withHandledBrackets = raw
     .replace(/```[\s\S]*?```/g, " ")
-    .replace(/\[[^\]]*\]/g, " ")
-    .replace(/\([^)]*(?:risa|ríe|rie|pausa|tos|cof|suspiro|silencio)[^)]*\)/gi, " ")
+    .replace(/\[([^\]]{1,40})\]/g, (_match, inner: string) => {
+      const tag = inner.trim().toLowerCase();
+      if (allowTags && ALLOWED_AUDIO_TAGS.has(tag)) {
+        return `[${tag}]`;
+      }
+      // En v2, si se coló [scoffs], lo convertimos a una interjección hablada natural
+      if (!allowTags && tag === "scoffs") {
+        return "Ash,";
+      }
+      return " ";
+    });
+
+  return withHandledBrackets
+    .replace(/\([^)]*(?:risa|ríe|rie|pausa|tos|cof|suspiro|silencio|truena|boca)[^)]*\)/gi, " ")
     .replace(/\*[^*]{1,40}\*/g, " ")
     .replace(/[_#]/g, "")
     .replace(/\b(?:ja|je|ji|jo|ha){2,}[a-z]*\b/gi, "")
     .replace(/\bp+f{2,}[a-z]*\b/gi, "")
     .replace(/\bmmm+j?u?m?\b/gi, "")
     .replace(/\buh+m*\b/gi, "")
-    .replace(/\bnmms\b/gi, "no manches")
+    .replace(/\bnmms\b/gi, "no mames")
     .replace(/\bxd+\b/gi, "")
     .replace(/^["'“”]+|["'“”]+$/g, "")
     .replace(/\s+([,.;:!?])/g, "$1")
@@ -74,16 +120,13 @@ export async function requestElevenLabsMp3(options: {
   retryDelayMs?: number;
 }): Promise<{ bytes: Uint8Array | null; error: string | null; status?: number }> {
   const base = (options.baseUrl || "https://api.elevenlabs.io").replace(/\/$/, "");
-  const modelId = (
-    options.modelId ||
-    process.env.ELEVENLABS_MODEL ||
-    "eleven_multilingual_v2"
-  ).trim();
+  const modelId = activeElevenLabsModel(options.modelId);
   const url = `${base}/v1/text-to-speech/${encodeURIComponent(
     options.voiceId.trim(),
   )}?output_format=mp3_44100_128`;
   const retryDelay = options.retryDelayMs ?? 900;
 
+  const isV3 = /^eleven_v3/i.test(modelId);
   const isV4 = /^eleven_v4/i.test(modelId);
   const clampedStability = Math.min(1, Math.max(0, Number(options.stability) || 0.55));
   const clampedSimilarity = Math.min(1, Math.max(0, Number(options.similarityBoost ?? 0.75)));
@@ -91,18 +134,27 @@ export async function requestElevenLabsMp3(options: {
   const clampedSpeed = Math.min(1.2, Math.max(0.7, Number(options.speed ?? 1.0) || 1.0));
   const speakerBoost = options.useSpeakerBoost ?? true;
 
-  const voiceSettings = isV4
+  // ElevenLabs v3 exige valores discretos de stability (0.0 Creative / 0.5 Natural / 1.0 Robust)
+  // y ni v3 ni v4 aceptan style/use_speaker_boost.
+  const v3Stability = clampedStability < 0.25 ? 0.0 : clampedStability <= 0.75 ? 0.5 : 1.0;
+
+  const voiceSettings = isV3
     ? {
-        stability: clampedStability,
+        stability: v3Stability,
         similarity_boost: clampedSimilarity,
       }
-    : {
-        stability: clampedStability,
-        similarity_boost: clampedSimilarity,
-        style: clampedStyle,
-        speed: clampedSpeed,
-        use_speaker_boost: speakerBoost,
-      };
+    : isV4
+      ? {
+          stability: clampedStability,
+          similarity_boost: clampedSimilarity,
+        }
+      : {
+          stability: clampedStability,
+          similarity_boost: clampedSimilarity,
+          style: clampedStyle,
+          speed: clampedSpeed,
+          use_speaker_boost: speakerBoost,
+        };
 
   const payload: Record<string, unknown> = {
     text: options.text,

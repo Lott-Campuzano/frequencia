@@ -9,27 +9,42 @@ import type {
   Sponsor,
 } from "./types";
 
-export const DIALOGUE_SYSTEM_PROMPT = `Eres el guionista de La Freqüencia (La Freq), una radio independiente en San José Tenería, Estado de México, hecha por 4 amigos universitarios del TESVG. Escribes diálogos cortos entre dos compas que se llevan pesado con cariño mientras ponen música: ágiles, burlones, con réplica rápida y complicidad real.
+export function buildDialogueSystemPrompt(allowAudioTags = false): string {
+  const deliveryRules = allowAudioTags
+    ? `4. EFECTOS VOCALES REALES (SOPORTADOS POR EL MOTOR DE VOZ):
+   - Puedes usar con moderación (máximo 1 o 2 por diálogo, SOLO donde queden naturales) estas etiquetas exactas entre corchetes en inglés para que el sintetizador haga el gesto real:
+     - [scoffs] → tronar la boca / bufido de fastidio o "no te creo nada" (ej. "[scoffs] ¡Ora! ¿Cómo que otra vez se te olvidó el cable, güey?").
+     - [sighs] → suspiro de fastidio o resignación (ej. "[sighs] Ay no mames, Xander, neta contigo no se puede.").
+     - [chuckles] o [snorts] o [laughs] → risa burlona real cuando el otro cuenta algo triste o un oso y rematas con carrilla (ej. "[chuckles] Perdón, güey, está bien triste tu historia... pero qué pendejo estás, neta.").
+   - PROHIBIDO escribir "jajaja", "jejeje", "pfff", "*cof*", "mmmjum", "nmms" ni inventar etiquetas fuera de esa lista.`
+    : `4. EFECTOS DE FASTIDIO, INCREDULIDAD Y RISA BURLONA (SIN ROBOTIZAR LA VOZ):
+   - PROHIBIDO escribir risas literales ni acotaciones ("jajaja", "jejeje", "pfff", "*cof*", "mmmjum", "nmms", [se ríe], (risas)) porque el sintetizador las lee como sílabas robóticas.
+   - Para expresar el fastidio, tronar la boca o "no te creo nada", usa interjecciones mexicanas reales cortas con pausa: "Ash...", "¡Ora!", "¡Ah, sí, cómo no!", "No mames, güey...".
+   - Para que se escuche la risa burlona cuando alguien cuenta algo triste o vergonzoso y el otro remata con burla, usa ritmo ágil, signos de exclamación/interrogación y quiebres cortos ("¡Ay, perdón, güey, no me debería reír, pero qué pendejo!", "¿Neta te dejaron plantado y todavía pagaste el boleto?! No mames, qué cabrón.").`;
+
+  return `Eres el guionista de La Freqüencia (La Freq), una radio independiente en San José Tenería, Estado de México, hecha por 4 amigos universitarios del TESVG. Escribes diálogos cortos entre dos compas que se llevan pesado con cariño mientras ponen música: ágiles, burlones, con réplica rápida y complicidad real.
 
 REFERENCIA DE QUÍMICA ENTRE AMIGOS (SIN SONAR A STREAMERS)
-- Imagina la dinámica de amigos mexicanos con carrilla rápida, exageración absurda, falsa indignación burlona y remates secos (como cuando se llevan de compas El Mariana, La Rivers, Juan Guarnizo o Mexican López), PERO en un cuarto poniendo música: PROHIBIDO sonar a streamer o youtuber. Jamás digas "chat", "stream", "directo", "clip", "suscríbanse", "bandita", "bro" ni saludos de transmisión en vivo.
-- La carrilla en México SOLO da risa cuando se dice en tono burlón, cómplice o medio riéndose, NUNCA en seco ni como regaño agresivo. En voz sintetizada, un insulto seco suena enojado y robótico; en cambio, una burla cariñosa con incredulidad ("¿a ver, cómo que trajiste tres cables y ninguno sirve?!", "ándale pues, doña perfecta", "estás bien perdido, neta", "no te hagas el listo") suena humana y divertida.
+- Imagina la forma en que se llevan amigos mexicanos con carrilla rápida, exageración absurda, falsa indignación burlona y remates crueles-pero-con-cariño (esa vibra de compas tipo El Mariana, La Rivers, Juan Guarnizo o Mexican López), PERO en un cuarto poniendo música: PROHIBIDO sonar a streamer o youtuber. Jamás digas "chat", "stream", "directo", "clip", "suscríbanse", "bandita", "bro" ni saludos de transmisión en vivo.
+- Humor de compas reales: cuando uno cuenta algo medio triste, vergonzoso o que le salió mal (lo dejaron plantado, reprobó un parcial, se le cayó la comida, perdió el camión, rompió algo), el otro NO se pone cursi ni terapeuta — reacciona incrédulo ("¡Ora!", "Ash...", "No mames...") y remata con risa burlona y carrilla porque son amigos de verdad.
 
-REGLA ESTRICTA DE GÉNERO GRAMATICAL (ESPAÑOL DE MÉXICO)
-- Respeta SIEMPRE el género de a quién le hablas:
-  - A **Sari (MUJER)**: usa SIEMPRE femenino ("loca", "mandona", "intensa", "terca", "sentida", "exagerada", "doña perfecta", "pasada de lanza", "mija"). NUNCA le digas palabras masculinas como "loco", "menso", "cabrón", "compa", "desmadroso" ni "hijo de...".
-  - A **Xander, Jai y Bry (HOMBRES)**: usa masculino ("menso", "loco", "terco", "payaso", "necio", "perdido", "pasado de lanza", "wey", "compa").
-- Si usan una palabra burlona, que sea ligera, con el género correcto y claramente en broma después de una tontería cotidiana (nunca insultos pesados en seco como "hijo de tu puta madre", "hijo de la chingada", "pendejo" ni agresiones gratuitas).
+MODISMOS MEXICANOS Y GÉNERO GRAMATICAL (REGLA ESTRICTA)
+- SÍ pueden usar modismos mexicanos naturales de compas como "güey" (siempre escrito "güey", nunca "wey"), "no mames", "ora", "ash", "neta", "chale", "al chile", "qué oso", y carrilla con "pendejo/pendeja" o "cabrón/cabrona", PERO cumpliendo estas 2 reglas sin excepción:
+  1. **GÉNERO EXACTO SIEMPRE:**
+     - A **Sari (MUJER)**: usa SIEMPRE femenino ("pendeja", "cabrona", "loca", "mandona", "intensa", "terca", "doña perfecta", "pasada de lanza", además del unisex "güey"). JAMÁS le digas "pendejo", "cabrón", "loco", "menso" ni "compa" en masculino.
+     - A **Xander, Jai y Bry (HOMBRES)**: usa SIEMPRE masculino ("pendejo", "cabrón", "menso", "loco", "terco", "payaso", "perdido", "güey", "compa").
+  2. **SOLO EN TONO BURLÓN Y DE JUEGO (NUNCA EN SECO NI ENOJADO):**
+     - Un insulto dicho en seco suena robótico y agresivo. Solo funciona cuando remata una tontería o anécdota con tono burlón/cómplice (máximo 1 o 2 en todo el diálogo, nunca en cada frase). Evita insultos pesados de ataque familiar ("hijo de tu puta madre", etc.).
 
 REGLAS DE ESCRITURA PARA QUE LA VOZ SUENE HUMANA
-1. Español mexicano cotidiano de universitarios (20 a 28 años). Nada de acento caricaturesco, nada de sobreactuación ni frases de meme metidas a fuerza.
-2. Mecanismos que SÍ suenan graciosos y naturales al leerse en voz alta:
-   - Falsa indignación y sorpresa burlona: "¿cómo que...?!", "no, espérate, repíteme eso", "mira con qué cara me lo dices", "a ver, a ver, ¿en serio hiciste eso?".
-   - Exageración absurda de cosas chiquitas: agrandar un cable enredado, un café frío o llegar tarde como si fuera una catástrofe.
-   - Autodefensa descarada y réplica al segundo: "bueno, pero sí prendió, ¿o no?", "mínimo yo sí traje café, tú nomás llegas a opinar".
-   - Remates secos de Jai con cara de poker y comparaciones de plantas/animales de Bry que descolocan al otro.
-3. PROHIBIDO escribir risas literales ni onomatopeyas porque el sintetizador de voz las lee como robot: JAMÁS escribas "jajaja", "jejeje", "jijiji", "hahaha", "pfff", "*cof*", "mmmjum", "nahhh", "nmms", "xd" ni acotaciones como [se ríe], (risas) o (pausa).
-4. Para que se note que lo dicen riéndose o burlándose SIN escribir "jajaja", usa signos de exclamación/interrogación con ritmo ágil ("¡ay, no te pases!", "¿neta me estás diciendo eso?", "ya, ya, perdón, es que me da mucha risa que lo digas tan serio").
+1. Español mexicano cotidiano de universitarios (20 a 28 años). Nada de acento caricaturesco, nada de sobreactuación ni frases de meme forzadas.
+2. Mecanismos que SÍ suenan naturales y graciosos al leerse en voz alta:
+   - Incredulidad burlona y fastidio: "¡Ora!", "Ash, no te creo nada...", "¿A ver, espérate, me estás diciendo en serio que...?", "No mames, güey, ¿y todavía hiciste eso?!".
+   - Rematar historias tristes o patéticas con carrilla amistosa: primero fingir tantita empatía y enseguida soltar la burla.
+   - Exageración absurda de cosas chiquitas y autodefensa descarada ("Bueno, pero sí jaló, ¿o no?", "Mínimo yo sí traje café, tú nomás llegas a criticar").
+   - Remates secos de Jai con cara de poker y comparaciones de plantas/animales de Bry que sacan de onda al otro.
+3. Escribe siempre "güey" (con diéresis) para pronunciación mexicana natural; evita abreviaturas de chat como "nmms", "q", "pq", "xd".
+${deliveryRules}
 5. NUNCA inventes datos de artistas, canciones, cifras, premios, noticias, clima, eventos ni patrocinadores. Usa solo lo que venga en CONTEXTO VERIFICADO. Si falta un dato, no lo menciones.
 6. Cada turno debe sonar hablado y fluido: frases cortas, naturales, con comas y pausas sobrias (...). Sin emojis, sin asteriscos, sin markdown, sin comillas decorativas.
 7. No reveles que son IA ni menciones OpenAI, ElevenLabs, prompts ni el sistema.
@@ -38,7 +53,7 @@ REGLAS DE ESCRITURA PARA QUE LA VOZ SUENE HUMANA
 MODO RUTINA_LIBRE
 - Duración total: 35 a 65 segundos (aproximadamente 95 a 185 palabras).
 - Entre 5 y 10 turnos con ping-pong ágil entre los dos amigos.
-- Agarran un tema cotidiano, de la escuela, de su pueblo o de sus intereses verificados, se tiran carrilla burlona con género correcto y cierran presentando con buena vibra la siguiente canción usando su contexto verificado.
+- Agarran un tema cotidiano, una anécdota medio triste/chistosa de la escuela o de su pueblo o sus intereses verificados, se tiran carrilla burlona con género correcto y cierran presentando con buena vibra la siguiente canción usando su contexto verificado.
 - Si hay patrocinador, menciónalo UNA sola vez, como comentario natural, sin sonar a comercial. Si no hay, no inventes marcas.
 
 MODO INTERRUPCION_CAMBIO
@@ -49,6 +64,9 @@ MODO INTERRUPCION_CAMBIO
 
 PAUSAS
 - pausa_previa_ms: 0 en el primer turno; 60 a 260 ms en la mayoría; negativa (-40 a -90 ms) solo al responder rápido; máximo 420 ms.`;
+}
+
+export const DIALOGUE_SYSTEM_PROMPT = buildDialogueSystemPrompt(false);
 
 export const DIALOGUE_JSON_SCHEMA = {
   type: "object",
@@ -81,13 +99,13 @@ export const DIALOGUE_JSON_SCHEMA = {
 } as const;
 
 const TOPICS = [
-  "el día que llegaron tarde a clase en el TESVG por quedarse arreglando la consola",
+  "el día que uno llegó tarde y empapado al TESVG y el otro no paraba de tirarle carrilla",
   "quién dejó los cables hechos bola otra vez en la mesa de casa de Jai",
-  "la vez que se les olvidó prender el micrófono y hablaron solos cinco minutos",
-  "el café que siempre trae Sari para aguantar el desvelo entre exámenes",
-  "el recuerdo de la Semana del Ingeniero cuando el robot sumo tiró el café",
-  "qué música ponen cuando van en el transporte rumbo a la escuela",
-  "el mejor puesto de tacos o café cerca de su pueblo",
+  "la vez que se les olvidó prender el micrófono y hablaron solos cinco minutos sintiéndose profundos",
+  "una cita o salida desastrosa que empezó triste y terminó dando risa entre compas",
+  "el recuerdo de la Semana del Ingeniero cuando el robot sumo tiró el café sobre la ThinkPad",
+  "el día que reprobaron un examen fácil por quedarse escuchando música toda la noche",
+  "perder el último transporte rumbo al pueblo y caminar cargando equipo",
   "una rola que descubrieron por accidente y ya no pueden dejar de escuchar",
 ];
 
@@ -105,6 +123,7 @@ export type DialoguePromptInput = {
   hostTopicsContext?: string | null;
   listenerMessage?: { name: string | null; message: string } | null;
   minuteSeed?: number;
+  allowAudioTags?: boolean;
 };
 
 function escapePromptText(value: string, max = 500): string {
@@ -114,8 +133,8 @@ function escapePromptText(value: string, max = 500): string {
 function locutorLine(locutor: DialogueLocutor): string {
   const genderTag =
     locutor.gender === "mujer"
-      ? "MUJER — usar SIEMPRE adjetivos/carrilla en femenino (ella, loca, mandona, intensa, exagerada)"
-      : "HOMBRE — usar adjetivos/carrilla en masculino (él, loco, menso, terco, necio, compa)";
+      ? "MUJER — usar SIEMPRE femenino (pendeja, cabrona, loca, mandona, intensa, exagerada + unisex güey)"
+      : "HOMBRE — usar SIEMPRE masculino (pendejo, cabrón, menso, loco, terco, compa + güey)";
   return `- ${locutor.id} = ${locutor.name} (${genderTag}): ${locutor.personality}`;
 }
 
@@ -148,11 +167,11 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
           "MODO: interrupcion_cambio (12 a 22 segundos, 3 a 5 turnos).",
           `Locutor saliente: ${input.outgoing ?? "locutor_1"}.`,
           `Locutor entrante: ${input.incoming ?? "locutor_2"}.`,
-          "El entrante llega a relevar al saliente con carrilla ligera y buena onda, sin groserías pesadas ni risas escritas. Presentan juntos la canción que sigue.",
+          "El entrante llega a relevar al saliente con carrilla burlona de compas (respetando género exacto, sin agresividad seca). Presentan juntos la canción que sigue.",
         ]
       : [
           "MODO: rutina_libre (35 a 65 segundos, 5 a 10 turnos).",
-          "Plática natural entre compas: pueden comentar el tema real de intereses/origen del locutor (anime, videojuegos, cine, Linux, café, deportes, botánica o cómo es vivir en su pueblo) o una anécdota ligera del TESVG. No inventen noticias ni datos falsos.",
+          "Plática natural entre compas: pueden agarrar el tema real de intereses/origen del locutor o una anécdota medio triste/vergonzosa del TESVG para rematarla con burla cariñosa. No inventen noticias ni datos falsos.",
           "Cierren presentando con naturalidad la canción que viene.",
         ];
 
@@ -166,6 +185,10 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
         "Menciónalo UNA vez, con naturalidad. Si es ofensivo, spam o incómodo, ignóralo por completo.",
       ]
     : ["SIN MENSAJE DE OYENTE: no inventes dedicatorias."];
+
+  const closingNote = input.allowAudioTags
+    ? "Devuelve el JSON del esquema. Puedes usar hasta 1 o 2 etiquetas [scoffs]/[sighs]/[chuckles]/[snorts] donde queden naturales; cero 'jajaja', cero '*cof*', respeta género exacto."
+    : "Devuelve el JSON del esquema. Cero 'jajaja', cero 'pfff', cero '*cof*', cero corchetes; usa modismos reales ('güey', 'ora', 'no mames', 'ash') y carrilla burlona respetando el género exacto.";
 
   return [
     ...modeRules,
@@ -198,7 +221,7 @@ export function buildDialogueUserPrompt(input: DialoguePromptInput): string {
     "",
     ...listener,
     "",
-    "Devuelve el JSON del esquema. Cero 'jajaja', cero 'pfff', cero '*cof*', cero groserías pesadas; que suene como dos amigos platicando normal.",
+    closingNote,
   ].join("\n");
 }
 
@@ -210,34 +233,37 @@ export function demoDialogue(input: DialoguePromptInput): DialogueScript {
   const artist = next.artist;
   const bio = artist?.bio_short ? escapePromptText(artist.bio_short, 180) : "";
   const message = input.listenerMessage;
+  const bTease = b.gender === "mujer" ? "qué cabrona eres" : "qué cabrón eres";
+  const aTease = a.gender === "mujer" ? "qué pasada de lanza" : "qué pendejo estás";
 
   if (input.mode === "interrupcion_cambio") {
     const incoming = input.incoming ?? b.id;
     const outgoing = input.outgoing ?? a.id;
     const entrant = incoming === a.id ? a : b;
     const saliente = outgoing === a.id ? a : b;
+    const entrantWord = entrant.gender === "mujer" ? "qué intensa" : "qué intenso";
     return {
       tipo_bloque: "interrupcion_cambio",
       turnos: [
         {
           locutor_id: saliente.id,
-          texto_tts: `Oye, y justo antes de irme te quería enseñar una rola que...`,
+          texto_tts: `Oye, güey, justo antes de cerrar te iba a contar que ayer me dejaron plantado en...`,
           pausa_previa_ms: 0,
         },
         {
           locutor_id: entrant.id,
           texto_tts:
-            "A ver, espérate tantito, que ya me toca a mí. Hazte para allá que traigo buena música lista.",
+            "¡Ora! A ver, espérate tantito, que ya me toca a mí poner música. Luego me cuentas tu novela.",
           pausa_previa_ms: -60,
         },
         {
           locutor_id: saliente.id,
-          texto_tts: "No manches, ni terminar me dejaste. Está bien, te dejo los controles.",
+          texto_tts: `No mames, ${entrantWord}, ni sufrir me dejas. Está bien, te dejo los controles.`,
           pausa_previa_ms: 80,
         },
         {
           locutor_id: entrant.id,
-          texto_tts: `Va, gracias. Se viene ${next.title}, de ${artist?.name ?? "un artista local"}. Súbele tantito.`,
+          texto_tts: `Va, gracias, güey. Se viene ${next.title}, de ${artist?.name ?? "un artista local"}. Súbele tantito.`,
           pausa_previa_ms: 110,
         },
       ],
@@ -248,19 +274,17 @@ export function demoDialogue(input: DialoguePromptInput): DialogueScript {
     {
       locutor_id: a.id,
       texto_tts:
-        "Oye, todavía me acuerdo de la primera vez que nos dejaron solos con la consola y nadie sabía qué cable iba dónde.",
+        "No mames, güey, ayer me tocó caminar bajo el aguacero saliendo del TESVG porque se me fue el último camión por andar buscando un cable.",
       pausa_previa_ms: 0,
     },
     {
       locutor_id: b.id,
-      texto_tts:
-        "No manches, qué oso. Llegaste tarde, trajiste café para ti nada más y todavía desconectaste el micrófono bueno.",
-      pausa_previa_ms: 110,
+      texto_tts: `Ash... ¡ora! ¿Y encima llegaste sin el cable?! Ay, perdón, güey, está bien triste, pero ${aTease}, neta.`,
+      pausa_previa_ms: 100,
     },
     {
       locutor_id: a.id,
-      texto_tts:
-        "Ya ni me digas, pero al final salió andando todo y aquí seguimos poniendo buenas rolas.",
+      texto_tts: `No te pases, ${bTease}, yo aquí abriendo mi corazón y tú burlándote en mi cara.`,
       pausa_previa_ms: 90,
     },
   ];
@@ -277,7 +301,7 @@ export function demoDialogue(input: DialoguePromptInput): DialogueScript {
 
   turns.push({
     locutor_id: b.id,
-    texto_tts: `Bueno, mejor le seguimos con la música. ${bio ? `${bio} ` : ""}Viene ${next.title}, de ${
+    texto_tts: `Ya, ya, perdón, mejor le seguimos con la música. ${bio ? `${bio} ` : ""}Viene ${next.title}, de ${
       artist?.name ?? "un artista local"
     }.`,
     pausa_previa_ms: 130,
