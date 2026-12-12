@@ -1,0 +1,11 @@
+v2.4.0 — Documentación de por qué, cómo y cuándo pensada para comunidad Open Source
+
+Qué problema atendió:
+- Varios archivos de guías públicas (.env.example, supabase/README.md, docs/SUPABASE-SETUP.md, docs/DESPLIEGUE-VERCEL.md, docs/ARQUITECTURA.md y CHANGELOG.md) todavía contenían referencias a una instancia personal de Supabase/Vercel y en docs/MANTENIMIENTO.md faltaban las migraciones 0005–0007.
+- Además, varios módulos críticos (decks A/B, parser HTTP Range sin ffmpeg, cliente ElevenLabs v2/v3, Storage con Buffer, MissingBioError) tenían decisiones no obvias cuyo 'por qué' conviene dejar escrito directamente en el código para cualquier persona que llegue a contribuir.
+
+Cómo se resolvió:
+- Se agregaron encabezados de por qué, cómo y cuándo en 17 módulos clave de src/lib/, src/hooks/ y src/app/api/ sin comentarios redundantes.
+- Se reescribieron las guías públicas y .env.example con placeholders universales (<PROJECT_REF>, tu-proyecto) y una tabla de decisiones de arquitectura en docs/ARQUITECTURA.md.
+- Se actualizó CONTRIBUTING.md con plantilla práctica para escribir git notes y comentarios útiles para la comunidad.
+- Verificado con 11/11 pruebas unitarias y build completo en Vercel Preview (PR #15).
