@@ -1,0 +1,4 @@
+Actualización de voces v2.4.0 (modismos mexicanos con género + audio tags ElevenLabs v3/v4):
+- src/lib/dialogue-prompt.ts y src/lib/radio.ts: habilitados 'güey' (con diéresis para pronunciación mexicana real), 'ora', 'no mames', 'ash' y carrilla burlona con 'pendejo'/'pendeja' y 'cabrón'/'cabrona' respetando género exacto (Sari mujer, Xander/Jai/Bry hombres), rematando historias tristes/penosas con carrilla de compas.
+- src/lib/elevenlabs.ts: soporte automático de audio tags nativos en eleven_v3/v4 ([scoffs] para tronar la boca/incredulidad, [sighs] fastidio, [chuckles]/[snorts]/[laughs] risa burlona real) con ajuste automático de stability discreta en v3 (0.0/0.5/1.0); en v2 limpia corchetes automáticamente sin leerlos en voz alta.
+- docs/LOCUTORES-IA.md y CHANGELOG.md actualizados; 11/11 pruebas unitarias aprobadas.
