@@ -1,0 +1,2 @@
+Release v2.4.2 (parche sin nombre en clave Kaiju No. 8):
+Integra PR #17 adoptando tono 100% familiar mexicano sin insultos (con filtro automático en `sanitizeSpokenText`) y ampliando el motor de temas (`host_topics`) y prompts para que los 4 locutores expandan noticias y eventos culturales en México compartiendo su punto de vista y por qué les apasiona cada tema.
