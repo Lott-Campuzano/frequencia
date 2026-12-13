@@ -1,0 +1,16 @@
+Problema:
+Los guiones y perfiles anteriores incluían modismos altisonantes (`güey`, `cabrón`/`cabrona`, `pendejo`/`pendeja`, `no mames`, `desmadre`) que limitaban la estación a una audiencia reducida, y las intervenciones solían mencionar noticias o intereses solo de paso sin desarrollar el punto de vista ni el porqué les apasiona cada tema.
+
+Por qué se cambió:
+La Freqüencia busca ser una radio comunitaria con bromas de amigos apta para toda la familia (niños, jóvenes y adultos) y con conversación sustanciosa: que cada locutor comparta realmente qué piensa y por qué disfruta sus temas (animación/cine retro y eventos culturales en México para Jai; videojuegos, historias detrás de obras, películas/series y programación/software para Xander; café mexicano, deportes de contacto y anime para Sari; botánica, fauna mexicana y muralismo para Bry).
+
+Cómo se resolvió:
+- Prompts (`dialogue-prompt.ts`, `radio.ts`, `ai.ts`, `_shared/radio.ts`) reescritos a tono 100% familiar mexicano (`¡Changos!`, `¡Chispas!`, `¡No manches!`, `¡Órale!`, `¡Híjole!`, `¡A poco!`, `compa`/`carnala`/`amiga`) respetando género gramatical exacto y pidiendo expandir la noticia con opinión personal (`rutina_libre` 45–75 s, monólogos 25–35 s con `max_tokens: 360`).
+- Filtro automático en `sanitizeSpokenText` (`src/lib/elevenlabs.ts`) que reemplaza cualquier grosería residual por equivalentes mexicanos familiares antes de sintetizar en ElevenLabs.
+- Motor `host-topics-core.ts` / `host-topics.ts` ampliado con `eventsAndDeepDiveQuery` (eventos en México e historias detrás de obras), `passionAngle` y extracción de `<description>` en Google News RSS.
+- Limpieza de perfiles y semillas en `locutors.ts`, `seed.ts`, `historia/page.tsx`, `generate_host_segment`, `0001_init.sql` y `0005_covers_and_photos.sql`.
+
+Verificación:
+- `node scripts/unit-tests.mjs`: 12/12 pruebas aprobadas (incluyendo filtro familiar en v2/v3, guion demo limpio, género gramatical y nuevos perfiles/eventos en México).
+- Auditoría de texto: 0 palabras altisonantes fuera de reglas de prohibición/filtro.
+- Build de Vercel Preview en PR #17 aprobado.
