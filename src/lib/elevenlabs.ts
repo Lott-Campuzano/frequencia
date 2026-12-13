@@ -54,8 +54,10 @@ export function modelSupportsAudioTags(modelId?: string): boolean {
 
 /**
  * Limpia muletillas que ElevenLabs lee de forma robótica ("jajaja", "pfff",
- * "*cof*", "mmmjum", "nmms") manteniendo el habla natural en español mexicano
- * (incluyendo "güey", "ora", "no mames", etc.).
+ * "*cof*", "mmmjum") y filtra insultos o palabras altisonantes ("güey", "cabrón",
+ * "pendejo", "no mames", "desmadre", etc.) hacia equivalentes mexicanos familiares
+ * ("compa", "¡changos!", "despistado", "no manches", "relajo") para mantener
+ * la estación apta para toda la familia sin perder naturalidad.
  * Si `allowAudioTags` es true (modelos eleven_v3/v4), conserva únicamente los
  * audio tags oficiales permitidos ([scoffs], [sighs], [chuckles], [laughs], [snorts]).
  */
@@ -87,7 +89,22 @@ export function sanitizeSpokenText(
     .replace(/\bp+f{2,}[a-z]*\b/gi, "")
     .replace(/\bmmm+j?u?m?\b/gi, "")
     .replace(/\buh+m*\b/gi, "")
-    .replace(/\bnmms\b/gi, "no mames")
+    // Filtro familiar: sustituye modismos altisonantes por equivalentes mexicanos cotidianos.
+    .replace(/\bno\s+mames\b/gi, "no manches")
+    .replace(/\bnmms\b/gi, "no manches")
+    .replace(/\bse\s+me\s+fue\s+el\s+pedo\b/gi, "se me fue el avión")
+    .replace(/\bqu[eé]\s+pedo\b/gi, "qué onda")
+    .replace(/\bal\s+chile\b/gi, "la neta")
+    .replace(/\bqu[eé]\s+cabr[oó]n\b/gi, "qué bárbaro")
+    .replace(/\bqu[eé]\s+cabrona\b/gi, "qué bárbara")
+    .replace(/\b(?:ese|el|un)\s+cabr[oó]n\b/gi, "ese compa")
+    .replace(/\b(?:esa|la|una)\s+cabrona\b/gi, "esa carnala")
+    .replace(/\bcabron(?:a|es|as)?\b|\bcabr[oó]n\b/gi, "changos")
+    .replace(/\bencabronad([oa]s?)\b/gi, "enojadísim$1")
+    .replace(/\bpendej([oa]s?)\b/gi, "despistad$1")
+    .replace(/\b(?:g[uü]ey|wey|weyes|g[uü]eyes)\b/gi, "compa")
+    .replace(/\bdesmadre\b/gi, "relajo")
+    .replace(/\b(?:chingad[oa]s?|ching[oó]n|chingona|put[oa]s?|pinches?)\b/gi, "bárbaro")
     .replace(/\bxd+\b/gi, "")
     .replace(/^["'“”]+|["'“”]+$/g, "")
     .replace(/\s+([,.;:!?])/g, "$1")

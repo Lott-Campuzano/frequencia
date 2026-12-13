@@ -39,7 +39,7 @@ export {
 
 export type NewHostTopic = Omit<HostTopic, "id" | "used_count" | "last_used_at">;
 
-const USER_AGENT = "LaFrequencia/2.4 (+https://github.com/Lott-Campuzano/frequencia)";
+const USER_AGENT = "LaFrequencia/2.4.2 (+https://github.com/Lott-Campuzano/frequencia)";
 const REFRESH_TTL_MS = 4 * 60 * 60 * 1000; // 4 horas
 const inFlightRefresh = new Map<string, Promise<unknown>>();
 
@@ -81,6 +81,7 @@ async function fetchGoogleNews(
   query: string,
   category: HostTopicCategory,
   max = 3,
+  sourceTag = "google_news",
 ): Promise<NewHostTopic[]> {
   try {
     const url = `https://news.google.com/rss/search?q=${encodeURIComponent(
@@ -101,19 +102,29 @@ async function fetchGoogleNews(
       if (out.length >= max) break;
       const rawTitle = m[1].match(/<title>([\s\S]*?)<\/title>/i)?.[1];
       const rawLink = m[1].match(/<link>([\s\S]*?)<\/link>/i)?.[1];
+      const rawDesc = m[1].match(/<description>([\s\S]*?)<\/description>/i)?.[1];
       if (!rawTitle) continue;
       let title = decodeXml(rawTitle).replace(/\s+-\s+[^-]{2,60}$/, "").trim();
       if (title.length < 10) continue;
       title = title.slice(0, 220);
       const key = normalizeTitleKey(title);
       if (key.length < 4) continue;
+
+      const cleanDesc = rawDesc ? decodeXml(rawDesc).slice(0, 260) : "";
+      const hasExtraContext =
+        cleanDesc.length > title.length + 25 &&
+        !cleanDesc.toLowerCase().startsWith(title.toLowerCase().slice(0, 40));
+      const summary = hasExtraContext
+        ? `Noticia reciente real: ${title}. Detalle: ${cleanDesc}`.slice(0, 620)
+        : `Noticia reciente real: ${title}.`;
+
       out.push({
         host_id: hostId,
         category,
-        source: "google_news",
+        source: sourceTag,
         title_key: key,
         title,
-        summary: `Noticia reciente real: ${title}.`,
+        summary,
         url: rawLink ? decodeXml(rawLink).slice(0, 480) : null,
         fetched_at: now,
       });
@@ -435,8 +446,9 @@ export async function refreshTopicsForHost(hostId: HostId): Promise<HostTopicsRe
   const now = new Date().toISOString();
 
   const tasks: Promise<NewHostTopic[]>[] = [
-    fetchGoogleNews(hostId, profile.interestNewsQuery, "interest", 3),
-    fetchGoogleNews(hostId, profile.hometownNewsQuery, "hometown", 2),
+    fetchGoogleNews(hostId, profile.interestNewsQuery, "interest", 3, "google_news"),
+    fetchGoogleNews(hostId, profile.eventsAndDeepDiveQuery, "interest", 3, "google_news_mx_events"),
+    fetchGoogleNews(hostId, profile.hometownNewsQuery, "hometown", 2, "google_news"),
     ...profile.subreddits.map((sub) => fetchRedditHot(hostId, sub, 2)),
     ...profile.fandomWikis.map((wiki) => fetchFandomRecent(hostId, wiki.host, wiki.label, 2)),
     fetchWikipediaHometown(profile).then((t) => (t ? [t] : [])),

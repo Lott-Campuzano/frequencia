@@ -49,28 +49,28 @@ const PROFILES: Record<DialogueLocutorId, LocutorProfile> = {
     gender: "hombre",
     hostId: "xander",
     personality:
-      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola. Ama Linux y el EDM, se defiende con excusas absurdas y se ríe de sus propios errores con buena onda.",
+      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola, pero es súper entusiasta. Ama Linux, el EDM, los videojuegos y las historias detrás de su desarrollo, las películas y series de ciencia ficción/cyberpunk, y las noticias de programación y software; comparte su punto de vista y por qué le fascinan esas historias con humor familiar.",
   },
   locutor_2: {
     name: "Sari",
     gender: "mujer",
     hostId: "sari",
     personality:
-      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa, rápida para contestar carrilla y súper organizada; siempre trae café y le tira carrilla con cariño a Xander cuando se distrae.",
+      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa, organizada y con humor familiar; siempre trae café mexicano extra y le tira bromas sanas a Xander cuando se distrae. Comparte su opinión apasionada sobre café de especialidad, deportes de contacto, anime, arte expresionista, estilo vintage y música folk/regional.",
   },
   locutor_3: {
     name: "Jai",
     gender: "hombre",
     hostId: "jai",
     personality:
-      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo, nerd buena onda de robots sumo, rock, cine y videojuegos. Suelta remates secos e inesperados con cara de poker que sacan de onda a los demás.",
+      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo y apasionado del arte visual con enfoque retro: animación tradicional 2D y stop-motion, cine, ilustración, serigrafía, eventos de cine y animación en México, rock, audio y robots sumo. Comparte por qué le conmueven esas obras y remata con humor seco y amable.",
   },
   locutor_4: {
     name: "Bry",
     gender: "hombre",
     hostId: "bry",
     personality:
-      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas y los animales. Suelta verdades al chile y remata comparando excusas con plantas o animales.",
+      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas, la fauna mexicana, los jardines botánicos, el muralismo floral y el arte digital en Linux. Comparte su punto de vista conectando la naturaleza y el arte urbano con comparaciones ingeniosas y aptas para toda la familia.",
   },
 };
 

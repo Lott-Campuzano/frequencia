@@ -1,6 +1,6 @@
 # Arquitectura de La Freqüencia
 
-Este documento explica cómo evolucionó el proyecto desde su primera versión hasta **`v2.4.1`** y cómo se conectan hoy el navegador, Next.js 15, Supabase, Cloudflare R2 (y enlaces externos universales), OpenAI, ElevenLabs y Docker.
+Este documento explica cómo evolucionó el proyecto desde su primera versión hasta **`v2.4.2`** y cómo se conectan hoy el navegador, Next.js 15, Supabase, Cloudflare R2 (y enlaces externos universales), OpenAI, ElevenLabs y Docker.
 
 ---
 
@@ -17,9 +17,12 @@ Este documento explica cómo evolucionó el proyecto desde su primera versión h
    - Fix crítico de eventos en decks A/B (`use-radio-engine.ts`), precarga automática de duración antes de pulsar Play, auto-curación verificada en servidor (`POST /api/songs/duration`) y sincronización masiva en `/admin`.
    - Subida de MP3 a Supabase Storage con Node `Buffer` (`storage.ts`), cliente dedicado `src/lib/elevenlabs.ts` (concurrencia 2 para plan Free, reintentos `429`/`5xx`, `previous_text`/`next_text`), prioridad de Voice IDs en Supabase y diagnóstico en vivo 1-clic (`POST /api/admin/ai-test`).
    - Guiones naturales de compas mexicanos con género gramatical explícito (Sari mujer; Xander/Jai/Bry hombres), sanitizador `sanitizeSpokenText` y los **5 controles de ElevenLabs + 3 presets** en `/admin → Locutores`.
-8. **`v2.4.1` (actual):**
+8. **`v2.4.1`:**
    - Fix de audio roto, sintético y "voz de ardilla" en transiciones e intervenciones: silencios Mono (`channelMode` del clip), protección del *bit reservoir* (`main_data_begin`), eliminación de cabeceras `Xing`/`Info`/`VBRI`, sincronía encadenada, `previous_text`/`next_text` solo dentro del mismo locutor y fin del corte anticipado de 3.4 s sobre voces.
    - Limpieza de referencias privadas en migraciones `0001`–`0007`, endurecimiento de Edge Functions públicas (`get_now_playing`, `get_queue`) y documentación del *por qué / cómo / cuándo* en infraestructura y frontend clave.
+9. **`v2.4.2` (actual):**
+   - Tono 100% familiar mexicano (sin insultos ni groserías; modismos sanos como `¡Changos!`, `¡Chispas!`, `¡No manches!`, `¡Órale!` y filtro automático en `sanitizeSpokenText`).
+   - Expansión de noticias y eventos reales en México con punto de vista personal y el porqué les apasionan sus temas (`eventsAndDeepDiveQuery`, `passionAngle` y descripción RSS en `host-topics`).
 
 ---
 

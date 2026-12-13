@@ -8,6 +8,23 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [2.4.2] — 2026-12-13
+
+### Tono familiar mexicano sin insultos (audiencia amplia)
+- Eliminados insultos y modismos altisonantes (`güey`, `wey`, `cabrón`/`cabrona`, `pendejo`/`pendeja`, `no mames`, `desmadre`, `pedo`, `al chile`) en guiones, prompts, perfiles, Edge Functions, semillas SQL y página [`/historia`](src/app/historia/page.tsx).
+- Sustituidos por **modismos mexicanos familiares y cercanos** (`¡Changos!`, `¡Chispas!`, `¡No manches!`, `¡Órale!`, `¡Híjole!`, `¡A poco!`, `¡Ora!`, `Ash...`, `¡Qué oso!`, `¡Qué bárbaro/bárbara!`, `compa`, `carnal/carnala`, `amiga/amigo`), manteniendo la carrilla amistosa y el **género gramatical exacto** (Sari en femenino; Xander, Jai y Bry en masculino) aptos para toda la familia.
+- **Filtro automático en [`sanitizeSpokenText`](src/lib/elevenlabs.ts):** además de guiar al LLM desde el prompt, el sanitizador reemplaza automáticamente cualquier palabra altisonante que llegara a colarse antes de enviarla a ElevenLabs.
+
+### Noticias expandidas con punto de vista propio y temas/eventos en México por locutor
+- Actualizados [`src/lib/dialogue-prompt.ts`](src/lib/dialogue-prompt.ts), [`src/lib/radio.ts`](src/lib/radio.ts), [`src/lib/ai.ts`](src/lib/ai.ts) y [`supabase/functions/_shared/radio.ts`](supabase/functions/_shared/radio.ts) para que los locutores **no solo suelten un titular**, sino que **desarrollen la noticia o evento real**, compartan **su punto de vista personal** y cuenten **por qué les gusta** ese medio o tema (ampliando `rutina_libre` a 45–75 s y monólogos a 25–35 s con `max_tokens: 360`).
+- Ampliado el motor [`host-topics-core.ts`](src/lib/host-topics-core.ts) y [`host-topics.ts`](src/lib/host-topics.ts) con consultas dedicadas de eventos y profundidad (`eventsAndDeepDiveQuery`), guías de motivación personal (`passionAngle`) y extracción de `<description>` en Google News RSS:
+  - **Jai:** festivales y eventos de animación, cine retro, serigrafía e ilustración en México (`Pixelatl`, `Cineteca Nacional`, festivales de cine/animación, `r/animation`, `r/retrogaming`).
+  - **Xander:** videojuegos e historias detrás de su desarrollo, películas y series de ciencia ficción/cyberpunk, y noticias del mundo de la programación y software libre (`r/programming`, `r/gamedev`, `videojuegos.fandom.com`).
+  - **Sari:** cultura del café mexicano y ferias de especialidad, deportes de contacto/boxeo en México, convenciones de anime y arte expresionista.
+  - **Bry:** jardines botánicos, conservación de flora/fauna mexicana, festivales de muralismo y arte urbano, y arte digital en Linux.
+
+---
+
 ## [2.4.1] — 2026-12-12
 
 ### Corrección de audio roto, sintético y "voz de ardilla" en transiciones e intervenciones

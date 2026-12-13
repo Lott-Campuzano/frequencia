@@ -61,9 +61,9 @@ function demoScript(
 
   const variants: Record<HostId, string[]> = {
     xander: [
-      `Wey, neta, se me fue el pedo con el horario otra vez. ${localLine} Pero ya vámonos: viene "${nextSong.title}" de ${artist?.name ?? "un compa"} desde ${city}. ${bio} Y no me regañes, Sari, ya sé.${sponsorLine}`,
-      `${localLine} Te dejo "${nextSong.title}", de ${artist?.name ?? "un compa"} en ${city}. ${bio} Wey, neta, esta rola se merece que le subas.${sponsorLine}`,
-      `Ya llegó el bloque, perdón por el desmadre. ${localLine} Ahora suena "${nextSong.title}", de ${artist?.name ?? "un compa"} en ${city}. ${bio} Wey, neta, ponte audífonos.${sponsorLine}`,
+      `¡Changos!, neta se me fue el avión con el horario otra vez por quedarme leyendo historias de desarrollo de videojuegos. ${localLine} Pero ya vámonos: viene "${nextSong.title}" de ${artist?.name ?? "un compa"} desde ${city}. ${bio} Y no me regañes, Sari, ya sé.${sponsorLine}`,
+      `${localLine} Te dejo "${nextSong.title}", de ${artist?.name ?? "un compa"} en ${city}. ${bio} ¡Órale!, esta rola se merece que le subas.${sponsorLine}`,
+      `Ya llegó el bloque, perdón por el relajo con los cables. ${localLine} Ahora suena "${nextSong.title}", de ${artist?.name ?? "un compa"} en ${city}. ${bio} ¡Chispas!, ponte audífonos y disfruta.${sponsorLine}`,
     ],
     sari: [
       `A ver, escucha bien. ${localLine} Ahora va "${nextSong.title}", de ${artist?.name ?? "un artista"} desde ${city}. ${bio} Y Xander, antes de tu bloque, recoge el desorden.${sponsorLine}`,
@@ -97,7 +97,7 @@ async function chat(system: string, prompt: string, timeout: number): Promise<st
       body: JSON.stringify({
         model: Deno.env.get("OPENAI_MODEL") ?? "gpt-4o-mini",
         temperature: 0.9,
-        max_tokens: 260,
+        max_tokens: 360,
         messages: [
           { role: "system", content: system },
           { role: "user", content: prompt },
