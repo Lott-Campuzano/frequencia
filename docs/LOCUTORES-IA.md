@@ -18,20 +18,25 @@ La Freqüencia combina intervenciones individuales (`/api/segment`) y conversaci
 - **Género gramatical explícito:** `DialogueLocutor.gender` inyecta en cada prompt que **Sari** se trata siempre en femenino (*mandona, intensa, loca, terca, doña perfecta*) y **Xander, Jai y Bry** en masculino (*menso, loco, terco, payaso, compa*).
 
 ### Modos de diálogo
-- **`rutina_libre` (35–65 s, 5–10 turnos):** plática ágil entre dos compas usando temas reales de su identidad/pueblo (`host_topics`) o anécdotas del TESVG, cerrando con la siguiente canción verificada.
-- **`interrupcion_cambio` (12–22 s, 3–5 turnos):** clip rápido al cambiar manualmente de locutor en la portada; el entrante releva al saliente con carrilla ligera respetando género y presentan juntos la canción siguiente.
+- **`rutina_libre` (45–75 s, 5–10 turnos):** charla familiar entre dos amigos donde **expanden una noticia, evento en México o tema real** de sus gustos (`host_topics`), explican **su punto de vista y por qué les apasiona**, se tiran bromas sanas y cierran presentando la siguiente canción verificada.
+- **`interrupcion_cambio` (14–24 s, 3–5 turnos):** clip rápido al cambiar manualmente de locutor en la portada; el entrante releva al saliente con bromas familiares respetando el género de ambos, deja caer un guiño a sus temas y presentan juntos la canción siguiente.
 
 ---
 
-## 2. Modismos mexicanos, género y efectos vocales (`v2` vs `eleven_v3`)
+## 2. Tono familiar mexicano, género, opinión propia y efectos vocales (`v2` vs `eleven_v3`)
 
-**Por qué diseñamos esta capa así:** al probar voces sintetizadas en español, descubrimos tres errores que rompían la ilusión de radio real: (1) escribir risas literales (`"jajaja"`, `"pfff"`, `"*cof*"`) hace que ElevenLabs las pronuncie como sílabas robóticas; (2) sin declarar explícitamente el género de cada personaje, el LLM llamaba a Sari con adjetivos masculinos; y (3) los insultos dichos en seco suenan agresivos, mientras que la carrilla amistosa solo funciona en contexto burlón.
+**Por qué diseñamos esta capa así (`v2.4.2`):** para abrir la estación a una audiencia familiar (niños, jóvenes y adultos) sin perder la frescura ni la cercanía mexicana, eliminamos groserías e insultos (`güey`, `cabrón`/`cabrona`, `pendejo`/`pendeja`, `no mames`, `desmadre`) y los sustituimos por modismos cotidianos sanos, además de dar a cada locutor un enfoque claro para comentar y expandir noticias con su propia perspectiva.
 
-1. **Modismos y carrilla de compas (sin sonar a streamers):** los guiones usan español mexicano cotidiano (`güey` con diéresis para buena pronunciación TTS, `ora`, `no mames`, `ash`, `neta`, `chale`) y carrilla burlona con género gramatical exacto (`pendejo`/`cabrón` para Xander, Jai y Bry; `pendeja`/`cabrona` para Sari), rematando anécdotas tristes o penosas con humor entre amigos. Se prohíbe la jerga de streamers (*chat, stream, clip, bro*) y los insultos secos o agresivos.
-2. **Cuándo elegir `eleven_multilingual_v2` vs `eleven_v3`:**
-   - **`eleven_multilingual_v2` (por defecto):** ideal cuando quieres ajustar los 5 parámetros continuos (`stability`, `style`, `similarity_boost`, `speed`, `use_speaker_boost`). El sanitizador (`sanitizeSpokenText` en `src/lib/elevenlabs.ts`) limpia cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y logra la expresividad mediante ritmo hablado (`"Ash..."`, `"¡Ora!"`, `"No mames..."`).
-   - **`eleven_v3` (activando `ELEVENLABS_MODEL=eleven_v3`):** ideal si quieres gestos vocales literales generados por el motor: el sistema habilita automáticamente los **audio tags nativos** (`[scoffs]` para tronar la boca / incredulidad, `[sighs]` para fastidio y `[chuckles]`/`[snorts]`/`[laughs]` para risas burlonas reales), ajusta `stability` automáticamente a los modos discretos que exige v3 (`0.0`, `0.5` o `1.0`) y omite los campos no soportados (`style`, `speed`, `use_speaker_boost`).
-3. **Continuidad prosódica segura:** `previous_text` y `next_text` se envían únicamente cuando dos turnos seguidos pertenecen al **mismo locutor** en `eleven_multilingual_v2` (en `eleven_v3`/`v4` se omiten porque la API de ElevenLabs no los soporta en `/v1/text-to-speech`). Pasar el texto del *otro* locutor alteraba la entonación y aceleraba turnos cortos.
+1. **Modismos mexicanos familiares y carrilla sana (cero insultos, cero jerga streamer):** usan expresiones cotidianas como `¡Changos!`, `¡Chispas!`, `¡No manches!`, `¡Órale!`, `¡Híjole!`, `¡A poco!`, `¡Ora!`, `Ash...`, `¡Qué oso!` y `compa`/`carnala`/`amiga` respetando siempre el género gramatical (Sari en femenino; Xander, Jai y Bry en masculino). Además, [`sanitizeSpokenText`](../src/lib/elevenlabs.ts) filtra automáticamente cualquier palabra altisonante si un modelo llegara a generarla.
+2. **Noticias expandidas con punto de vista y eventos reales en México (`src/lib/host-topics-core.ts`):**
+   - **Jai:** animación tradicional 2D/stop-motion, cine retro, serigrafía, ilustración y eventos culturales en México (*Pixelatl*, *Cineteca Nacional*, festivales de cine y animación).
+   - **Xander:** videojuegos y las historias detrás de su desarrollo, películas y series de ciencia ficción/cyberpunk, programación, Linux y software libre.
+   - **Sari:** café mexicano de especialidad y ferias cafetaleras, deportes de contacto, anime y arte expresionista.
+   - **Bry:** jardines botánicos, flora y fauna mexicana, festivales de muralismo/graffiti y arte digital en Linux.
+3. **Cuándo elegir `eleven_multilingual_v2` vs `eleven_v3`:**
+   - **`eleven_multilingual_v2` (por defecto):** ideal cuando quieres ajustar los 5 parámetros continuos (`stability`, `style`, `similarity_boost`, `speed`, `use_speaker_boost`). El sanitizador (`sanitizeSpokenText`) limpia cualquier `[tag]` o `"jajaja"`/`"*cof*"` robótico y logra expresividad con ritmo hablado (`"Ash..."`, `"¡Ora!"`, `"¡Changos!"`, `"¡No manches!"`).
+   - **`eleven_v3` (activando `ELEVENLABS_MODEL=eleven_v3`):** habilita automáticamente los **audio tags nativos** (`[scoffs]`, `[sighs]`, `[chuckles]`, `[snorts]`, `[laughs]`), ajusta `stability` a los valores discretos de v3 (`0.0`, `0.5` o `1.0`) y omite campos no soportados (`style`, `speed`, `use_speaker_boost`, `previous_text`/`next_text`).
+4. **Continuidad prosódica segura:** `previous_text` y `next_text` se envían únicamente cuando dos turnos seguidos pertenecen al **mismo locutor** en `eleven_multilingual_v2` (en `eleven_v3`/`v4` se omiten porque la API de ElevenLabs no los soporta en `/v1/text-to-speech`). Pasar el texto del *otro* locutor alteraba la entonación y aceleraba turnos cortos.
 
 ---
 

@@ -209,10 +209,10 @@ values
     'xander',
     'XANDER',
     'EDM / Electrónica',
-    'Relajado, desastroso y sumamente bromista. Se le olvidan las cosas y se ríe de sí mismo. Habla rápido, con energía. Nunca es serio por más de diez segundos. Usa la muletilla ''wey, neta'' una sola vez. Sari siempre lo regaña por desordenado; él la quiere pero le da igual. Pide perdón con humor cuando llega tarde o cuando deja todo tirado.',
+    'Relajado, despistado y muy bromista en tono familiar. Ama los videojuegos y las historias detrás de su desarrollo, películas y series de ciencia ficción, y el mundo de la programación y el software. Se ríe de sí mismo y usa la muletilla ''¡Changos!, neta'' una sola vez. Sari siempre lo regaña con cariño por desordenado.',
     'REEMPLAZAR_VOZ_XANDER',
     '{"stability":0.52,"similarity_boost":0.75,"style_exaggeration":0.14,"speed":1.01,"use_speaker_boost":true}'::jsonb,
-    'Wey, neta',
+    '¡Changos!, neta',
     '20:00 - 00:00'
   ),
   (

@@ -18,10 +18,10 @@ const HOSTS = [
     hours: "20:00 – 00:00",
     genres: "EDM · Electrónica · Glitch",
     demo: "Script para análisis de red y ataque Hombre en el Medio (MITM)",
-    phrase: "Wey, ya casi hackeo el WiFi... me falta ver un tutorial.",
+    phrase: "¡Órale!, ya casi hackeo el WiFi... me falta ver un tutorial.",
     photo: "/hosts/xander-vertical.jpg",
     sketch: "/hosts/xander-boceto.jpg",
-    bio: "Se cree hacker, ama Linux y Kali, aunque todavía no sabe instalar un paquete en Kali sin abrir un tutorial. En la radio es el desmadre: llega tarde, deja todos los cables hechos bola, pero prende el mic y levanta la noche con EDM, electrónica y glitch.",
+    bio: "Se cree hacker, ama Linux y Kali (aunque todavía busca tutoriales), las historias detrás de videojuegos, películas, series y el mundo de la programación. En la radio es el alma del relajo: llega tarde y deja cables hechos bola, pero levanta la noche con EDM, electrónica y glitch.",
   },
   {
     id: "sari",
@@ -35,7 +35,7 @@ const HOSTS = [
     phrase: "A ver, si nos cooperamos de a 10 pesos, nos alcanza para café para todos.",
     photo: "/hosts/sari-vertical.jpg",
     sketch: "/hosts/sari-boceto.jpg",
-    bio: "Creció en familia humilde, por eso es la más altruista y cálida del grupo. Siempre trae café extra y no para de hablar de deportes y café. Es la mandona que pone orden y hace que la radio jale como línea de producción.",
+    bio: "Creció en familia humilde, por eso es la más altruista y cálida del grupo. Siempre trae café mexicano extra y le encanta platicar de café de especialidad, deportes de contacto, anime y arte expresionista. Pone orden y hace que la radio jale como línea de producción.",
   },
   {
     id: "jai",
@@ -49,7 +49,7 @@ const HOSTS = [
     phrase: "No es que no te quiera hablar, es que mi cerebro está compilando.",
     photo: "/hosts/jai-vertical.jpg",
     sketch: "/hosts/jai-boceto.jpg",
-    bio: "Neurodivergente y socialmente torpe; habla mejor con robots que con personas. Ama Espressif, MicroPython y los robots sumo. En su casa en San José Tenería nació la radio, y él es quien mantiene todo el equipo vivo.",
+    bio: "Neurodivergente y apasionado de la animación tradicional, el cine retro, la serigrafía y los eventos de arte y cine en México, además de Espressif, MicroPython y los robots sumo. En su casa en San José Tenería nació la radio, y él es quien mantiene todo el equipo vivo.",
   },
   {
     id: "bry",
@@ -63,7 +63,7 @@ const HOSTS = [
     phrase: "Si tu rola no es real, se va a morir como mi primer cactus.",
     photo: "/hosts/bry-vertical.jpg",
     sketch: "/hosts/bry-boceto.jpg",
-    bio: "Ama los animales, tiene su propio jardín botánico en casa y se sabe la clasificación de plantas por familia, género y especie. Su flow urbano viene del graffiti: su tío hacía muralismo inspirándose en flores.",
+    bio: "Ama los animales, la biodiversidad mexicana y tiene su propio jardín botánico en casa, donde clasifica plantas por familia, género y especie. Su flow urbano viene del graffiti: su tío hacía muralismo inspirándose en flores, y además crea arte digital en Linux.",
   },
 ] as const;
 
@@ -96,7 +96,7 @@ export default function HistoriaPage() {
           análisis de red y ataque Hombre en el Medio (MITM).
         </p>
         <p>
-          Encabronado por la ThinkPad mojada, Xander agarró la planta de Bry y la aventó a la
+          Enojadísimo por la ThinkPad mojada, Xander agarró la planta de Bry y la aventó a la
           cadena de producción de Sari. Bry se agüitó machín porque esa planta era su proyecto de
           cómo el suelo afecta el crecimiento. En pleno silencio incómodo, Jai solo soltó:
         </p>
@@ -104,7 +104,7 @@ export default function HistoriaPage() {
           “Dato curioso: el sensor no detectó la línea porque la mesa era blanca.”
         </blockquote>
         <p>
-          Ahí se soltó la risa, limpiaron todo el desmadre juntos y se hicieron compas. Poco
+          Ahí se soltó la risa, limpiaron todo el relajo juntos y se hicieron grandes amigos. Poco
           después juntaron sus cosas y armaron <strong className="text-paper">La Freqüencia</strong>{" "}
           en casa de Jai, en <strong className="text-paper">San José Tenería</strong>.
         </p>

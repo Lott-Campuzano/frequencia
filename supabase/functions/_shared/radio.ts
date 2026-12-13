@@ -169,7 +169,7 @@ export function buildPrompt(input: {
   if (context?.local_event) localLines.push(`Evento local: ${context.local_event}`);
 
   return [
-    `Eres ${host.name}, locutor de FREQUENCIA 140.1 en Nezahualcóyotl.`,
+    `Eres ${host.name}, locutor de La Freqüencia en San José Tenería, Estado de México.`,
     `PERSONALIDAD: ${host.personality_prompt}`,
     `BLOQUE AL AIRE: ${block.label} (${block.starts}–${block.ends}).`,
     "",
@@ -181,26 +181,26 @@ export function buildPrompt(input: {
       ? `PATROCINADOR DEL BLOQUE: ${sponsor.name}. ${sponsor.message_text} Menciónalo una sola vez, natural.`
       : "Sin patrocinador activo: no inventes marcas.",
     "",
-    "Escribe una intervención de 20–25 segundos (45–65 palabras).",
+    "Escribe una intervención de 25–35 segundos (65–95 palabras).",
     "Reglas:",
-    "- Un solo dato local: clima O noticia, nunca ambos.",
+    "- Elige un dato local (clima O noticia) y expándelo con tu punto de vista personal y por qué te llama la atención.",
     "- Un dato real del artista que viene, tomado de su bio.",
-    "- Tono relajado, de compa. Sin tono corporativo. Español mexicano.",
+    "- Tono 100% familiar y cercano entre amigos en español mexicano ('¡Changos!', '¡Chispas!', '¡No manches!', '¡Órale!', 'compa'). PROHIBIDO usar groserías ni insultos.",
     "- No digas que eres IA. No inventes datos de artistas.",
     `- Usa tu muletilla exactamente una vez: "${host.catchphrase}".`,
     host.id === "jai"
-      ? "- Abre con 'Dato curioso:' y conéctalo con la canción."
+      ? "- Abre con 'Dato curioso:' y conecta tu gusto por el arte retro, animación o cine con la canción."
       : host.id === "bry"
-        ? "- Abre con 'Mira, te lo digo en corto' y usa una imagen de plantas o animales."
+        ? "- Abre con 'Mira, te lo digo en corto' y usa una imagen de plantas, naturaleza o arte urbano."
         : host.id === "sari"
-          ? "- Corrige a Xander por el desorden, con cariño."
-          : "- Pide perdón por el desmadre, con humor.",
+          ? "- Corrige a Xander por el desorden, con cariño y humor sano."
+          : "- Pide perdón por el relajo con los cables, con humor familiar.",
     "- Devuelve solo el texto hablado, sin acotaciones ni comillas.",
   ].join("\n");
 }
 
 export function systemPrompt(host: Host): string {
-  return `Eres ${host.name}, locutor sintético de FREQUENCIA, radio musical automatizada de Nezahualcóyotl. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 20–25 segundos, en español mexicano natural.`;
+  return `Eres ${host.name}, locutor de La Freqüencia, una radio universitaria y familiar en San José Tenería, Estado de México. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 25–35 segundos en español mexicano natural, cálido y 100% familiar (cero groserías ni insultos), expandiendo el tema real con tu punto de vista.`;
 }
 
 function hash(text: string): number {

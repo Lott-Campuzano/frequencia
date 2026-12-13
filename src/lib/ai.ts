@@ -32,7 +32,7 @@ const DEFAULT_OPENAI = "https://api.openai.com/v1";
 const DEMO_STING = "/audio/station-sting.wav";
 
 function cleanScript(raw: string): string {
-  return sanitizeSpokenText(raw, { allowAudioTags: modelSupportsAudioTags() }).slice(0, 700);
+  return sanitizeSpokenText(raw, { allowAudioTags: modelSupportsAudioTags() }).slice(0, 950);
 }
 
 async function callChat(
@@ -53,7 +53,7 @@ async function callChat(
       body: JSON.stringify({
         model,
         temperature: 0.9,
-        max_tokens: 260,
+        max_tokens: 360,
         messages: [
           { role: "system", content: system },
           { role: "user", content: prompt },
@@ -100,9 +100,9 @@ function demoScript({ host, context, previousSong, nextSong, sponsor, minuteSeed
 
   const variants: Record<Host["id"], string[]> = {
     xander: [
-      `Wey, neta, se me fue el pedo con el horario otra vez. ${localSentence} Pero ya vámonos: viene "${title}" de ${nextArtist?.name ?? "un compa"} desde ${city}. ${bio} Y no me regañes, Sari, ya sé.${sponsorLine}`,
-      `${localSentence} Mientras tanto te dejo "${title}", de ${nextArtist?.name ?? "un compa"} de ${city}. ${bio} Wey, neta, esta rola se merece que le subas.${sponsorLine}`,
-      `Ya llegó el bloque, perdón por el desmadre. ${localSentence} Ahora suena "${title}", de ${nextArtist?.name ?? "un compa"} en ${city}. ${bio} Wey, neta, ponte audífonos y no me hagas caso.${sponsorLine}`,
+      `¡Changos!, neta se me fue el avión con el horario otra vez por quedarme leyendo historias de desarrollo de videojuegos. ${localSentence} Pero ya vámonos: viene "${title}" de ${nextArtist?.name ?? "un compa"} desde ${city}. ${bio} Y no me regañes, Sari, ya sé.${sponsorLine}`,
+      `${localSentence} Mientras tanto te dejo "${title}", de ${nextArtist?.name ?? "un compa"} de ${city}. ${bio} ¡Órale!, esta rola se merece que le subas.${sponsorLine}`,
+      `Ya llegó el bloque, perdón por el relajo con los cables. ${localSentence} Ahora suena "${title}", de ${nextArtist?.name ?? "un compa"} en ${city}. ${bio} ¡Chispas!, ponte audífonos y disfruta.${sponsorLine}`,
     ],
     sari: [
       `A ver, escucha bien. ${localSentence} Ahora va "${title}", de ${nextArtist?.name ?? "un artista"} desde ${city}. ${bio} Y Xander, antes de tu bloque, recoge el desorden.${sponsorLine}`,

@@ -270,8 +270,8 @@ await test("dialogueLocutors prioriza Voice IDs reales de Supabase sobre placeho
         genre_focus: "EDM",
         personality_prompt: "x",
         elevenlabs_voice_id: "DztwMme0Y3ValLL6YsYN",
-        voice_settings: { stability: 0.3, style_exaggeration: 0.7 },
-        catchphrase: "wey",
+        voice_settings: { stability: 0.52, style_exaggeration: 0.14 },
+        catchphrase: "¡Órale!",
         block_hours: "20:00 - 00:00",
       },
       {
@@ -494,25 +494,36 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
   assert(modelSupportsAudioTags("eleven_v3"), "v3 sí soporta audio tags");
 
   const cleanedV2 = sanitizeSpokenText(
-    "[scoffs] Pfff, jajaja *cof* nmms [se ríe] qué buena rola, güey, mmmjum!",
+    "[scoffs] Pfff, jajaja *cof* nmms [se ríe] ese cabrón qué buena rola, güey, qué pendejo desmadre, mmmjum!",
     { allowAudioTags: false },
   );
-  assert(!/jajaja|pfff|cof|mmmjum|nmms|se ríe|\[scoffs\]/i.test(cleanedV2), `No limpió v2: ${cleanedV2}`);
   assert(
-    cleanedV2.includes("no mames") && cleanedV2.includes("güey") && cleanedV2.includes("Ash"),
-    `Texto v2 inesperado: ${cleanedV2}`,
+    !/jajaja|pfff|cof|mmmjum|nmms|no mames|güey|wey|cabr[oó]n|pendej|desmadre|se ríe|\[scoffs\]/i.test(
+      cleanedV2,
+    ),
+    `No limpió groserías o muletillas en v2: ${cleanedV2}`,
+  );
+  assert(
+    cleanedV2.includes("no manches") &&
+      cleanedV2.includes("compa") &&
+      cleanedV2.includes("despistado") &&
+      cleanedV2.includes("relajo") &&
+      cleanedV2.includes("Ash"),
+    `Texto familiar v2 inesperado: ${cleanedV2}`,
   );
 
   const cleanedV3 = sanitizeSpokenText(
-    "[scoffs] ¡Ora! [chuckles] Qué pendejo, güey [tag_inventado] jajaja",
+    "[scoffs] ¡Ora! [chuckles] Qué cabrona, güey [tag_inventado] jajaja",
     { allowAudioTags: true },
   );
   assert(
     cleanedV3.includes("[scoffs]") &&
       cleanedV3.includes("[chuckles]") &&
+      cleanedV3.includes("bárbara") &&
+      cleanedV3.includes("compa") &&
       !cleanedV3.includes("[tag_inventado]") &&
-      !/jajaja/i.test(cleanedV3),
-    `Texto v3 inesperado: ${cleanedV3}`,
+      !/jajaja|cabrona|güey/i.test(cleanedV3),
+    `Texto familiar v3 inesperado: ${cleanedV3}`,
   );
 
   const resolved = dialogueLocutors([
@@ -525,11 +536,11 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
       voice_settings: {
         stability: 0.55,
         similarity_boost: 0.8,
-        style_exaggeration: 0.18,
-        speed: 1.04,
+        style_exaggeration: 0.12,
+        speed: 1.0,
         use_speaker_boost: false,
       },
-      catchphrase: "wey",
+      catchphrase: "¡Órale!",
       block_hours: "20:00 - 00:00",
     },
   ]);
@@ -545,14 +556,14 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
     "Género de locutores incorrecto (Sari debe ser mujer, Xander/Jai/Bry hombres)",
   );
   assert(
-    xander?.speed === 1.04 &&
+    xander?.speed === 1.0 &&
       xander.similarityBoost === 0.8 &&
       xander.useSpeakerBoost === false &&
       xander.personality.includes("panel admin"),
     `dialogueLocutors no propagó voice_settings/personalidad: ${JSON.stringify(xander)}`,
   );
 
-  const { buildDialogueSystemPrompt, buildDialogueUserPrompt } = await import(
+  const { buildDialogueSystemPrompt, buildDialogueUserPrompt, demoDialogue } = await import(
     "../src/lib/dialogue-prompt.ts"
   );
   const sysV2 = buildDialogueSystemPrompt(false);
@@ -560,13 +571,14 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
   assert(
     sysV2.includes("GÉNERO GRAMATICAL") &&
       sysV2.includes("PROHIBIDO sonar a streamer") &&
-      sysV2.includes("pendeja") &&
-      sysV2.includes("cabrona") &&
+      sysV2.includes("¡Changos!") &&
+      sysV2.includes("EXPANDIR NOTICIAS") &&
+      sysV2.includes("punto de vista personal") &&
       sysV3.includes("[scoffs]") &&
       sysV3.includes("[chuckles]"),
-    "System prompts deben incluir reglas de género, modismos y soporte v3",
+    "System prompts deben incluir tono familiar, género, expansión de noticias y soporte v3",
   );
-  const samplePrompt = buildDialogueUserPrompt({
+  const samplePromptInput = {
     mode: "rutina_libre",
     locutors: [xander, sari],
     incoming: null,
@@ -616,15 +628,32 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
         genre_focus: "EDM",
         personality_prompt: "x",
         elevenlabs_voice_id: "v",
-        voice_settings: { stability: 0.5, style_exaggeration: 0.2 },
-        catchphrase: "wey",
+        voice_settings: { stability: 0.52, style_exaggeration: 0.14 },
+        catchphrase: "¡Órale!",
         block_hours: "20:00 - 00:00",
       },
     },
-  });
+  };
+  const samplePrompt = buildDialogueUserPrompt(samplePromptInput);
   assert(
-    samplePrompt.includes("Sari (MUJER — usar SIEMPRE femenino"),
-    "El prompt debe marcar a Sari en femenino explícitamente",
+    samplePrompt.includes("Sari (MUJER — usar SIEMPRE femenino") &&
+      samplePrompt.includes("CERO insultos"),
+    "El prompt debe marcar a Sari en femenino y exigir tono familiar sin insultos",
+  );
+  const demoOut = demoDialogue(samplePromptInput);
+  const demoJoined = demoOut.turnos.map((t) => t.texto_tts).join(" ");
+  assert(
+    !/güey|wey|cabr[oó]n|pendej|no mames|desmadre/i.test(demoJoined),
+    `El guion demo debe ser 100% familiar: ${demoJoined}`,
+  );
+  // Verifica además las nuevas búsquedas de eventos en México y guías de opinión por locutor.
+  assert(
+    hostTopics.HOST_PROFILES.jai.eventsAndDeepDiveQuery.includes("Pixelatl") &&
+      hostTopics.HOST_PROFILES.xander.interestsSummary.includes("Videojuegos") &&
+      hostTopics.HOST_PROFILES.xander.interestNewsQuery.includes("programación") &&
+      hostTopics.HOST_PROFILES.sari.passionAngle.includes("café mexicano") &&
+      hostTopics.HOST_PROFILES.bry.eventsAndDeepDiveQuery.includes("muralismo"),
+    "Los 4 locutores deben tener temas ampliados, eventos en México y passionAngle",
   );
 
   const receivedBodies = [];
@@ -646,11 +675,11 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
     const outV2 = await requestElevenLabsMp3({
       apiKey: "sk_test",
       voiceId: "DztwMme0Y3ValLL6YsYN",
-      text: "Qué buena rola acaba de sonar, güey.",
+      text: "¡Órale, qué buena rola acaba de sonar, compa!",
       stability: 0.55,
       similarityBoost: 0.8,
-      style: 0.18,
-      speed: 1.04,
+      style: 0.12,
+      speed: 1.0,
       useSpeakerBoost: false,
       previousText: "Oye, ¿qué sigue en la lista?",
       nextText: "Ahorita ponemos una de oyexino.",
@@ -660,11 +689,11 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
     const outV3 = await requestElevenLabsMp3({
       apiKey: "sk_test",
       voiceId: "DztwMme0Y3ValLL6YsYN",
-      text: "[scoffs] ¡Ora! Qué pendejo, güey.",
+      text: "[scoffs] ¡Ora! ¡Changos, qué despistado, compa!",
       stability: 0.58,
       similarityBoost: 0.78,
-      style: 0.2,
-      speed: 1.04,
+      style: 0.12,
+      speed: 1.0,
       useSpeakerBoost: true,
       previousText: "Oye, ¿qué sigue en la lista?",
       nextText: "Ahorita ponemos una de oyexino.",
@@ -674,7 +703,7 @@ await test("sanitizeSpokenText limpia risas robóticas, soporta audio tags en v3
     assert(outV2.bytes && outV3.bytes && receivedBodies.length === 2, "Debe recibir ambos payloads");
     const [b2, b3] = receivedBodies;
     assert(
-      b2.voice_settings.speed === 1.04 &&
+      b2.voice_settings.speed === 1.0 &&
         b2.voice_settings.similarity_boost === 0.8 &&
         b2.voice_settings.use_speaker_boost === false &&
         b2.previous_text.includes("qué sigue") &&
