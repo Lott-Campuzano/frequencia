@@ -26,7 +26,7 @@ export type LocutorIdentityProfile = {
   eventsAndDeepDiveQuery: string;
   hometownNewsQuery: string;
   subreddits: readonly string[];
-  fandomWikis: readonly { host: string; label: string }[];
+  fandomWikis: readonly { domain: string; label: string }[];
   enableJikanAnime?: boolean;
   enableINaturalistEdomex?: boolean;
   seeds: readonly {
