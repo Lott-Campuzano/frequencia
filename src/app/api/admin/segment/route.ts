@@ -1,6 +1,7 @@
-import { bad, guardAdmin, json } from "@/lib/api";
-import { generateSegment, MissingBioError } from "@/lib/segment";
-import { isHostId } from "@/lib/radio";
+import { bad, guardAdmin, json, readJson } from "@/lib/api";
+import { logAudit } from "@/lib/audit";
+import { segmentSchema, zodMessage } from "@/lib/schemas";
+import { generateSegment } from "@/lib/segment";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -9,17 +10,21 @@ export async function POST(request: Request) {
   const denied = await guardAdmin(request);
   if (denied) return denied;
 
-  const url = new URL(request.url);
-  const hostParam = url.searchParams.get("host") ?? "";
-  const hostId = isHostId(hostParam) ? hostParam : undefined;
+  let body: unknown = {};
+  try {
+    body = await readJson(request);
+  } catch {
+    body = {};
+  }
+
+  const parsed = segmentSchema.safeParse(body);
+  if (!parsed.success) return bad(zodMessage(parsed.error));
 
   try {
-    const segment = await generateSegment({ hostId });
-    return json(segment);
+    const result = await generateSegment(parsed.data);
+    await logAudit(request, "generate", "voice_segment", result.id, `${result.locutor} (${result.mode})`);
+    return json(result);
   } catch (error) {
-    if (error instanceof MissingBioError) {
-      return json({ error: error.message, code: "MISSING_BIO" }, 409);
-    }
-    return bad(error instanceof Error ? error.message : "No se pudo generar.", 500);
+    return bad(error instanceof Error ? error.message : "No se pudo generar el segmento.", 500);
   }
 }

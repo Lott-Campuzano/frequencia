@@ -1,28 +1,28 @@
 import type { MetadataRoute } from "next";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://java-radio.vercel.app";
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
   const now = new Date();
-  return [
-    { url: base, lastModified: now, changeFrequency: "hourly", priority: 1 },
-    { url: `${base}/artistas`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
-    { url: `${base}/historia`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${base}/participa`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/patrocinios`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/legal`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    {
-      url: `${base}/legal/aviso-de-privacidad`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    {
-      url: `${base}/legal/codigo-de-conducta`,
-      lastModified: now,
-      changeFrequency: "yearly",
-      priority: 0.3,
-    },
-    { url: `${base}/legal/reglamento`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/legal/arco`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+  const routes: Array<{ path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }> = [
+    { path: "/", priority: 1.0, changeFrequency: "daily" },
+    { path: "/historia", priority: 0.9, changeFrequency: "weekly" },
+    { path: "/anuncios", priority: 0.85, changeFrequency: "daily" },
+    { path: "/artistas", priority: 0.85, changeFrequency: "weekly" },
+    { path: "/rewind", priority: 0.8, changeFrequency: "weekly" },
+    { path: "/participa", priority: 0.75, changeFrequency: "monthly" },
+    { path: "/patrocinios", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/legal", priority: 0.4, changeFrequency: "yearly" },
+    { path: "/legal/aviso-de-privacidad", priority: 0.4, changeFrequency: "yearly" },
+    { path: "/legal/reglamento", priority: 0.35, changeFrequency: "yearly" },
+    { path: "/legal/codigo-de-conducta", priority: 0.35, changeFrequency: "yearly" },
+    { path: "/legal/arco", priority: 0.35, changeFrequency: "yearly" },
   ];
+
+  return routes.map((r) => ({
+    url: `${siteUrl}${r.path}`,
+    lastModified: now,
+    changeFrequency: r.changeFrequency,
+    priority: r.priority,
+  }));
 }

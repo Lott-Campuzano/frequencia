@@ -1,105 +1,103 @@
 "use client";
 
-import { useRadio } from "./player-provider";
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { TACTILE_SPRING, TactileSurface } from "@/design-system/primitives";
 import { CoverArt } from "./cover-art";
-import { MicIcon, PlayIcon } from "./icons";
+import { useRadio } from "./player-provider";
 
 function mmss(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  if (!Number.isFinite(seconds) || seconds <= 0) return "—:—";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function SongThumb({
+  src,
+  title,
+  artist,
+}: {
+  src: string | null | undefined;
+  title: string;
+  artist: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <CoverArt
+        name={`${title} ${artist}`}
+        title={`Miniatura de ${title}`}
+        className="h-11 w-11 shrink-0 rounded-lg border border-line"
+      />
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={`Carátula de ${title}`}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+      className="h-11 w-11 shrink-0 rounded-lg border border-line bg-surface-2 object-cover"
+    />
+  );
 }
 
 /**
- * Lista de canciones siguientes (columna izquierda debajo del reproductor).
- * El oyente puede hacer clic en cualquier canción para ponerla de inmediato.
+ * Cola de próximas canciones con miniaturas WebP 200x200 (`loading="lazy"`)
+ * y microinteracciones táctiles de Framer Motion.
  */
 export function UpcomingSongs() {
   const { items, index, status, playIndex } = useRadio();
 
-  const ordered = items.length
-    ? items.map((_, offset) => {
-        const at = (index + offset) % items.length;
-        return { item: items[at], at };
-      })
-    : [];
-
-  const songCount = items.filter((item) => item.type === "song").length;
+  const entries = items
+    .map((item, queueIndex) => ({ item, queueIndex }))
+    .filter((entry): entry is { item: Extract<(typeof items)[number], { type: "song" }>; queueIndex: number } =>
+      entry.item.type === "song",
+    )
+    .slice(0, 8);
 
   return (
-    <section aria-label="Canciones siguientes" className="panel flex flex-col overflow-hidden">
+    <TactileSurface className="flex flex-col overflow-hidden">
       <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
-        <h2 className="text-lg font-bold text-paper">Siguientes</h2>
-        <span className="text-xs text-muted">{songCount} canciones</span>
+        <div>
+          <h2 className="text-lg font-bold text-paper">Siguientes canciones</h2>
+          <p className="text-[11px] text-muted">Toca cualquiera para brincar al instante</p>
+        </div>
+        <span className="font-mono text-xs text-muted">{entries.length} en cola</span>
       </div>
 
       <ol className="divide-y divide-line">
-        {ordered.length === 0 ? (
-          <li className="px-4 py-8 text-sm text-muted">Cargando canciones…</li>
+        {entries.length === 0 ? (
+          <li className="px-4 py-6 text-sm text-muted">Cargando programación…</li>
         ) : (
-          ordered.slice(0, 10).map(({ item, at }) => {
-            const active = at === index;
-
-            if (item.type === "voice") {
-              return (
-                <li
-                  key={item.id}
-                  className={`flex items-center gap-3 px-4 py-2 text-xs ${
-                    active ? "bg-surface-2/80 text-acid" : "bg-surface-2/30 text-muted"
-                  }`}
-                >
-                  <MicIcon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    Intervención de {item.hostId.toUpperCase()}
-                  </span>
-                </li>
-              );
-            }
-
-            const { song } = item;
+          entries.map(({ item, queueIndex }) => {
+            const active = queueIndex === index;
+            const song = item.song;
+            const thumb = song.cover_200_url || song.cover_800_url || song.cover_url;
 
             return (
               <li key={item.id}>
-                <button
+                <motion.button
                   type="button"
-                  onClick={() => playIndex(at)}
-                  className={`group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                    active
-                      ? "bg-surface-2"
-                      : "hover:bg-surface-2/60"
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.99 }}
+                  transition={TACTILE_SPRING}
+                  onClick={() => playIndex(queueIndex)}
+                  className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                    active ? "bg-surface-2/90" : "hover:bg-surface-2/60"
                   }`}
                   aria-current={active ? "true" : undefined}
                 >
-                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md border border-line bg-surface-2">
-                    {song.cover_url ? (
-                      <img
-                        src={song.cover_url}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <CoverArt
-                        name={`${song.title} ${song.artist?.name ?? ""}`}
-                        className="h-full w-full"
-                      />
-                    )}
-                    <span
-                      className={`absolute inset-0 grid place-items-center bg-ink/70 text-paper transition-opacity ${
-                        active && status === "playing"
-                          ? "opacity-100"
-                          : "opacity-0 group-hover:opacity-100"
-                      }`}
-                      aria-hidden="true"
-                    >
-                      <PlayIcon className="h-3.5 w-3.5 text-signal" />
-                    </span>
-                  </div>
+                  <SongThumb
+                    src={thumb}
+                    title={song.title}
+                    artist={song.artist?.name ?? "Artista local"}
+                  />
 
                   <div className="min-w-0 flex-1">
-                    <p
-                      className={`truncate text-sm font-medium ${
-                        active ? "text-signal" : "text-paper"
-                      }`}
-                    >
+                    <p className={`truncate text-sm font-medium ${active ? "text-signal" : "text-paper"}`}>
                       {song.title}
                     </p>
                     <p className="truncate text-xs text-muted">
@@ -109,14 +107,18 @@ export function UpcomingSongs() {
                   </div>
 
                   <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
-                    {active && status === "playing" ? "Sonando" : mmss(song.duration_sec)}
+                    {active && status === "playing" ? (
+                      <span className="text-signal font-semibold">Sonando</span>
+                    ) : (
+                      mmss(song.duration_sec)
+                    )}
                   </span>
-                </button>
+                </motion.button>
               </li>
             );
           })
         )}
       </ol>
-    </section>
+    </TactileSurface>
   );
 }

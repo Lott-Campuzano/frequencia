@@ -1,37 +1,39 @@
-import { clientIp, json, tooMany } from "@/lib/api";
-import { rateLimit } from "@/lib/rate-limit";
-import { getLatestContext, listHosts, listSongs, listSponsors } from "@/lib/repo";
-import { activeSponsor, mexicoClock, mexicoDate, publicBlock, resolveBlock } from "@/lib/radio";
-import { dataMode } from "@/lib/supabase";
+import { bad, clientIp, json, tooMany } from "@/lib/api";
+import { activeSponsor, publicBlock, resolveBlock } from "@/lib/radio";
+import { RATE_LIMIT_POLICIES, rateLimit } from "@/lib/rate-limit";
+import { getEmergencyState, getLatestContext, listLocutores, listSongs, listSponsors } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const limit = rateLimit(`now:${clientIp(request)}`, 120, 60_000);
+  const limit = rateLimit(
+    `pub:now:${clientIp(request)}`,
+    RATE_LIMIT_POLICIES.publicRead.limit,
+    RATE_LIMIT_POLICIES.publicRead.windowMs,
+  );
   if (!limit.ok) return tooMany(limit.retryAfter);
 
-  const [hosts, songs, context, sponsors] = await Promise.all([
-    listHosts(),
-    listSongs(true),
-    getLatestContext(),
-    listSponsors(),
-  ]);
-
-  const block = resolveBlock(hosts);
-  const playable = songs.filter((s) => s.artist && s.artist.is_active);
-  const pick = playable.length
-    ? playable[Math.floor(Date.now() / 1000 / 90) % playable.length]
-    : null;
-
-  return json({
-    station: "La Frequencia",
-    city: "San José Tenería",
-    clock: mexicoClock(),
-    date: mexicoDate(),
-    block: publicBlock(block),
-    nowPlaying: pick,
-    sponsor: activeSponsor(sponsors, block),
-    context,
-    mode: dataMode(),
-  });
+  try {
+    const [locutores, songs, context, sponsors, emergency] = await Promise.all([
+      listLocutores(false),
+      listSongs(true),
+      getLatestContext(),
+      listSponsors(),
+      getEmergencyState(),
+    ]);
+    if (!locutores.length) return bad("No hay locutores activos.", 503);
+    const block = resolveBlock(locutores);
+    return json({
+      block: publicBlock(block),
+      song: songs[0] ?? null,
+      context,
+      sponsor: activeSponsor(sponsors, block),
+      emergency: {
+        maintenance_mode: emergency.maintenance_mode,
+        emergency_banner: emergency.emergency_banner,
+      },
+    });
+  } catch {
+    return bad("No se pudo consultar el bloque actual.", 500);
+  }
 }

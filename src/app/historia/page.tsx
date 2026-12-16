@@ -1,191 +1,209 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE } from "@/lib/site";
+import { LocutorSealBadge } from "@/design-system/primitives";
+import { listLocutores } from "@/lib/repo";
+import { HIDE_AUTHOR_IN_PROD_UI, SITE } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Nosotros",
   description:
-    "Cómo nació La Freqüencia en la Semana del Ingeniero del TESVG y las fichas de Alexander (Xander), Sarahí (Sari), Jairo (Jai) y Bryan (Bry).",
+    "Conoce la historia real detrás de La Freqüencia: cuatro amigos conectados por videollamada y audiollamada desde sus casas en el Estado de México compartiendo música independiente.",
 };
 
-const HOSTS = [
-  {
-    id: "xander",
-    fullName: "Alexander",
-    nickname: "Xander",
-    career: "Ingeniería en Sistemas",
-    hometown: "San José Chalmita, Zumpahuacán, Edomex",
-    hours: "20:00 – 00:00",
-    genres: "EDM · Electrónica · Glitch",
-    demo: "Script para análisis de red y ataque Hombre en el Medio (MITM)",
-    phrase: "¡Órale!, ya casi hackeo el WiFi... me falta ver un tutorial.",
-    photo: "/hosts/xander-vertical.jpg",
-    sketch: "/hosts/xander-boceto.jpg",
-    bio: "Se cree hacker, ama Linux y Kali (aunque todavía busca tutoriales), las historias detrás de videojuegos, películas, series y el mundo de la programación. En la radio es el alma del relajo: llega tarde y deja cables hechos bola, pero levanta la noche con EDM, electrónica y glitch.",
-  },
-  {
-    id: "sari",
-    fullName: "Sarahí",
-    nickname: "Sari",
-    career: "Ingeniería Industrial",
-    hometown: "Colonia Ixtapita, Ixtapan de la Sal, Edomex",
-    hours: "08:00 – 12:00",
-    genres: "Folk · Regional · Bedroom Pop",
-    demo: "Línea de producción simulada de café explicando KPI",
-    phrase: "A ver, si nos cooperamos de a 10 pesos, nos alcanza para café para todos.",
-    photo: "/hosts/sari-vertical.jpg",
-    sketch: "/hosts/sari-boceto.jpg",
-    bio: "Creció en familia humilde, por eso es la más altruista y cálida del grupo. Siempre trae café mexicano extra y le encanta platicar de café de especialidad, deportes de contacto, anime y arte expresionista. Pone orden y hace que la radio jale como línea de producción.",
-  },
-  {
-    id: "jai",
-    fullName: "Jairo",
-    nickname: "Jai",
-    career: "Ingeniería Electrónica",
-    hometown: "San José Tenería, Tenancingo de Degollado, Edomex",
-    hours: "16:00 – 20:00",
-    genres: "Rock · Metal · Retro",
-    demo: "Robot sumo con sensores y MicroPython",
-    phrase: "No es que no te quiera hablar, es que mi cerebro está compilando.",
-    photo: "/hosts/jai-vertical.jpg",
-    sketch: "/hosts/jai-boceto.jpg",
-    bio: "Neurodivergente y apasionado de la animación tradicional, el cine retro, la serigrafía y los eventos de arte y cine en México, además de Espressif, MicroPython y los robots sumo. En su casa en San José Tenería nació la radio, y él es quien mantiene todo el equipo vivo.",
-  },
-  {
-    id: "bry",
-    fullName: "Bryan",
-    nickname: "Bry",
-    career: "Ingeniería en Innovación Agrícola",
-    hometown: "Zacanguillo, Coatepec Harinas, Edomex",
-    hours: "12:00 – 16:00",
-    genres: "Pop · Urbano · Rap",
-    demo: "Cómo afecta el tipo de suelo al crecimiento de una planta",
-    phrase: "Si tu rola no es real, se va a morir como mi primer cactus.",
-    photo: "/hosts/bry-vertical.jpg",
-    sketch: "/hosts/bry-boceto.jpg",
-    bio: "Ama los animales, la biodiversidad mexicana y tiene su propio jardín botánico en casa, donde clasifica plantas por familia, género y especie. Su flow urbano viene del graffiti: su tío hacía muralismo inspirándose en flores, y además crea arte digital en Linux.",
-  },
-] as const;
+function verticalPortrait(id: string, photoUrl?: string | null, gallery?: string[]): string {
+  if (gallery && gallery.length > 0 && gallery[0]) return gallery[0];
+  if (photoUrl) return photoUrl;
+  return `/locutores/${id}-vertical.jpg`;
+}
 
-export default function HistoriaPage() {
+export default async function HistoriaPage() {
+  const locutores = await listLocutores(false);
+
   return (
-    <div className="shell space-y-8 py-6 sm:py-8">
-      <header className="border-b border-line pb-5">
-        <h1 className="text-3xl font-bold text-paper sm:text-4xl">Nosotros</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-paper-dim">
-          La Freqüencia es un proyecto de radio en línea hecho por{" "}
-          <strong className="text-paper">Lott Campuzano</strong>. Los personajes y la historia que
-          vas a leer aquí son ficticios y están ambientados en el{" "}
-          <strong className="text-paper">{SITE.school}</strong>.
+    <div className="shell space-y-10 py-6 sm:py-10">
+      <header className="space-y-4 border-b border-line pb-6">
+        <p className="font-mono text-xs uppercase tracking-widest text-signal">
+          Sin cabina física · En llamada desde casa
+        </p>
+        <h1 className="text-3xl font-bold text-paper sm:text-5xl">
+          Cuatro amigos, una llamada y música independiente
+        </h1>
+        <p className="max-w-3xl text-sm leading-relaxed text-paper-dim sm:text-base">
+          La Freqüencia no transmite desde una cabina profesional con vidrios blindados ni consolas
+          millonarias. Nació entre cuatro estudiantes de ingeniería del {SITE.school} que se
+          conectaban todas las noches por videollamada y audiollamada desde sus propias casas para
+          compartir canciones independientes, platicar de sus carreras y reírse de lo cotidiano.
         </p>
       </header>
 
-      <section className="panel space-y-3 p-5 text-sm leading-relaxed text-paper-dim sm:p-6" aria-labelledby="origen">
-        <h2 id="origen" className="text-xl font-bold text-paper">
-          Cómo empezó la historia
-        </h2>
-        <p>
-          Todo empezó en la <strong className="text-paper">Semana del Ingeniero</strong> en el{" "}
-          <strong className="text-paper">Tecnológico de Estudios Superiores de Villa Guerrero</strong>,
-          durante una visita guiada de chavos de prepa.
-        </p>
-        <p>
-          Jai dejó un robot sumo prendido y sin supervisión. El robot se siguió de largo y tiró el
-          café de la línea de producción simulada de Sari (donde ella andaba explicando KPI). El
-          café fue a caer directo encima de la ThinkPad de Xander justo cuando presumía su demo de
-          análisis de red y ataque Hombre en el Medio (MITM).
-        </p>
-        <p>
-          Enojadísimo por la ThinkPad mojada, Xander agarró la planta de Bry y la aventó a la
-          cadena de producción de Sari. Bry se agüitó machín porque esa planta era su proyecto de
-          cómo el suelo afecta el crecimiento. En pleno silencio incómodo, Jai solo soltó:
-        </p>
-        <blockquote className="border-l-2 border-signal pl-4 italic text-paper">
-          “Dato curioso: el sensor no detectó la línea porque la mesa era blanca.”
-        </blockquote>
-        <p>
-          Ahí se soltó la risa, limpiaron todo el relajo juntos y se hicieron grandes amigos. Poco
-          después juntaron sus cosas y armaron <strong className="text-paper">La Freqüencia</strong>{" "}
-          en casa de Jai, en <strong className="text-paper">San José Tenería</strong>.
-        </p>
-      </section>
+      <section aria-label="Historias de los locutores" className="space-y-8">
+        {locutores.map((loc) => {
+          const displayName =
+            loc.full_name && loc.full_name.toLowerCase() !== loc.name.toLowerCase()
+              ? `${loc.full_name} (${loc.name})`
+              : loc.name;
+          const mainPhoto = verticalPortrait(loc.id, loc.photo_url, loc.gallery_urls);
 
-      <section className="space-y-4" aria-labelledby="locutores-fichas">
-        <h2 id="locutores-fichas" className="text-2xl font-bold text-paper">
-          Los 4 locutores
-        </h2>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          {HOSTS.map((host) => (
-            <article key={host.id} className="panel flex flex-col overflow-hidden">
-              <div className="flex flex-1 flex-col sm:flex-row">
-                <div className="aspect-[9/16] w-full shrink-0 overflow-hidden border-b border-line bg-surface-2 sm:w-44 sm:border-b-0 sm:border-r">
-                  <img
-                    src={host.photo}
-                    alt={`Retrato vertical de ${host.fullName} (${host.nickname})`}
-                    className="h-full w-full object-cover object-top"
-                  />
-                </div>
-
-                <div className="flex flex-1 flex-col gap-2.5 p-4">
-                  <div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="text-xl font-bold text-paper">
-                        {host.fullName}{" "}
-                        <span className="text-base font-normal text-signal">({host.nickname})</span>
-                      </h3>
-                      <span className="font-mono text-[11px] text-muted">{host.hours}</span>
+          return (
+            <article
+              key={loc.id}
+              className="panel overflow-hidden"
+            >
+              <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-12">
+                <div className="space-y-3 md:col-span-4">
+                  <div className="relative overflow-hidden rounded-2xl border border-line bg-surface-2">
+                    <img
+                      src={mainPhoto}
+                      alt={`Fotografía de ${displayName}`}
+                      loading="lazy"
+                      className="aspect-[3/4] w-full object-cover object-top"
+                    />
+                    <div className="absolute bottom-3 left-3">
+                      <LocutorSealBadge
+                        symbol={loc.badge_symbol}
+                        color={loc.badge_color}
+                        name={loc.name}
+                        active
+                        isPermanent={loc.is_permanent}
+                      />
                     </div>
-                    <p className="mt-0.5 text-xs font-medium text-paper-dim">{host.career}</p>
-                    <p className="text-xs text-muted">{host.hometown}</p>
                   </div>
 
-                  <p className="text-xs font-medium text-signal">{host.genres}</p>
-                  <p className="text-xs leading-relaxed text-paper-dim">{host.bio}</p>
+                  {loc.gallery_urls && loc.gallery_urls.length > 1 ? (
+                    <div className="grid grid-cols-3 gap-2">
+                      {loc.gallery_urls.slice(0, 3).map((imgUrl, idx) => (
+                        <img
+                          key={`${loc.id}-gal-${idx}`}
+                          src={imgUrl}
+                          alt={`Momento de ${displayName} ${idx + 1}`}
+                          loading="lazy"
+                          className="aspect-square w-full rounded-lg border border-line object-cover object-top"
+                        />
+                      ))}
+                    </div>
+                  ) : null}
 
-                  <p className="text-xs text-muted">
-                    <span className="font-medium text-paper-dim">Proyecto:</span> {host.demo}.
-                  </p>
-
-                  <blockquote className="mt-auto border-t border-line pt-2.5 text-xs italic text-paper">
-                    “{host.phrase}”
+                  <blockquote className="rounded-xl border border-line bg-surface-2/70 p-3 text-xs italic leading-relaxed text-paper-dim">
+                    “{loc.catchphrase}”
                   </blockquote>
                 </div>
-              </div>
 
-              <details className="border-t border-line px-4 py-2.5 text-xs">
-                <summary className="cursor-pointer text-muted hover:text-paper">
-                  Ver boceto original de libreta ({host.nickname})
-                </summary>
-                <div className="mt-3 overflow-hidden rounded border border-line bg-surface">
-                  <img
-                    src={host.sketch}
-                    alt={`Boceto original a mano de ${host.fullName} (${host.nickname})`}
-                    className="mx-auto max-h-96 w-auto object-contain"
-                  />
+                <div className="space-y-5 md:col-span-8">
+                  <div className="border-b border-line pb-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-2xl font-bold text-paper sm:text-3xl">{displayName}</h2>
+                      <span className="pill font-mono text-[11px] text-muted">
+                        {loc.is_permanent ? "Residente" : "Invitado especial"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      {loc.career ? `${loc.career} · ` : ""}
+                      {loc.hometown || SITE.origin}
+                    </p>
+                    <p className="mt-1 font-mono text-xs text-signal">
+                      {loc.block_hours} · {loc.genre_focus}
+                    </p>
+                  </div>
+
+                  {loc.bio_long ? (
+                    <p className="text-sm leading-relaxed text-paper-dim">{loc.bio_long}</p>
+                  ) : loc.bio_short ? (
+                    <p className="text-sm leading-relaxed text-paper-dim">{loc.bio_short}</p>
+                  ) : null}
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {loc.story_origin ? (
+                      <div className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+                        <h3 className="text-sm font-bold text-paper">Dónde creció</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-paper-dim">
+                          {loc.story_origin}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {loc.story_turning_point ? (
+                      <div className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+                        <h3 className="text-sm font-bold text-paper">Qué marcó su vocación</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-paper-dim">
+                          {loc.story_turning_point}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {loc.story_radio_birth ? (
+                      <div className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+                        <h3 className="text-sm font-bold text-paper">Cómo nació la radio en llamada</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-paper-dim">
+                          {loc.story_radio_birth}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {loc.story_shared_memory ? (
+                      <div className="rounded-xl border border-line bg-surface-2/40 p-3.5">
+                        <h3 className="text-sm font-bold text-paper">Un recuerdo compartido</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-paper-dim">
+                          {loc.story_shared_memory}
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {loc.story_dreams ? (
+                    <div className="rounded-xl border border-line bg-surface-2/50 p-4">
+                      <h3 className="text-sm font-bold text-paper">Sueños y metas a futuro</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-paper-dim">
+                        {loc.story_dreams}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {loc.sketch_url ? (
+                    <details className="rounded-xl border border-line bg-surface-2/30 px-4 py-2.5 text-xs">
+                      <summary className="cursor-pointer font-mono uppercase tracking-wider text-muted hover:text-paper">
+                        Ver boceto original de libreta ({loc.name})
+                      </summary>
+                      <div className="mt-3">
+                        <img
+                          src={loc.sketch_url}
+                          alt={`Boceto original de ${displayName}`}
+                          loading="lazy"
+                          className="max-h-96 rounded-lg border border-line object-contain"
+                        />
+                      </div>
+                    </details>
+                  ) : null}
                 </div>
-              </details>
+              </div>
             </article>
-          ))}
-        </div>
+          );
+        })}
       </section>
 
-      <section className="panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="max-w-xl text-xs leading-relaxed text-paper-dim">
-          Código abierto bajo licencia MIT. Hecho por Lott Campuzano, con ayuda de Antigravity
-          (Gemini) y OpenCode con DeepSeek v4.0 free.
-        </p>
+      <section className="panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-mono text-xs uppercase tracking-wider text-signal">
+            Proyecto abierto · Licencia MIT
+          </p>
+          <p className="mt-1 max-w-xl text-sm text-paper-dim">
+            {HIDE_AUTHOR_IN_PROD_UI
+              ? "Todo el código, migraciones y arquitectura de La Freqüencia son abiertos para que la comunidad aprenda, proponga mejoras o monte su propia estación independiente."
+              : "Todo el código, migraciones y arquitectura de La Freqüencia son abiertos en GitHub para la comunidad."}
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/participa" className="btn btn-signal">
+          <Link href="/participa" className="fq-tactile-btn fq-tactile-btn-signal">
             Mandar música
           </Link>
           <a
             href={SITE.github}
             target="_blank"
             rel="noreferrer noopener"
-            className="btn"
+            className="fq-tactile-btn"
           >
-            GitHub
+            Ver en GitHub
           </a>
         </div>
       </section>

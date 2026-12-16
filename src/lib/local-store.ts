@@ -2,54 +2,75 @@
  * Almacén local en JSON (`.data/db.json`) para operar La Freqüencia sin Supabase.
  *
  * Por qué existe y cómo evita corrupción de datos:
- * - Permite que cualquier contribuidor clone el proyecto y pruebe toda la app (reproductor,
- *   catálogo, panel `/admin`, dedicatorias y solicitudes) sin crear cuentas ni bases externas.
- * - Serializa todas las escrituras mediante una cadena de promesas (`store.chain`) y guarda
- *   de forma atómica (`.tmp` + `rename`) para que dos peticiones simultáneas nunca trunquen
- *   ni corrompan `db.json`.
- * - Mantiene el estado en `globalThis.__frequenciaStore` para sobrevivir recargas en caliente
- *   de Next.js en desarrollo sin recargar el disco en cada petición.
- *
- * Cuándo se usa:
- * - Automáticamente desde `src/lib/repo.ts` cuando faltan `SUPABASE_URL` o `SUPABASE_SERVICE_ROLE_KEY`.
+ * - Permite que cualquier contribuidor levante toda la estación localmente (radio,
+ *   catálogo, panel `/admin`, Rewind por IP, anuncios, moderación y protocolos de
+ *   emergencia) sin crear cuentas ni bases externas.
+ * - Serializa escrituras mediante una cadena de promesas (`store.chain`) y guarda
+ *   de forma atómica (`.tmp` + `rename`) para prevenir truncamientos concurrentes.
  */
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type {
   AdminAudit,
+  Announcement,
   Artist,
   ArtistStat,
-  Host,
-  HostTopic,
+  EmergencyState,
   ListenerMessage,
   ListeningSession,
   LocalContext,
+  Locutor,
+  LocutorTopic,
+  MediaSecurityLog,
+  ModerationLog,
+  ModerationTerm,
   Song,
   Sponsor,
   Submission,
   VoiceSegment,
 } from "./types";
 import {
+  SEED_ANNOUNCEMENTS,
   SEED_ARTISTS,
   SEED_CONTEXT,
-  SEED_HOSTS,
+  SEED_EMERGENCY_STATE,
+  SEED_LOCUTORES,
+  SEED_MODERATION_TERMS,
   SEED_SONGS,
   SEED_SPONSORS,
 } from "./seed";
 
+export type LocalRewindEvent = {
+  id: string;
+  ip_hash: string;
+  locutor_id: string | null;
+  locutor_name: string | null;
+  genre: string | null;
+  section: string;
+  topic: string | null;
+  duration_sec: number;
+  created_at: string;
+};
+
 export type LocalDB = {
-  hosts: Host[];
+  locutores: Locutor[];
   artists: Artist[];
   songs: Song[];
   local_context: LocalContext[];
   sponsors: Sponsor[];
+  announcements: Announcement[];
+  moderation_terms: ModerationTerm[];
+  moderation_logs: ModerationLog[];
+  media_security_logs: MediaSecurityLog[];
+  rewind_events: LocalRewindEvent[];
+  emergency_state: EmergencyState;
   voice_segments: VoiceSegment[];
   listening_sessions: ListeningSession[];
   artist_stats: ArtistStat[];
   admin_audit: AdminAudit[];
   submissions: Submission[];
   messages: ListenerMessage[];
-  host_topics: HostTopic[];
+  locutor_topics: LocutorTopic[];
 };
 
 const DATA_DIR = path.join(process.cwd(), ".data");
@@ -57,18 +78,27 @@ const DATA_FILE = path.join(DATA_DIR, "db.json");
 
 function seedDB(): LocalDB {
   return {
-    hosts: SEED_HOSTS.map((h) => ({ ...h })),
-    artists: SEED_ARTISTS.map((a) => ({ ...a, created_at: a.created_at ?? new Date().toISOString() })),
+    locutores: SEED_LOCUTORES.map((l) => ({ ...l })),
+    artists: SEED_ARTISTS.map((a) => ({
+      ...a,
+      created_at: a.created_at ?? new Date().toISOString(),
+    })),
     songs: SEED_SONGS.map((s) => ({ ...s })),
     local_context: [{ ...SEED_CONTEXT, created_at: new Date().toISOString() }],
     sponsors: SEED_SPONSORS.map((s) => ({ ...s })),
+    announcements: SEED_ANNOUNCEMENTS.map((a) => ({ ...a })),
+    moderation_terms: SEED_MODERATION_TERMS.map((t) => ({ ...t })),
+    moderation_logs: [],
+    media_security_logs: [],
+    rewind_events: [],
+    emergency_state: { ...SEED_EMERGENCY_STATE },
     voice_segments: [],
     listening_sessions: [],
     artist_stats: [],
     admin_audit: [],
     submissions: [],
     messages: [],
-    host_topics: [],
+    locutor_topics: [],
   };
 }
 
@@ -89,7 +119,7 @@ async function load(): Promise<LocalDB> {
   store.loading = (async () => {
     try {
       const raw = await fs.readFile(DATA_FILE, "utf8");
-      const parsed = JSON.parse(raw) as LocalDB;
+      const parsed = JSON.parse(raw) as Partial<LocalDB>;
       store.db = normalize(parsed);
     } catch {
       const fresh = seedDB();
@@ -101,20 +131,28 @@ async function load(): Promise<LocalDB> {
   return store.loading;
 }
 
-function normalize(db: LocalDB): LocalDB {
+function normalize(db: Partial<LocalDB>): LocalDB {
   return {
-    hosts: db.hosts?.length ? db.hosts : SEED_HOSTS,
+    locutores: db.locutores?.length ? db.locutores : SEED_LOCUTORES.map((l) => ({ ...l })),
     artists: db.artists ?? [],
     songs: db.songs ?? [],
     local_context: db.local_context ?? [],
     sponsors: db.sponsors ?? [],
+    announcements: db.announcements?.length
+      ? db.announcements
+      : SEED_ANNOUNCEMENTS.map((a) => ({ ...a })),
+    moderation_terms: db.moderation_terms ?? [],
+    moderation_logs: db.moderation_logs ?? [],
+    media_security_logs: db.media_security_logs ?? [],
+    rewind_events: db.rewind_events ?? [],
+    emergency_state: db.emergency_state ?? { ...SEED_EMERGENCY_STATE },
     voice_segments: db.voice_segments ?? [],
     listening_sessions: db.listening_sessions ?? [],
     artist_stats: db.artist_stats ?? [],
     admin_audit: db.admin_audit ?? [],
     submissions: db.submissions ?? [],
     messages: db.messages ?? [],
-    host_topics: db.host_topics ?? [],
+    locutor_topics: db.locutor_topics ?? [],
   };
 }
 

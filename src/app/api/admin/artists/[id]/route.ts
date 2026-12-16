@@ -26,12 +26,23 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   return json(updated);
 }
 
+/**
+ * Eliminación en cascada: borra al artista, toda su discografía en base de datos
+ * y todos sus archivos multimedia asociados en Storage.
+ */
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
   const denied = await guardAdmin(request);
   if (denied) return denied;
   const { id } = await context.params;
   if (!id) return bad("Falta el id.");
-  await deleteArtist(id);
-  await logAudit(request, "delete", "artist", id);
-  return json({ ok: true });
+
+  const summary = await deleteArtist(id);
+  await logAudit(
+    request,
+    "delete_cascade",
+    "artist",
+    id,
+    `Canciones eliminadas: ${summary.deletedSongs}, archivos borrados: ${summary.deletedFiles}`,
+  );
+  return json({ ok: true, ...summary });
 }

@@ -2,7 +2,7 @@
  * Perfiles editoriales puros, consultas de noticias/eventos en México y rotación sin
  * repetir para los 4 locutores (`xander`, `sari`, `jai`, `bry`).
  *
- * Por qué está separado de `src/lib/host-topics.ts`:
+ * Por qué está separado de `src/lib/locutor-topics.ts`:
  * - Mantener los perfiles, semillas y la selección `selectLeastUsedTopic` sin red ni
  *   base de datos permite verificar en `scripts/unit-tests.mjs` que cada personaje
  *   conserva su identidad real, eventos culturales en México y su ángulo de opinión.
@@ -10,7 +10,7 @@
 import { randomUUID } from "node:crypto";
 import type { HostId, HostTopic } from "./types";
 
-export type HostIdentityProfile = {
+export type LocutorIdentityProfile = {
   id: HostId;
   hometown: string;
   municipality: string;
@@ -40,7 +40,7 @@ export type HostIdentityProfile = {
  * Perfiles completos de identidad de los 4 locutores, alineados al 100% con sus
  * historias del TESVG, sus bocetos de libreta y sus áreas de opinión cultural/técnica.
  */
-export const HOST_PROFILES: Record<HostId, HostIdentityProfile> = {
+export const LOCUTOR_PROFILES: Record<string, LocutorIdentityProfile> = {
   xander: {
     id: "xander",
     hometown: "San José Chalmita, Zumpahuacán, Estado de México",
@@ -60,8 +60,8 @@ export const HOST_PROFILES: Record<HostId, HostIdentityProfile> = {
     hometownNewsQuery: 'Zumpahuacán OR "Villa Guerrero" Estado de México',
     subreddits: ["linux", "programming", "gamedev", "cyberpunk"],
     fandomWikis: [
-      { host: "cyberpunk.fandom.com", label: "Cyberpunk Wiki (Fandom)" },
-      { host: "videojuegos.fandom.com", label: "Videojuegos Wiki (Fandom)" },
+      { domain: "cyberpunk.fandom.com", label: "Cyberpunk Wiki (Fandom)" },
+      { domain: "videojuegos.fandom.com", label: "Videojuegos Wiki (Fandom)" },
     ],
     seeds: [
       {
@@ -108,7 +108,7 @@ export const HOST_PROFILES: Record<HostId, HostIdentityProfile> = {
       '("feria del café" OR "café mexicano" OR "boxeo mexicano" OR "exposición de arte" OR "convención de anime") México',
     hometownNewsQuery: '"Ixtapan de la Sal" OR Tonatico Estado de México',
     subreddits: ["Coffee", "Boxing", "anime"],
-    fandomWikis: [{ host: "anime.fandom.com", label: "Anime Wiki (Fandom)" }],
+    fandomWikis: [{ domain: "anime.fandom.com", label: "Anime Wiki (Fandom)" }],
     enableJikanAnime: true,
     seeds: [
       {
@@ -125,9 +125,9 @@ export const HOST_PROFILES: Record<HostId, HostIdentityProfile> = {
       },
       {
         category: "daily_life",
-        title: "Cooperacha de café, KPI y orden en cabina",
+        title: "Cooperacha de café, KPI y orden en la llamada",
         summary:
-          "Sari estudia Ingeniería Industrial, siempre lleva café extra, organiza la cooperacha de diez pesos y lleva la cabina como línea de producción mientras le tira bromas sanas a Xander por llegar tarde.",
+          "Sari estudia Ingeniería Industrial, siempre lleva café extra, organiza la cooperacha de diez pesos y lleva la llamada como línea de producción mientras le tira bromas sanas a Xander por llegar tarde.",
       },
       {
         category: "daily_life",
@@ -156,16 +156,16 @@ export const HOST_PROFILES: Record<HostId, HostIdentityProfile> = {
     hometownNewsQuery: 'Tenancingo OR "Desierto del Carmen" Estado de México',
     subreddits: ["anime", "movies", "animation", "retrogaming"],
     fandomWikis: [
-      { host: "kaiju-no-8.fandom.com", label: "Kaiju No. 8 Wiki (Fandom)" },
-      { host: "videojuegos.fandom.com", label: "Videojuegos Wiki (Fandom)" },
+      { domain: "kaiju-no-8.fandom.com", label: "Kaiju No. 8 Wiki (Fandom)" },
+      { domain: "videojuegos.fandom.com", label: "Videojuegos Wiki (Fandom)" },
     ],
     enableJikanAnime: true,
     seeds: [
       {
         category: "hometown",
-        title: "Cabina casera en San José Tenería, Tenancingo",
+        title: "escritorio casero en San José Tenería, Tenancingo",
         summary:
-          "San José Tenería, en Tenancingo de Degollado, es tranquilo, cerca del Desierto del Carmen y famoso por el rebozo y el obispo; en casa de Jai armaron los cables y la cabina de La Freqüencia.",
+          "San José Tenería, en Tenancingo de Degollado, es tranquilo, cerca del Desierto del Carmen y famoso por el rebozo y el obispo; en casa de Jai armaron los cables y la la llamada de La Freqüencia.",
       },
       {
         category: "daily_life",
@@ -247,12 +247,13 @@ export function normalizeTitleKey(value: string): string {
     .slice(0, 220);
 }
 
-export function seedTopicsForHost(hostId: HostId): HostTopic[] {
-  const profile = HOST_PROFILES[hostId];
+export function seedTopicsForLocutor(locutorId: LocutorId): LocutorTopic[] {
+  const profile = LOCUTOR_PROFILES[locutorId];
+  if (!profile) return [];
   const now = new Date().toISOString();
   return profile.seeds.map((seed) => ({
     id: randomUUID(),
-    host_id: hostId,
+    locutor_id: locutorId,
     category: seed.category,
     source: `${seed.category}_profile`,
     title_key: normalizeTitleKey(seed.title),
@@ -269,8 +270,8 @@ export function seedTopicsForHost(hostId: HostId): HostTopic[] {
  * Selecciona el tema menos usado y más antiguo en rotación para un locutor,
  * evitando repetir el mismo tema dos veces seguidas.
  */
-export function selectLeastUsedTopic(topics: HostTopic[], hostId: HostId): HostTopic | null {
-  const pool = topics.filter((t) => t.host_id === hostId);
+export function selectLeastUsedTopic(topics: LocutorTopic[], locutorId: LocutorId): LocutorTopic | null {
+  const pool = topics.filter((t) => t.locutor_id === locutorId);
   if (!pool.length) return null;
 
   const sorted = [...pool].sort((a, b) => {
@@ -287,8 +288,9 @@ export function selectLeastUsedTopic(topics: HostTopic[], hostId: HostId): HostT
   return sorted[0] ?? null;
 }
 
-export function formatHostTopicForPrompt(topic: HostTopic | null, hostId: HostId): string {
-  const profile = HOST_PROFILES[hostId];
+export function formatLocutorTopicForPrompt(topic: LocutorTopic | null, locutorId: LocutorId): string {
+  const profile = LOCUTOR_PROFILES[locutorId];
+  if (!profile) return [];
   const baseOrigin = [
     `Tu lugar de origen real es ${profile.hometown} (estudias ${profile.career}).`,
     `Tus gustos e identidad: ${profile.interestsSummary}`,

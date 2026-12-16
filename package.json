@@ -1,6 +1,6 @@
 {
   "name": "frequencia",
-  "version": "2.4.2",
+  "version": "3.0.0",
   "private": true,
   "description": "La Freqüencia — radio musical en línea automatizada hecha por Lott Campuzano.",
   "author": "Lott Campuzano (https://github.com/Lott-Campuzano)",
@@ -16,10 +16,13 @@
     "reset:local": "node scripts/reset-local.mjs",
     "test:unit": "node scripts/unit-tests.mjs",
     "test:security": "node scripts/security-check.mjs",
+    "test:qa": "node scripts/qa-suite.mjs",
+    "test:benchmark": "node scripts/media-benchmark.mjs",
     "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",
+    "framer-motion": "12.23.24",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",

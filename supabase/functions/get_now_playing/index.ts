@@ -3,7 +3,7 @@
 // Por qué existe y cómo protege datos internos:
 // - Endpoint público de solo lectura para consultar bloque al aire, pista actual y contexto
 //   local directamente desde Supabase Edge.
-// - Selecciona explícitamente solo columnas públicas de `hosts` (nunca `personality_prompt`
+// - Selecciona explícitamente solo columnas públicas de `locutores` (nunca `personality_prompt`
 //   ni `elevenlabs_voice_id`) para mantener la misma frontera de privacidad que `/api/now-playing`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -26,10 +26,10 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const [{ data: hosts }, { data: songs }, { data: context }, { data: sponsors }] =
+  const [{ data: locutores }, { data: songs }, { data: context }, { data: sponsors }] =
     await Promise.all([
       supabase
-        .from("hosts")
+        .from("locutores")
         .select("id, name, genre_focus, catchphrase, block_hours, photo_url"),
       supabase
         .from("songs")
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     ]);
 
   const block = currentBlock();
-  const hostList = (hosts ?? []) as Array<{ id: string } & Record<string, unknown>>;
+  const hostList = (locutores ?? []) as Array<{ id: string } & Record<string, unknown>>;
   const playable = ((songs ?? []) as Record<string, unknown>[]).filter((song) => {
     const artist = song.artist as { is_active?: boolean } | null;
     return artist && artist.is_active !== false;
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     date: mexicoDate(),
     block: {
       ...block,
-      host: hostList.find((item) => item.id === block.hostId) ?? null,
+      locutor: hostList.find((item) => item.id === block.locutorId) ?? null,
     },
     nowPlaying: pick,
     sponsor: activeSponsor((sponsors ?? []) as Sponsor[], block),

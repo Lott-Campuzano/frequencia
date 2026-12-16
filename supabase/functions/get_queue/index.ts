@@ -3,7 +3,7 @@
 // Por qué existe y cómo protege datos internos:
 // - Devuelve una cola determinista de 3 bloques (9 canciones + 3 cortes de voz) que rota
 //   cada 10 minutos para que distintos oyentes sintonicen una programación coherente.
-// - Selecciona solo columnas públicas de `hosts` para nunca filtrar `personality_prompt`
+// - Selecciona solo columnas públicas de `locutores` para nunca filtrar `personality_prompt`
 //   ni `elevenlabs_voice_id` en respuestas públicas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -16,7 +16,7 @@ import {
   json,
   mexicoClock,
   mexicoHour,
-  type HostId,
+  type LocutorId,
   type LocalContext,
   type Song,
   type Sponsor,
@@ -31,10 +31,10 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const [{ data: hosts }, { data: songs }, { data: context }, { data: sponsors }] =
+  const [{ data: locutores }, { data: songs }, { data: context }, { data: sponsors }] =
     await Promise.all([
       supabase
-        .from("hosts")
+        .from("locutores")
         .select("id, name, genre_focus, catchphrase, block_hours, photo_url"),
       supabase
         .from("songs")
@@ -45,25 +45,25 @@ Deno.serve(async (req) => {
       supabase.from("sponsors").select("*").eq("is_active", true),
     ]);
 
-  const hostList = (hosts ?? []) as Array<{ id: HostId } & Record<string, unknown>>;
+  const hostList = (locutores ?? []) as Array<{ id: LocutorId } & Record<string, unknown>>;
   const url = new URL(req.url);
-  const requested = url.searchParams.get("host") as HostId | null;
-  const hostId =
-    requested && hostList.some((host) => host.id === requested)
+  const requested = url.searchParams.get("locutor") as LocutorId | null;
+  const locutorId =
+    requested && hostList.some((locutor) => locutor.id === requested)
       ? requested
       : hostIdForHour(mexicoHour());
 
   const base = currentBlock();
-  const block = requested ? blockForHost(hostId) : base;
-  const host = hostList.find((item) => item.id === hostId) ?? null;
+  const block = requested ? blockForHost(locutorId) : base;
+  const locutor = hostList.find((item) => item.id === locutorId) ?? null;
 
   const seed = Math.floor(Date.now() / (1000 * 60 * 10));
-  const items = buildQueue((songs ?? []) as Song[], hostId, seed, 3);
+  const items = buildQueue((songs ?? []) as Song[], locutorId, seed, 3);
 
   return json({
     station: "La Freqüencia",
     clock: mexicoClock(),
-    block: { ...block, host },
+    block: { ...block, locutor },
     sponsor: activeSponsor((sponsors ?? []) as Sponsor[], block),
     context: (context ?? null) as LocalContext | null,
     items,

@@ -1,109 +1,47 @@
+/**
+ * Perfiles dinámicos de locutores para diálogos y generación de voz (v3.0.0).
+ *
+ * Soporta tanto a los 4 locutores fundadores (Xander, Sari, Jai, Bry) como a
+ * cualquier locutor invitado (temporal o permanente) creado desde `/admin`.
+ */
 import type {
   DialogueLocutor,
   DialogueLocutorId,
-  Host,
-  HostId,
+  Locutor,
+  LocutorId,
 } from "./types";
 
-/**
- * Mapeo entre los 4 hosts de la estación (`xander`, `sari`, `jai`, `bry`) y sus
- * identidades de diálogo (`locutor_1`..`locutor_4`), incluyendo género gramatical,
- * personalidad efectiva y los 5 parámetros de ElevenLabs.
- *
- * Por qué tiene prioridad la base de datos sobre las variables de entorno:
- * - En despliegues previos, dejar un placeholder en `.env` (como `REEMPLAZAR_VOZ_*`)
- *   sobrescribía el Voice ID real editado desde `/admin`, y los diálogos ignoraban el
- *   `personality_prompt` y los controles de voz guardados en Supabase.
- * - Ahora `dialogueLocutors()` prioriza siempre el Voice ID válido y los `voice_settings`
- *   guardados en Supabase (`/admin → Locutores`); solo usa `VOICE_ID_LOCUTOR_1..4`
- *   como respaldo cuando la DB no tiene un Voice ID utilizable.
- *
- * Cuándo se usa:
- * - Antes de generar guiones o audio en `src/lib/dialogue.ts`, en `/api/dialogue`
- *   (para validar si las voces están listas antes de gastar tokens de OpenAI) y en `/admin`.
- */
-export const HOST_TO_LOCUTOR: Record<HostId, DialogueLocutorId> = {
+const CORE_DIALOGUE_MAP: Record<string, DialogueLocutorId> = {
   xander: "locutor_1",
   sari: "locutor_2",
   jai: "locutor_3",
   bry: "locutor_4",
 };
 
-export const LOCUTOR_TO_HOST: Record<DialogueLocutorId, HostId> = {
-  locutor_1: "xander",
-  locutor_2: "sari",
-  locutor_3: "jai",
-  locutor_4: "bry",
-};
-
-type LocutorProfile = {
-  name: string;
-  gender: "hombre" | "mujer";
-  hostId: HostId;
-  personality: string;
-};
-
-const PROFILES: Record<DialogueLocutorId, LocutorProfile> = {
-  locutor_1: {
-    name: "Xander",
-    gender: "hombre",
-    hostId: "xander",
-    personality:
-      "Ingeniería en Sistemas en el TESVG, de San José Chalmita. Relajado, despistado, llega tarde y deja cables hechos bola, pero es súper entusiasta. Ama Linux, el EDM, los videojuegos y las historias detrás de su desarrollo, las películas y series de ciencia ficción/cyberpunk, y las noticias de programación y software; comparte su punto de vista y por qué le fascinan esas historias con humor familiar.",
-  },
-  locutor_2: {
-    name: "Sari",
-    gender: "mujer",
-    hostId: "sari",
-    personality:
-      "Ingeniería Industrial en el TESVG, de Colonia Ixtapita. Cálida, directa, organizada y con humor familiar; siempre trae café mexicano extra y le tira bromas sanas a Xander cuando se distrae. Comparte su opinión apasionada sobre café de especialidad, deportes de contacto, anime, arte expresionista, estilo vintage y música folk/regional.",
-  },
-  locutor_3: {
-    name: "Jai",
-    gender: "hombre",
-    hostId: "jai",
-    personality:
-      "Ingeniería Electrónica en el TESVG, de San José Tenería. Tranquilo y apasionado del arte visual con enfoque retro: animación tradicional 2D y stop-motion, cine, ilustración, serigrafía, eventos de cine y animación en México, rock, audio y robots sumo. Comparte por qué le conmueven esas obras y remata con humor seco y amable.",
-  },
-  locutor_4: {
-    name: "Bry",
-    gender: "hombre",
-    hostId: "bry",
-    personality:
-      "Ingeniería en Innovación Agrícola en el TESVG, de Zacanguillo. Directo, honesto y tranquilo; fan del urbano, las plantas, la fauna mexicana, los jardines botánicos, el muralismo floral y el arte digital en Linux. Comparte su punto de vista conectando la naturaleza y el arte urbano con comparaciones ingeniosas y aptas para toda la familia.",
-  },
-};
-
-/**
- * Ajustes por defecto balanceados para que la voz suene natural y conversacional.
- * ElevenLabs recomienda mantener `speed` en 1.0 y `style` bajo (<= 0.20) para evitar
- * voces aceleradas, agudas o con artefactos sintéticos en `eleven_multilingual_v2`.
- */
-export const DIALOGUE_VOICE_SETTINGS = {
-  stability: 0.55,
-  similarityBoost: 0.75,
-  style: 0.12,
-  speed: 1.0,
-  useSpeakerBoost: true,
-} as const;
-
-const ENV_KEYS: Record<DialogueLocutorId, string> = {
+const CORE_ENV_KEYS: Record<string, string> = {
   locutor_1: "VOICE_ID_LOCUTOR_1",
   locutor_2: "VOICE_ID_LOCUTOR_2",
   locutor_3: "VOICE_ID_LOCUTOR_3",
   locutor_4: "VOICE_ID_LOCUTOR_4",
 };
 
-export function locutorForHost(hostId: HostId): DialogueLocutorId {
-  return HOST_TO_LOCUTOR[hostId];
+export const DIALOGUE_VOICE_SETTINGS = {
+  stability: 0.55,
+  similarity_boost: 0.75,
+  style_exaggeration: 0.12,
+  speed: 1.0,
+  use_speaker_boost: true,
+} as const;
+
+export function dialogueIdForLocutor(locutorId: LocutorId): DialogueLocutorId {
+  return CORE_DIALOGUE_MAP[locutorId] ?? locutorId;
 }
 
-export function isDialogueLocutorId(value: string): value is DialogueLocutorId {
-  return value in PROFILES;
-}
-
-function envVoiceId(id: DialogueLocutorId): string {
-  return (process.env[ENV_KEYS[id]] ?? "").trim();
+export function locutorIdFromDialogueId(dialogueId: DialogueLocutorId): LocutorId {
+  for (const [locutorId, dId] of Object.entries(CORE_DIALOGUE_MAP)) {
+    if (dId === dialogueId) return locutorId;
+  }
+  return dialogueId;
 }
 
 export function isUsableVoiceId(value: string | null | undefined): boolean {
@@ -112,60 +50,69 @@ export function isUsableVoiceId(value: string | null | undefined): boolean {
 }
 
 /**
- * Construye los perfiles con la voz y parámetros efectivos desde Supabase (/admin)
- * para que cualquier cambio en personalidad, stability, similarity, style, speed o
- * speaker boost surta efecto de inmediato también en los diálogos de dos locutores.
+ * Construye los perfiles listos para el guionista y ElevenLabs a partir de los
+ * locutores activos de la base de datos.
  */
-export function dialogueLocutors(hosts: Host[] = []): DialogueLocutor[] {
-  return (Object.keys(PROFILES) as DialogueLocutorId[]).map((id) => {
-    const profile = PROFILES[id];
-    const host = hosts.find((item) => item.id === profile.hostId);
-    const hostVoice = (host?.elevenlabs_voice_id ?? "").trim();
-    const envVoice = envVoiceId(id);
-    const voiceId = isUsableVoiceId(hostVoice)
-      ? hostVoice
+export function buildDialogueLocutors(locutores: Locutor[]): DialogueLocutor[] {
+  const active = locutores.filter((l) => l.is_active !== false);
+  const source = active.length ? active : locutores;
+
+  return source.map((locutor) => {
+    const dId = dialogueIdForLocutor(locutor.id);
+    const dbVoice = (locutor.elevenlabs_voice_id ?? "").trim();
+    const envKey = CORE_ENV_KEYS[dId];
+    const envVoice = envKey ? (process.env[envKey] ?? "").trim() : "";
+    const voiceId = isUsableVoiceId(dbVoice)
+      ? dbVoice
       : isUsableVoiceId(envVoice)
         ? envVoice
-        : hostVoice || envVoice;
-    const vs = host?.voice_settings;
+        : dbVoice || envVoice;
+
     return {
-      id,
-      name: profile.name,
-      gender: profile.gender,
+      id: dId,
+      locutorId: locutor.id,
+      name: locutor.name,
+      gender: locutor.gender ?? (locutor.id === "sari" ? "f" : "m"),
+      role: `${locutor.genre_focus} (${locutor.block_hours})`,
+      personality: locutor.personality_prompt.trim().slice(0, 440),
       voiceId,
-      stability: vs?.stability ?? DIALOGUE_VOICE_SETTINGS.stability,
-      similarityBoost: vs?.similarity_boost ?? DIALOGUE_VOICE_SETTINGS.similarityBoost,
-      style: vs?.style_exaggeration ?? DIALOGUE_VOICE_SETTINGS.style,
-      speed: vs?.speed ?? DIALOGUE_VOICE_SETTINGS.speed,
-      useSpeakerBoost: vs?.use_speaker_boost ?? DIALOGUE_VOICE_SETTINGS.useSpeakerBoost,
-      voiceConfigured: isUsableVoiceId(voiceId),
-      personality: host?.personality_prompt?.trim()
-        ? host.personality_prompt.trim().slice(0, 420)
-        : profile.personality,
+      voiceSettings: {
+        stability: locutor.voice_settings?.stability ?? DIALOGUE_VOICE_SETTINGS.stability,
+        style_exaggeration:
+          locutor.voice_settings?.style_exaggeration ?? DIALOGUE_VOICE_SETTINGS.style_exaggeration,
+        similarity_boost:
+          locutor.voice_settings?.similarity_boost ?? DIALOGUE_VOICE_SETTINGS.similarity_boost,
+        speed: locutor.voice_settings?.speed ?? DIALOGUE_VOICE_SETTINGS.speed,
+        use_speaker_boost:
+          locutor.voice_settings?.use_speaker_boost ?? DIALOGUE_VOICE_SETTINGS.use_speaker_boost,
+      },
     };
   });
 }
 
-export function locutorsFor(
+export function selectDialogueLocutors(
   ids: DialogueLocutorId[],
-  hosts: Host[] = [],
+  locutores: Locutor[],
 ): DialogueLocutor[] {
-  const all = dialogueLocutors(hosts);
+  const all = buildDialogueLocutors(locutores);
   return ids
-    .map((id) => all.find((locutor) => locutor.id === id))
-    .filter((locutor): locutor is DialogueLocutor => Boolean(locutor));
+    .map((id) => all.find((item) => item.id === id || item.locutorId === id))
+    .filter((item): item is DialogueLocutor => Boolean(item));
 }
 
 export type DialogueStatus = {
   openai: boolean;
   localLlm: boolean;
   elevenlabs: boolean;
-  locutors: DialogueLocutor[];
+  locutors: Array<DialogueLocutor & { voiceConfigured: boolean }>;
   missing: string[];
 };
 
-export function dialogueStatus(hosts: Host[] = []): DialogueStatus {
-  const locutors = dialogueLocutors(hosts);
+export function dialogueStatus(locutores: Locutor[] = []): DialogueStatus {
+  const built = buildDialogueLocutors(locutores).map((l) => ({
+    ...l,
+    voiceConfigured: isUsableVoiceId(l.voiceId),
+  }));
   const openai = Boolean(process.env.OPENAI_API_KEY?.trim());
   const localLlm = Boolean(process.env.LOCAL_LLM_URL?.trim());
   const elevenlabs = Boolean(process.env.ELEVENLABS_API_KEY?.trim());
@@ -173,8 +120,7 @@ export function dialogueStatus(hosts: Host[] = []): DialogueStatus {
 
   if (!openai && !localLlm) missing.push("OPENAI_API_KEY");
   if (!elevenlabs) missing.push("ELEVENLABS_API_KEY");
-  if (!locutors[0]?.voiceConfigured) missing.push("VOICE_ID_LOCUTOR_1");
-  if (!locutors[1]?.voiceConfigured) missing.push("VOICE_ID_LOCUTOR_2");
+  if (!built.some((l) => l.voiceConfigured)) missing.push("ELEVENLABS_VOICE_ID");
 
-  return { openai, localLlm, elevenlabs, locutors, missing };
+  return { openai, localLlm, elevenlabs, locutors: built, missing };
 }

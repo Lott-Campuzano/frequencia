@@ -2,10 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
+import { useThemeCustomizer } from "@/design-system/customizer";
+import { TACTILE_SPRING, TactileButton } from "@/design-system/primitives";
 import { ThemeToggle } from "./theme-toggle";
 
 const LINKS = [
   { href: "/", label: "Radio" },
+  { href: "/rewind", label: "Rewind" },
   { href: "/anuncios", label: "Anuncios" },
   { href: "/historia", label: "Nosotros" },
   { href: "/artistas", label: "Artistas" },
@@ -16,42 +20,72 @@ const LINKS = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const { setDrawerOpen } = useThemeCustomizer();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-ink/95 backdrop-blur">
-      <div className="shell flex h-14 items-center justify-between gap-4">
+    <header className="sticky top-0 z-50 border-b border-line bg-ink/85 backdrop-blur-md">
+      <div className="shell flex h-14 items-center justify-between gap-3">
         <Link
           href="/"
-          className="font-display text-xl font-bold tracking-tight text-paper"
+          className="group inline-flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-paper"
           aria-label="La Freqüencia, inicio"
         >
-          La Freqüencia
+          <motion.img
+            src="/favicon.svg"
+            alt=""
+            width={24}
+            height={24}
+            whileHover={{ rotate: 45, scale: 1.08 }}
+            transition={TACTILE_SPRING}
+            className="h-6 w-6 shrink-0"
+          />
+          <span>La Freqüencia</span>
         </Link>
 
-        <nav aria-label="Principal" className="hidden items-center gap-1 sm:flex">
+        <nav aria-label="Principal" className="hidden items-center gap-0.5 md:flex">
           {LINKS.map((link) => {
             const active = pathname === link.href;
             return (
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                  active
-                    ? "font-medium text-signal"
-                    : "text-muted hover:text-paper"
+                className={`relative rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
+                  active ? "font-semibold text-signal" : "text-muted hover:text-paper"
                 }`}
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
+                {active ? (
+                  <motion.span
+                    layoutId="fq-nav-indicator"
+                    transition={TACTILE_SPRING}
+                    className="absolute inset-x-2.5 -bottom-[11px] h-0.5 rounded-full bg-signal"
+                  />
+                ) : null}
               </Link>
             );
           })}
         </nav>
 
-        <ThemeToggle />
+        <div className="flex items-center gap-1.5">
+          <TactileButton
+            size="sm"
+            variant="default"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Abrir personalización de interfaz"
+            title="Personalizar estilo, colores, transparencia y tipografía"
+          >
+            <svg className="h-3.5 w-3.5 text-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9 2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9 2.12-2.12" />
+            </svg>
+            <span className="hidden sm:inline text-xs">Estilo</span>
+          </TactileButton>
+          <ThemeToggle />
+        </div>
       </div>
 
-      <nav aria-label="Principal móvil" className="border-t border-line sm:hidden">
+      <nav aria-label="Principal móvil" className="border-t border-line md:hidden">
         <div className="shell flex items-center gap-3 overflow-x-auto py-2 no-scrollbar">
           {LINKS.map((link) => {
             const active = pathname === link.href;

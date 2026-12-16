@@ -1,141 +1,159 @@
 /**
- * Caso de uso para generar un corte de voz individual de un locutor.
- *
- * Por qué existe `MissingBioError` (HTTP 409 `MISSING_BIO`):
- * - Una regla editorial central de La Freqüencia es jamás inventar datos de artistas
- *   independientes. Si el artista que viene no tiene `bio_short` escrita en la base,
- *   preferimos abortar el corte de voz y pasar directo a la música antes que dejar que
- *   el modelo alucine biografías o ciudades.
- *
- * Cómo funciona y cuándo se ejecuta:
- * - Lee hosts, canciones, último contexto local, patrocinador del bloque, un tema real
- *   de identidad (`getNextTopicForHost`) y la siguiente dedicatoria pendiente.
- * - Genera el guion (`generateScript`), sintetiza el MP3 (`synthesizeVoice`) y guarda
- *   el registro en `voice_segments`.
- * - La dedicatoria solo se marca como `read` cuando el guion se generó en modo `live`,
- *   evitando que un fallback demo consuma mensajes de oyentes sin leerlos al aire.
+ * Generación de intervención individual de locutor (v3.0.0) con resiliencia,
+ * kill switch de emergencia, tono familiar en llamada desde casa y efectos domésticos.
  */
 import { randomUUID } from "node:crypto";
+import { generateMonologueText } from "./ai";
+import { stitchMp3 } from "./audio-stitch";
+import { loadDomesticSfxMp3, pickDomesticSfxForBlock } from "./domestic-sfx";
+import { activeElevenLabsModel, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
+import { formatLocutorTopicForPrompt, getNextTopicForLocutor } from "./locutor-topics";
+import { isUsableVoiceId } from "./locutors";
 import {
-  getHost,
+  activeSponsor,
+  buildDemoMonologue,
+  buildMonologuePrompt,
+  locutorRotationSeed,
+  resolveBlock,
+  resolveBlockForLocutor,
+} from "./radio";
+import {
+  getEmergencyState,
   getLatestContext,
-  insertSegment,
-  listHosts,
+  listLocutores,
   listSongs,
   listSponsors,
   nextPendingMessage,
+  saveVoiceSegment,
   updateMessageStatus,
 } from "./repo";
-import { activeSponsor, buildQueue, resolveBlock, resolveBlockForHost, hostRotationSeed } from "./radio";
-import { formatHostTopicForPrompt, getNextTopicForHost } from "./host-topics";
-import { generateScript, synthesizeVoice } from "./ai";
-import type { HostId, SegmentResult, SongWithArtist } from "./types";
+import { storeVoiceAudioDetailed } from "./storage";
+import type { LocutorId, SegmentResult } from "./types";
 
-export class MissingBioError extends Error {
-  code = "MISSING_BIO";
-  constructor(public artistName: string) {
-    super(`Falta bio_short del artista "${artistName}". No se genera el segmento para no inventar datos.`);
-    this.name = "MissingBioError";
-  }
-}
-
-function pickFallbackSong(songs: SongWithArtist[], hostId: HostId, seed: number): SongWithArtist {
-  const usable = songs.filter((s) => s.artist && s.artist.bio_short);
-  const pool = usable.length ? usable : songs.filter((s) => s.artist);
-  return pool[Math.abs(seed) % pool.length];
-}
+const DEMO_STING = "/audio/radio-demo.wav";
 
 export async function generateSegment(options: {
-  hostId?: HostId;
+  locutorId?: LocutorId;
   nextSongId?: string;
   previousSongId?: string;
 }): Promise<SegmentResult> {
-  const [hosts, songs, context, sponsors, listenerMessage] = await Promise.all([
-    listHosts(),
+  const [emergency, locutores, songs, context, sponsors] = await Promise.all([
+    getEmergencyState(),
+    listLocutores(false),
     listSongs(true),
     getLatestContext(),
     listSponsors(),
-    nextPendingMessage(),
   ]);
 
-  if (!hosts.length) throw new Error("No hay hosts configurados.");
-  if (!songs.length) throw new Error("No hay canciones cargadas.");
+  if (!locutores.length) throw new Error("No hay locutores activos.");
+  if (!songs.length) throw new Error("No hay canciones disponibles.");
 
-  const block = resolveBlock(hosts);
-  const explicitHost = options.hostId ? await getHost(options.hostId) : null;
-  const host = explicitHost ?? block.host;
-  const blockForHost = explicitHost ? resolveBlockForHost(hosts, explicitHost.id) : block;
-  const sponsor = activeSponsor(sponsors, blockForHost);
+  const block = options.locutorId
+    ? resolveBlockForLocutor(locutores, options.locutorId)
+    : resolveBlock(locutores);
+  const locutor = block.locutor;
 
-  const seed = hostRotationSeed(host.id, options.nextSongId ?? "x");
-  const withArtist = songs.filter((s) => s.artist);
+  const seed = locutorRotationSeed(locutor.id, options.nextSongId ?? "seg");
   const nextSong =
-    withArtist.find((s) => s.id === options.nextSongId) ??
-    pickFallbackSong(withArtist, host.id, seed);
-  const previousSong =
-    withArtist.find((s) => s.id === options.previousSongId) ??
-    withArtist.find((s) => s.id !== nextSong.id && s.artist_id !== nextSong.artist_id) ??
-    withArtist.find((s) => s.id !== nextSong.id) ??
-    nextSong;
+    (options.nextSongId ? songs.find((s) => s.id === options.nextSongId) : undefined) ??
+    songs[seed % songs.length];
+  const previousSong = options.previousSongId
+    ? songs.find((s) => s.id === options.previousSongId) ?? null
+    : null;
 
-  if (!nextSong.artist?.bio_short?.trim()) {
-    throw new MissingBioError(nextSong.artist?.name ?? "desconocido");
+  const sponsor = activeSponsor(sponsors, block);
+  const ambientEffect = pickDomesticSfxForBlock("rutina_libre", seed);
+  const fallbackText = buildDemoMonologue(locutor, nextSong);
+
+  if (!emergency.voice_ai_enabled || emergency.maintenance_mode) {
+    return {
+      id: randomUUID(),
+      locutor: locutor.id,
+      locutorName: locutor.name,
+      text: fallbackText,
+      audioUrl: DEMO_STING,
+      mode: "demo",
+      sponsor: sponsor?.name ?? null,
+      ambientEffect,
+    };
   }
 
-  const hostTopic = await getNextTopicForHost(host.id).catch(() => null);
+  const [topic, listenerMessage] = await Promise.all([
+    getNextTopicForLocutor(locutor.id).catch(() => null),
+    nextPendingMessage().catch(() => null),
+  ]);
 
-  const input = {
-    host,
-    context,
-    previousSong,
+  const { system, user } = buildMonologuePrompt({
+    locutor,
     nextSong,
+    previousSong,
+    context,
     sponsor,
-    block: blockForHost,
-    minuteSeed: new Date().getMinutes(),
+    topicPrompt: formatLocutorTopicForPrompt(topic, locutor.id),
     listenerMessage: listenerMessage
       ? { name: listenerMessage.name, message: listenerMessage.message }
       : null,
-    hostTopicPrompt: formatHostTopicForPrompt(hostTopic, host.id),
-  };
+    ambientEffect,
+  });
 
-  const script = await generateScript(input);
-  if (!script.text) throw new Error("El generador de guion devolvió texto vacío.");
+  const script = await generateMonologueText(system, user, fallbackText);
+  const spoken = sanitizeSpokenText(script.text);
+  const elevenKey = (process.env.ELEVENLABS_API_KEY ?? "").trim();
 
-  const tts = await synthesizeVoice(script.text, host);
+  let audioUrl: string | null = DEMO_STING;
+  let mode: "live" | "demo" = "demo";
 
-  const segment = {
-    id: randomUUID(),
-    host_id: host.id,
-    text_generated: script.text,
-    audio_url: tts.audioUrl,
-    artist_id: nextSong.artist_id,
-    local_context_id: context?.id ?? null,
-    created_at: new Date().toISOString(),
-    mode: (script.mode === "live" && tts.mode === "live" ? "live" : "demo") as "live" | "demo",
-  };
+  if (elevenKey && isUsableVoiceId(locutor.elevenlabs_voice_id)) {
+    const tts = await requestElevenLabsMp3({
+      apiKey: elevenKey,
+      voiceId: locutor.elevenlabs_voice_id,
+      modelId: activeElevenLabsModel(),
+      text: spoken,
+      stability: locutor.voice_settings?.stability ?? 0.55,
+      similarityBoost: locutor.voice_settings?.similarity_boost ?? 0.75,
+      style: locutor.voice_settings?.style_exaggeration ?? 0.12,
+      speed: locutor.voice_settings?.speed ?? 1.0,
+      useSpeakerBoost: locutor.voice_settings?.use_speaker_boost ?? true,
+    });
 
-  await insertSegment(segment);
-
-  // El mensaje se marca leído solo si el guion lo pudo mencionar (modelo real),
-  // para que un fallback demo no se lo coma sin leerlo al aire.
-  if (listenerMessage && script.mode === "live") {
-    await updateMessageStatus(listenerMessage.id, "read").catch(() => undefined);
+    if (tts.ok) {
+      let finalBytes = tts.bytes;
+      const sfx = ambientEffect ? await loadDomesticSfxMp3(ambientEffect) : null;
+      if (sfx) {
+        const merged = stitchMp3([
+          { bytes: sfx, pauseMs: 0 },
+          { bytes: tts.bytes, pauseMs: 80 },
+        ]);
+        if (merged.byteLength > 0) finalBytes = merged;
+      }
+      const stored = await storeVoiceAudioDetailed(finalBytes);
+      if (stored.url) {
+        audioUrl = stored.url;
+        mode = "live";
+        if (listenerMessage) {
+          await updateMessageStatus(listenerMessage.id, "read").catch(() => undefined);
+        }
+      }
+    }
   }
 
-  return {
-    id: segment.id,
-    host: host.id,
-    hostName: host.name,
-    text: script.text,
-    audioUrl: segment.audio_url,
-    mode: segment.mode,
-    sponsor: sponsor?.name ?? null,
-    notice: tts.error ?? script.error ?? null,
-  };
-}
+  const saved = await saveVoiceSegment({
+    locutor_id: locutor.id,
+    text_generated: spoken,
+    audio_url: audioUrl,
+    artist_id: nextSong.artist_id,
+    local_context_id: context?.id ?? null,
+    mode,
+  }).catch(() => null);
 
-/** Cola de ejemplo para el panel de administración. */
-export async function previewQueue(hostId: HostId) {
-  const songs = await listSongs(true);
-  return buildQueue(songs, hostId, 1);
+  return {
+    id: saved?.id ?? randomUUID(),
+    locutor: locutor.id,
+    locutorName: locutor.name,
+    text: spoken,
+    audioUrl,
+    mode,
+    sponsor: sponsor?.name ?? null,
+    ambientEffect,
+  };
 }

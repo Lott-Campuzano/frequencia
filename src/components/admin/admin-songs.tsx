@@ -259,26 +259,63 @@ export function AdminSongs({
     try {
       let fileUrl = form.file_url.trim();
       let coverUrl = form.cover_url.trim();
+      let extraPipeline: Record<string, unknown> = {};
 
       if (file) {
         const body = new FormData();
         body.append("file", file);
-        const uploaded = await adminFetch<{ url: string }>("/api/admin/upload", {
+        const uploaded = await adminFetch<{
+          url: string;
+          opus128Url?: string | null;
+          opus96Url?: string | null;
+          hlsUrl?: string | null;
+          waveformUrl?: string | null;
+          masterPath?: string | null;
+          durationSec?: number;
+          originalBytes?: number;
+          servedBytes?: number;
+          sha256?: string;
+          transcoded?: boolean;
+        }>("/api/admin/upload", {
           method: "POST",
           body,
         });
         fileUrl = uploaded.url;
+        extraPipeline = {
+          ...extraPipeline,
+          opus_128_url: uploaded.opus128Url ?? null,
+          opus_96_url: uploaded.opus96Url ?? null,
+          hls_url: uploaded.hlsUrl ?? null,
+          waveform_url: uploaded.waveformUrl ?? null,
+          master_storage_path: uploaded.masterPath ?? null,
+          original_bytes: uploaded.originalBytes ?? null,
+          served_bytes: uploaded.servedBytes ?? null,
+          media_sha256: uploaded.sha256 ?? null,
+          transcode_status: uploaded.transcoded ? "ready" : "queued",
+        };
+        if (uploaded.durationSec && (!form.duration_sec || Number(form.duration_sec) < 1)) {
+          extraPipeline.duration_sec = uploaded.durationSec;
+        }
       }
 
       if (coverFile) {
         const imgBody = new FormData();
         imgBody.append("file", coverFile);
         imgBody.append("folder", "covers");
-        const uploadedImg = await adminFetch<{ url: string }>("/api/admin/upload-image", {
+        const uploadedImg = await adminFetch<{
+          url: string;
+          cover800Url?: string | null;
+          cover200Url?: string | null;
+        }>("/api/admin/upload-image", {
           method: "POST",
           body: imgBody,
         });
         coverUrl = uploadedImg.url;
+        extraPipeline = {
+          ...extraPipeline,
+          cover_800_url: uploadedImg.cover800Url ?? uploadedImg.url,
+          cover_200_url: uploadedImg.cover200Url ?? uploadedImg.url,
+        };
       }
 
       if (!fileUrl) throw new Error("Sube un archivo de audio o pega una URL.");
@@ -289,9 +326,15 @@ export function AdminSongs({
         title: form.title,
         genre: form.genre,
         // Si se deja vacío (0), el backend detecta la duración real automáticamente desde el enlace.
-        duration_sec: Number.isFinite(parsedDuration) && parsedDuration > 0 ? Math.round(parsedDuration) : 0,
+        duration_sec:
+          Number.isFinite(parsedDuration) && parsedDuration > 0
+            ? Math.round(parsedDuration)
+            : typeof extraPipeline.duration_sec === "number"
+              ? extraPipeline.duration_sec
+              : 0,
         file_url: fileUrl,
         cover_url: coverUrl || null,
+        ...extraPipeline,
       };
 
       if (editing) {
@@ -317,6 +360,44 @@ export function AdminSongs({
     }
   }
 
+  async function ingestExternalToOpus() {
+    const raw = form.file_url.trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+    setProbing(true);
+    setError(null);
+    setProbeInfo(null);
+    try {
+      const res = await adminFetch<{
+        ok: boolean;
+        opus128Url?: string;
+        durationSec?: number;
+        originalBytes?: number;
+        servedBytes?: number;
+      }>("/api/admin/ingest", {
+        method: "POST",
+        body: JSON.stringify({ url: raw, kind: "audio" }),
+      });
+      if (res.opus128Url) {
+        lastProbedUrlRef.current = res.opus128Url;
+        update("file_url", res.opus128Url);
+      }
+      if (res.durationSec) {
+        update("duration_sec", String(res.durationSec));
+      }
+      setProbeInfo({
+        ok: true,
+        text: `Ingesta OPUS/HLS lista (${Math.round((res.originalBytes ?? 0) / 1024)} KB -> ${Math.round((res.servedBytes ?? 0) / 1024)} KB).`,
+      });
+    } catch (err) {
+      setProbeInfo({
+        ok: false,
+        text: err instanceof Error ? err.message : "No se pudo procesar el enlace externo.",
+      });
+    } finally {
+      setProbing(false);
+    }
+  }
+
   async function remove(id: string) {
     setError(null);
     try {
@@ -334,7 +415,7 @@ export function AdminSongs({
     <div className="space-y-4">
       <AdminSection
         title={editing ? "Editar canción" : "Subir canción"}
-        description="Acepta archivos locales (MP3, WAV, M4A, OGG, FLAC, AAC) o enlaces públicos de Cloudflare R2, Google Drive, Dropbox, OneDrive, GitHub o cualquier URL directa."
+        description="Subida directa permitida únicamente en MP3, WAV, OGG o FLAC (máx. 200 MB, validado por Magic Bytes y transcodificado a OPUS/HLS) o enlaces públicos de Cloudflare R2, Google Drive, OneDrive, GitHub o URL directa de audio."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -392,8 +473,12 @@ export function AdminSongs({
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Field
-              label={editing ? "Reemplazar audio (opcional)" : "Archivo de audio"}
-              hint={editing ? "Si no eliges archivo, se conserva el audio actual." : undefined}
+              label={editing ? "Reemplazar audio (opcional)" : "Archivo de audio (.mp3, .wav, .ogg, .flac)"}
+              hint={
+                editing
+                  ? "Si no eliges archivo, se conserva el audio actual y solo se actualizan los metadatos."
+                  : "Otros formatos (.mp4, .webm, .exe, .zip) se rechazan automáticamente."
+              }
             >
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
                 <UploadIcon className="h-4 w-4 text-signal" />
@@ -401,7 +486,7 @@ export function AdminSongs({
                 <input
                   ref={fileRef}
                   type="file"
-                  accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac"
+                  accept=".mp3,.wav,.ogg,.flac,audio/mpeg,audio/wav,audio/ogg,audio/flac"
                   className="sr-only"
                   onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
                 />
@@ -410,14 +495,14 @@ export function AdminSongs({
 
             <Field
               label="O URL directa / compartida del audio"
-              hint="Cloudflare R2, Google Drive (público), Dropbox, OneDrive, GitHub o enlace directo."
+              hint="Cloudflare R2, Google Drive (público), OneDrive (público), GitHub (público) o enlace directo audio/*."
             >
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <input
-                  className="field flex-1"
+                  className="field min-w-[200px] flex-1"
                   value={form.file_url}
                   onChange={(e) => update("file_url", e.target.value)}
-                  placeholder="https://…r2.dev/rola.mp3 o enlace de Drive/Dropbox"
+                  placeholder="https://…r2.dev/rola.mp3 o enlace público de Drive/OneDrive/GitHub"
                   maxLength={1000}
                 />
                 <button
@@ -428,6 +513,15 @@ export function AdminSongs({
                   title="Normalizar enlace y detectar duración"
                 >
                   {probing ? "Leyendo…" : "Detectar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void ingestExternalToOpus()}
+                  disabled={probing || !/^https?:\/\//i.test(form.file_url.trim())}
+                  className="btn btn-ghost shrink-0 px-3 text-xs"
+                  title="Descargar en worker aislado, validar Magic Bytes y convertir a OPUS/HLS"
+                >
+                  OPUS/HLS
                 </button>
               </div>
               {probeInfo ? (
@@ -445,8 +539,8 @@ export function AdminSongs({
 
           <div className="grid gap-3 lg:grid-cols-2">
             <Field
-              label="Carátula opcional (JPG, PNG o WebP, máx. 5 MB)"
-              hint="Si queda vacío, el reproductor genera una carátula automática."
+              label="Carátula opcional (JPG, PNG o WebP, máx. 10 MB — SVG prohibido)"
+              hint="Se sanitiza sin EXIF y se convierte automáticamente a WebP 800×800 y 200×200."
             >
               <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
                 <UploadIcon className="h-4 w-4 text-acid" />
@@ -456,19 +550,19 @@ export function AdminSongs({
                 <input
                   ref={coverRef}
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   className="sr-only"
                   onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
                 />
               </label>
             </Field>
 
-            <Field label="O URL directa de carátula (opcional)">
+            <Field label="O URL directa de carátula (JPG/PNG/WebP — SVG bloqueado)">
               <input
                 className="field"
                 value={form.cover_url}
                 onChange={(e) => update("cover_url", e.target.value)}
-                placeholder="https://…/portada.jpg"
+                placeholder="https://…/portada.webp"
                 maxLength={1000}
               />
             </Field>

@@ -93,7 +93,7 @@ export function ListenerMessageForm() {
 
         <textarea
           id="listener-message"
-          aria-label="Mensaje para la cabina"
+          aria-label="Mensaje para los locutores en llamada"
           className="field min-h-20 resize-y"
           value={message}
           onChange={(event) => setMessage(event.target.value)}

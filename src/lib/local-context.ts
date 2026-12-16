@@ -14,8 +14,8 @@
  *   manualmente desde `/admin → Contexto local`.
  */
 import type { LocalContext } from "./types";
-import { getLatestContext, insertContext } from "./repo";
-import { refreshAllHostTopics } from "./host-topics";
+import { getLatestContext, saveLocalContext } from "./repo";
+import { refreshAllLocutorTopics } from "./locutor-topics";
 
 const DEFAULT_WEATHER =
   "https://api.open-meteo.com/v1/forecast?latitude=18.96&longitude=-99.59&current=temperature_2m,precipitation,weather_code&timezone=America%2FMexico_City";
@@ -134,7 +134,7 @@ export async function refreshLocalContext(): Promise<ContextRefreshResult> {
   const [weather, news] = await Promise.all([
     fetchWeather(),
     fetchNews(),
-    refreshAllHostTopics().catch(() => []),
+    refreshAllLocutorTopics().catch(() => []),
   ]);
   const weatherOk = Boolean(weather);
   const newsOk = Boolean(news);
@@ -151,20 +151,18 @@ export async function refreshLocalContext(): Promise<ContextRefreshResult> {
     };
   }
 
-  const ctx: LocalContext = {
-    id: 0,
-    created_at: new Date().toISOString(),
+  const ctx = {
     weather_temp: weather?.temp ?? latest?.weather_temp ?? null,
     weather_condition: weather?.condition ?? latest?.weather_condition ?? null,
     weather_tip: weather?.tip ?? latest?.weather_tip ?? null,
     local_news: news ?? latest?.local_news ?? null,
     local_event: latest?.local_event ?? null,
     city_focus: latest?.city_focus ?? "San José Tenería",
-    source: weatherOk && newsOk ? "open-meteo+rss" : "cache",
+    source: (weatherOk && newsOk ? "open-meteo+rss" : "cache") as LocalContext["source"],
   };
 
   try {
-    const stored = await insertContext(ctx);
+    const stored = await saveLocalContext(ctx);
     return {
       context: stored,
       reused: false,

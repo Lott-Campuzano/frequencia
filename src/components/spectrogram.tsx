@@ -3,20 +3,18 @@
 import { useEffect, useRef } from "react";
 import { useRadio } from "./player-provider";
 
-const BAR_COUNT = 28;
+const BAR_COUNT = 36;
 
 /**
- * Espectrograma en tiempo real conectado al `AnalyserNode` de Web Audio.
- *
- * Por qué usa `<canvas>` + `requestAnimationFrame` en vez de barras DOM en React:
- * - Actualizar 28 barras a 60 fps mediante estado React dispararía re-renders constantes
- *   en todo el reproductor; leer `getFrequencyData(bins)` directo en un bucle `rAF` mantiene
- *   el costo casi en cero y respeta `prefers-reduced-motion: reduce` (dibuja solo la línea
- *   base estática) y `devicePixelRatio` (topado a 2× para no saturar GPUs móviles).
- * - Cuando está en pausa muestra una línea base tranquila sin animación falsa.
+ * Espectrómetro híbrido de onda sinusoidal y FFT (v3.0.0):
+ * - Si la canción dispone de `waveform.json` precalculado (`waveformPeaks`), dibuja la
+ *   onda real completa instantáneamente sin descargar ni decodificar el audio en el cliente,
+ *   iluminando el avance real con el acento activo del tema.
+ * - Cuando está reproduciendo, combina los datos en vivo del `AnalyserNode` en `<canvas>`
+ *   con `requestAnimationFrame` respetando `prefers-reduced-motion`.
  */
 export function Spectrogram({ isVoice = false }: { isVoice?: boolean }) {
-  const { status, getFrequencyData } = useRadio();
+  const { status, getFrequencyData, waveformPeaks, progress } = useRadio();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -47,39 +45,44 @@ export function Spectrogram({ isVoice = false }: { isVoice?: boolean }) {
       ctx.clearRect(0, 0, width, height);
 
       const styles = getComputedStyle(document.documentElement);
-      const activeColor = styles.getPropertyValue(isVoice ? "--acid" : "--signal").trim() || "#d44d28";
+      const activeColor =
+        styles.getPropertyValue(isVoice ? "--acid" : "--signal").trim() || "#e85d04";
       const idleColor = styles.getPropertyValue("--line-strong").trim() || "#888";
 
       const hasAudio = !reducedMotion && status === "playing" && getFrequencyData(bins);
-      const gap = 3;
-      const barWidth = Math.max(3, (width - gap * (BAR_COUNT - 1)) / BAR_COUNT);
+      const gap = 2.5;
+      const barWidth = Math.max(2.5, (width - gap * (BAR_COUNT - 1)) / BAR_COUNT);
+      const ratioPlayed =
+        progress.duration > 0 ? Math.min(1, progress.current / progress.duration) : 0;
 
       for (let i = 0; i < BAR_COUNT; i += 1) {
-        let ratio = 0.08;
+        const precomputed =
+          waveformPeaks && waveformPeaks.length > 0
+            ? waveformPeaks[Math.floor((i / BAR_COUNT) * waveformPeaks.length)] ?? 0.2
+            : null;
+
+        let ratio = precomputed !== null ? Math.max(0.12, precomputed * 0.92) : 0.1;
         if (hasAudio) {
-          // Agrupa las frecuencias bajas/medias donde vive la mayor parte de la música.
           const binIndex = Math.min(bins.length - 1, Math.floor((i / BAR_COUNT) * 38));
           const energy = bins[binIndex] / 255;
-          ratio = Math.max(0.08, Math.min(1, energy * 1.15));
+          ratio =
+            precomputed !== null
+              ? Math.max(0.12, Math.min(1, precomputed * 0.55 + energy * 0.65))
+              : Math.max(0.08, Math.min(1, energy * 1.15));
         }
 
         peaks[i] = Math.max(ratio, peaks[i] - 0.025);
 
         const barH = Math.max(4, Math.round(ratio * (height - 6)));
         const x = i * (barWidth + gap);
-        const y = height - barH;
+        const y = (height - barH) / 2;
 
-        ctx.fillStyle = hasAudio ? activeColor : idleColor;
-        ctx.globalAlpha = hasAudio ? 0.9 : 0.45;
+        const isBeforeCursor = precomputed !== null && i / BAR_COUNT <= ratioPlayed;
+        ctx.fillStyle = hasAudio || isBeforeCursor ? activeColor : idleColor;
+        ctx.globalAlpha = hasAudio ? (isBeforeCursor ? 0.96 : 0.78) : isBeforeCursor ? 0.85 : 0.42;
         ctx.beginPath();
         ctx.roundRect(x, y, barWidth, barH, 2);
         ctx.fill();
-
-        if (hasAudio && peaks[i] > 0.14) {
-          const peakY = Math.max(2, height - Math.round(peaks[i] * (height - 6)) - 3);
-          ctx.globalAlpha = 0.45;
-          ctx.fillRect(x, peakY, barWidth, 2);
-        }
       }
 
       ctx.restore();
@@ -93,11 +96,11 @@ export function Spectrogram({ isVoice = false }: { isVoice?: boolean }) {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [status, getFrequencyData, isVoice]);
+  }, [status, getFrequencyData, isVoice, waveformPeaks, progress.current, progress.duration]);
 
   return (
     <div
-      className="rounded-lg border border-line bg-surface-2/60 px-2.5 py-2"
+      className="rounded-xl border border-line bg-surface-2/60 px-2.5 py-2"
       aria-hidden="true"
     >
       <canvas ref={canvasRef} className="block h-12 w-full" />
