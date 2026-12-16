@@ -86,7 +86,12 @@ jobs:
 
       - name: Benchmark real ffmpeg (WAV 80MB, PNG 5MB, GitHub, Google Drive <800ms)
         run: |
-          node scripts/media-benchmark.mjs
+          set -o pipefail
+          if ! node scripts/media-benchmark.mjs 2>&1 | tee /tmp/bench.log; then
+            ERR=$(tail -n 30 /tmp/bench.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-3500)
+            echo "::error title=BENCH_FAIL::${ERR}"
+            exit 1
+          fi
           if [ -f benchmark-results.json ]; then
             echo "::notice title=BENCHMARK_JSON::$(jq -c . benchmark-results.json)"
           fi

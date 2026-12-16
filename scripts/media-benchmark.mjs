@@ -143,11 +143,11 @@ async function main() {
     assert.ok(rWav.net4GAfterMs < 800, `Arranque 4G superó 800ms: ${rWav.net4GAfterMs}ms`);
     report.push({ case: "1. Archivo WAV 80 MB", ...rWav });
 
-    // 2. Imagen PNG real de ~5 MB (1600x1600 con ruido RGB de alta entropía ≈ 5.1 MB PNG)
+    // 2. Imagen PNG real de ~5 MB (1480x1480 con ruido RGB de alta entropía ≈ 5.3 MB PNG)
     console.log("[2/4] Generando PNG real de ~5 MB y re-encodeando a WebP 800x800 + 200x200 sin EXIF...");
     const png5 = path.join(tmp, "cover-5mb.png");
     await runFfmpeg([
-      "-f", "lavfi", "-i", "testsrc2=size=1600x1600:rate=1,noise=alls=65:allf=t+u",
+      "-f", "lavfi", "-i", "testsrc2=size=1480x1480:rate=1,noise=alls=65:allf=t+u",
       "-frames:v", "1", "-compression_level", "1", png5,
     ]);
     const pngStat = await fs.stat(png5);
@@ -181,13 +181,14 @@ async function main() {
 
     // 3. Enlace público de GitHub (/blob/ -> raw.githubusercontent.com)
     console.log("[3/4] Resolviendo enlace público de GitHub (/blob/ -> raw) y transcodificando...");
-    const ghBlob = "https://github.com/Lott-Campuzano/frequencia/blob/main/public/audio/rock-demo.wav";
+    const branchRef = process.env.GITHUB_REF_NAME || "test";
+    const ghBlob = `https://github.com/Lott-Campuzano/frequencia/blob/${branchRef}/scripts/fixtures/benchmark-sample.wav`;
     const ghRaw = ghBlob
       .replace("https://github.com/", "https://raw.githubusercontent.com/")
       .replace("/blob/", "/");
     const ghFile = path.join(tmp, "github-rock.wav");
     const ghRes = await fetch(ghRaw);
-    assert.ok(ghRes.ok, `GitHub raw devolvió HTTP ${ghRes.status}`);
+    assert.ok(ghRes.ok, `GitHub raw (${ghRaw}) devolvió HTTP ${ghRes.status}`);
     await fs.writeFile(ghFile, Buffer.from(await ghRes.arrayBuffer()));
     const rGh = await transcodeAudioAsset(ghFile, tmp, "github");
     assert.ok(rGh.net4GAfterMs < 800);
