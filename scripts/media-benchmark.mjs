@@ -131,15 +131,15 @@ async function main() {
   const report = [];
 
   try {
-    // 1. Archivo WAV real de ~80 MB (44.1 kHz, estéreo 16-bit PCM = 176,400 B/s -> 475s ≈ 83.8 MB -> 455s ≈ 80.2 MB)
+    // 1. Archivo WAV real de ~80 MB (44.1 kHz, estéreo 16-bit PCM = 176,400 B/s -> 476s ≈ 80.08 MiB)
     console.log("[1/4] Generando WAV real de 80 MB y transcodificando a OPUS 128k/96k + HLS...");
     const wav80 = path.join(tmp, "master-80mb.wav");
     await runFfmpeg([
-      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=455",
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=476",
       "-ac", "2", "-c:a", "pcm_s16le", wav80,
     ]);
     const rWav = await transcodeAudioAsset(wav80, tmp, "wav80");
-    assert.ok(rWav.originalBytes >= 79 * 1024 * 1024, "WAV debe ser ~80 MB");
+    assert.ok(rWav.originalBytes >= 80 * 1024 * 1024, `WAV debe ser >= 80 MiB, obtenido ${rWav.originalBytes}`);
     assert.ok(rWav.net4GAfterMs < 800, `Arranque 4G superó 800ms: ${rWav.net4GAfterMs}ms`);
     report.push({ case: "1. Archivo WAV 80 MB", ...rWav });
 
