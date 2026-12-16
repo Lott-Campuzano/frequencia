@@ -181,7 +181,7 @@ async function main() {
 
     // 3. Enlace público de GitHub (/blob/ -> raw.githubusercontent.com)
     console.log("[3/4] Resolviendo enlace público de GitHub (/blob/ -> raw) y transcodificando...");
-    const branchRef = process.env.GITHUB_REF_NAME || "test";
+    const branchRef = process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || "test";
     const ghBlob = `https://github.com/Lott-Campuzano/frequencia/blob/${branchRef}/scripts/fixtures/benchmark-sample.wav`;
     const ghRaw = ghBlob
       .replace("https://github.com/", "https://raw.githubusercontent.com/")
