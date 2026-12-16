@@ -363,7 +363,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
   const modelId = activeElevenLabsModel();
   const audioResults = await mapLimit(safeTurns, 2, async (turn, idx) => {
     const loc = byId.get(turn.locutor_id);
-    if (!loc) return { ok: false as const, error: "Locutor no encontrado." };
+    if (!loc) return { bytes: null, error: "Locutor no encontrado." };
     const prevTurn = idx > 0 ? safeTurns[idx - 1] : undefined;
     const nextTurn = idx + 1 < safeTurns.length ? safeTurns[idx + 1] : undefined;
     return requestElevenLabsMp3({
@@ -381,14 +381,14 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     });
   });
 
-  const failed = audioResults.find((r) => !r.ok);
-  if (failed && !failed.ok) {
+  const failed = audioResults.find((r) => !r.bytes);
+  if (failed) {
     return {
       ...base,
       mode: "demo",
       audioUrl: DEMO_STING,
       duration_sec: Math.round((text.length / 14) * 10) / 10,
-      notice: failed.error,
+      notice: failed.error ?? "No se pudo sintetizar un turno de ElevenLabs.",
     };
   }
 
@@ -398,7 +398,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
 
   safeTurns.forEach((turn, idx) => {
     const audio = audioResults[idx];
-    if (!audio || !audio.ok) return;
+    if (!audio || !audio.bytes) return;
     if (sfxBytes && idx === sfxInsertIndex) {
       clips.push({ bytes: sfxBytes, pauseMs: idx === 0 ? 0 : 90 });
     }

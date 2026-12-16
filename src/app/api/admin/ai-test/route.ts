@@ -61,8 +61,14 @@ export async function POST(request: Request) {
         speed: loc.voiceSettings.speed,
         useSpeakerBoost: loc.voiceSettings.use_speaker_boost,
       });
-      if (!tts.ok) {
-        return { locutorId: loc.locutorId, name: loc.name, ok: false, detail: tts.error, audioUrl: null };
+      if (!tts.bytes) {
+        return {
+          locutorId: loc.locutorId,
+          name: loc.name,
+          ok: false,
+          detail: tts.error ?? "Sin audio de ElevenLabs.",
+          audioUrl: null,
+        };
       }
       const stored = await storeVoiceAudioDetailed(tts.bytes);
       return {

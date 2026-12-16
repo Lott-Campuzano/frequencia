@@ -8,10 +8,10 @@
  *   conserva su identidad real, eventos culturales en México y su ángulo de opinión.
  */
 import { randomUUID } from "node:crypto";
-import type { HostId, HostTopic } from "./types";
+import type { LocutorId, LocutorTopic } from "./types";
 
 export type LocutorIdentityProfile = {
-  id: HostId;
+  id: LocutorId;
   hometown: string;
   municipality: string;
   career: string;
@@ -290,7 +290,7 @@ export function selectLeastUsedTopic(topics: LocutorTopic[], locutorId: LocutorI
 
 export function formatLocutorTopicForPrompt(topic: LocutorTopic | null, locutorId: LocutorId): string {
   const profile = LOCUTOR_PROFILES[locutorId];
-  if (!profile) return [];
+  if (!profile) return "";
   const baseOrigin = [
     `Tu lugar de origen real es ${profile.hometown} (estudias ${profile.career}).`,
     `Tus gustos e identidad: ${profile.interestsSummary}`,

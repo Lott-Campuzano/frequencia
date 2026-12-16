@@ -116,7 +116,7 @@ export async function generateSegment(options: {
       useSpeakerBoost: locutor.voice_settings?.use_speaker_boost ?? true,
     });
 
-    if (tts.ok) {
+    if (tts.bytes) {
       let finalBytes = tts.bytes;
       const sfx = ambientEffect ? await loadDomesticSfxMp3(ambientEffect) : null;
       if (sfx) {

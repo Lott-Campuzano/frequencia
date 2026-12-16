@@ -79,7 +79,11 @@ jobs:
         run: node scripts/qa-suite.mjs
 
       - name: Benchmark real ffmpeg (WAV 80MB, PNG 5MB, GitHub, Google Drive <800ms)
-        run: node scripts/media-benchmark.mjs
+        run: |
+          node scripts/media-benchmark.mjs
+          if [ -f benchmark-results.json ]; then
+            echo "::notice title=BENCHMARK_JSON::$(jq -c . benchmark-results.json)"
+          fi
 
       - name: Guardar reporte de benchmark como artefacto
         uses: actions/upload-artifact@v4

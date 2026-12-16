@@ -2,7 +2,7 @@ import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
 import { sameOrigin } from "@/lib/auth";
 import { probeRemoteAudio } from "@/lib/audio-meta";
 import { rateLimit } from "@/lib/rate-limit";
-import { getSongById, updateSong } from "@/lib/repo";
+import { getSong, updateSong } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
   const songId = typeof body?.songId === "string" ? body.songId.trim() : "";
   if (!UUID_RE.test(songId)) return bad("songId inválido.");
 
-  const song = await getSongById(songId);
+  const song = await getSong(songId);
   if (!song || !song.file_url) return bad("Canción no encontrada.", 404);
 
   if (!/^https?:\/\//i.test(song.file_url)) {

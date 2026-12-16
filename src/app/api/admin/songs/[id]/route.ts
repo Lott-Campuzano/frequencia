@@ -1,7 +1,7 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { normalizeExternalAudioUrl, probeRemoteAudio } from "@/lib/audio-meta";
-import { getSongById, deleteSong, updateSong } from "@/lib/repo";
+import { getSong, deleteSong, updateSong } from "@/lib/repo";
 import { songPatchSchema, zodMessage } from "@/lib/schemas";
 import { deleteStorageMediaUrls } from "@/lib/storage";
 
@@ -50,7 +50,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   if (denied) return denied;
   const { id } = await context.params;
   if (!id) return bad("Falta el id.");
-  const existing = await getSongById(id);
+  const existing = await getSong(id);
   await deleteSong(id);
   if (existing) {
     await deleteStorageMediaUrls([
