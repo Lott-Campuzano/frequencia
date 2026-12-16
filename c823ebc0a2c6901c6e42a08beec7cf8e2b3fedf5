@@ -1,0 +1,19 @@
+La Freqüencia v3.0.0 (Reno Ichikawa) — Notas técnicas para la comunidad Open Source
+
+Por qué este salto mayor a v3.0.0:
+- Se rediseñó la arquitectura de seguridad, ingesta multimedia, personalización visual, panel de administración y compuerta de calidad bajo estándares ISO/IEC 25010 & 27001, descartando la v2.5.0.
+
+Qué se cambió, cómo y cuándo actúa:
+1. Seguridad y bloqueo por IP (src/lib/rate-limit.ts, src/lib/auth.ts, SECURITY.md):
+   - Se añadió sanitización integral contra XSS, path traversal, BiDi y phishing (src/lib/sanitize.ts) y RLS fail-closed en todas las tablas privadas (0008_v3_locutores_security_rewind.sql).
+   - Login /admin: 5 intentos fallidos en 15 minutos disparan un bloqueo temporal de 15 minutos por IP (persistido en ip_rate_limits + caché acotada en memoria). Ingesta multimedia: 1 archivo por minuto por IP.
+2. Pipeline ultrarrápido <800 ms y Anti-Malware (src/lib/media-security.ts, src/lib/media-pipeline.ts):
+   - Para no servir jamás archivos originales al reproductor, cada audio (.mp3/.wav/.ogg/.flac, máx. 200 MB) y portada (.jpg/.jpeg/.png/.webp, máx. 10 MB; .svg prohibido en subidas) pasa por validación de Magic Bytes, bloqueo de dobles extensiones, protección Anti-SSRF, cuarentena (/uploads/quarantine/) y transcodificación ffmpeg (OPUS 128k VBR, OPUS 96k, HLS 2s/6s chunks, -14 LUFS, waveform.json y WebP 800/200 sin EXIF).
+   - Benchmark real medido en la rama test: WAV 80.08 MB -> 7.93 MB (-90.1 %, inicio 4G: 64,061 ms -> 92 ms); PNG 5.04 MB -> 141.2 KB (-97.3 %, 4,032 ms -> 155 ms); GitHub blob->raw (83 ms); Google Drive público (92 ms).
+3. Identidad Locutor/Locutores, Nosotros, Rewind y continuidad móvil:
+   - Terminología unificada 100 % a Locutor/Locutores, concepto real de 4 amigos en llamada desde casa con efectos ambientales (src/lib/domestic-sfx.ts), favicon oficial gemini.svg.svg, nueva tarjeta social og-image.png, historias profundas en /historia, Rewind sin cuentas por hash HMAC-SHA256 de IP (/rewind), continuidad con pantalla bloqueada (Media Session API) y mini-reproductor flotante personalizable vía Document Picture-in-Picture en navegadores compatibles.
+4. UI personalizable y Panel Admin integral:
+   - Tailwind CSS + Framer Motion con 6 presets reactivos Claro/Oscuro, controles granulares, Google Fonts sobre Times New Roman + Inter (cero Helvetica) y nuevo distintivo LocutorSealBadge.
+   - Panel /admin con locutores dinámicos (temporales/permanentes), edición de canciones + eliminación en cascada por artista, gestor de anuncios, bot de moderación con términos administrables en vivo y panel de Emergencia con kill switches.
+5. Compuerta en rama test y ecosistema modular:
+   - 13 dominios ISO/IEC 25010 & 27001, 0 CVE críticos/altos y extracción de dos repositorios independientes reutilizables: frequencia-design-system y frequencia-security-qa.
