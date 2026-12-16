@@ -91,8 +91,13 @@ La Freqüencia v3.0.0 implementa una arquitectura de ingesta, sanitización bina
 
 ## 4. Resultados medidos del Benchmark (`scripts/media-benchmark.mjs`)
 
-> *Nota: esta tabla se rellena automáticamente con las mediciones reales ejecutadas en la compuerta CI de la rama `test` (`ffmpeg` real sobre WAV 80 MB, PNG 5 MB, enlace público de GitHub y enlace público de Google Drive).*
+> Medición real ejecutada en la compuerta CI de la rama `test` (Run [`#49894886052`](https://github.com/Lott-Campuzano/frequencia/actions/runs/49894886052), 2026-12-16, Ubuntu + `ffmpeg` real + servidor HTTP Range `206`).
 
 <!-- BENCHMARK_TABLE_START -->
-*Pendiente de ejecución en la compuerta CI de la rama `test`.*
+| Caso de prueba | Peso original | Peso servido (OPUS 128k / WebP 800) | Reducción | Primer chunk (`2 s` / WebP) | Inicio antes (4G 10 Mbps) | Inicio después (`<800 ms`) | Inicio local (antes → después) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **1. Archivo WAV 80 MB** | 80.08 MB (`83,966,478 B`) | 7.93 MB (`8,320,006 B`) | **-90.1 %** | 34.7 KB | 64,061 ms | **92 ms** | 359 ms → **9 ms** |
+| **2. Imagen PNG 5 MB** | 5.04 MB (`5,284,687 B`) | 141.2 KB (`144,618 B`) | **-97.3 %** | 141.2 KB | 4,032 ms | **155 ms** | 21 ms → **3 ms** |
+| **3. Enlace público GitHub (`blob -> raw`)** | 750.0 KB (`768,044 B`) | 599.2 KB (`613,578 B`) | **-20.1 %** | 22.9 KB | 586 ms | **83 ms** | 6 ms → **2 ms** |
+| **4. Enlace público Google Drive** | 11.78 MB (`12,348,078 B`) | 1.16 MB (`1,211,925 B`) | **-90.2 %** | 34.7 KB | 9,421 ms | **92 ms** | 43 ms → **8 ms** |
 <!-- BENCHMARK_TABLE_END -->

@@ -65,7 +65,12 @@ Para que la comunidad pueda reciclar la ingeniería de **La Freqüencia** en otr
 ## Resultados del Benchmark de Audio y Portadas (`<800 ms`)
 
 <!-- BENCHMARK_TABLE_START -->
-*Se actualiza automáticamente con los resultados medidos en la compuerta CI de la rama `test`.*
+| Caso de prueba | Peso original | Peso servido (OPUS 128k / WebP 800) | Reducción | Primer chunk (`2 s` / WebP) | Inicio antes (4G 10 Mbps) | Inicio después (`<800 ms`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **1. Archivo WAV 80 MB** | 80.08 MB | 7.93 MB | **-90.1 %** | 34.7 KB | 64,061 ms | **92 ms** |
+| **2. Imagen PNG 5 MB** | 5.04 MB | 141.2 KB | **-97.3 %** | 141.2 KB | 4,032 ms | **155 ms** |
+| **3. Enlace público GitHub (`blob -> raw`)** | 750.0 KB | 599.2 KB | **-20.1 %** | 22.9 KB | 586 ms | **83 ms** |
+| **4. Enlace público Google Drive** | 11.78 MB | 1.16 MB | **-90.2 %** | 34.7 KB | 9,421 ms | **92 ms** |
 <!-- BENCHMARK_TABLE_END -->
 
 Arquitectura detallada del pipeline y reglas de formatos en [`docs/PIPELINE-AUDIO.md`](docs/PIPELINE-AUDIO.md).
