@@ -205,7 +205,7 @@ export const LOCUTOR_PROFILES: Record<string, LocutorIdentityProfile> = {
       '("jardín botánico" OR "feria de plantas" OR "festival de muralismo" OR "arte urbano" OR "conservación de fauna") México',
     hometownNewsQuery: '"Coatepec Harinas" OR "Nevado de Toluca" Estado de México',
     subreddits: ["botany", "streetart", "pop_os"],
-    fandomWikis: [{ host: "hip-hop.fandom.com", label: "Hip-Hop Wiki (Fandom)" }],
+    fandomWikis: [{ domain: "hip-hop.fandom.com", label: "Hip-Hop Wiki (Fandom)" }],
     enableINaturalistEdomex: true,
     seeds: [
       {
