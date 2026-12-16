@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { IpodPlayer } from "@/components/ipod-player";
 import { ListenerMessageForm } from "@/components/listener-message-form";
 import { LocutorList } from "@/components/locutor-list";
@@ -14,6 +15,12 @@ import {
   listSponsors,
 } from "@/lib/repo";
 import { dataMode } from "@/lib/supabase";
+
+export const metadata: Metadata = {
+  verification: {
+    google: "JuuGQDVxtVb1dcJTKWPb3dhLxwYgau8G5M1n8tK5YeE",
+  },
+};
 
 export const dynamic = "force-dynamic";
 
