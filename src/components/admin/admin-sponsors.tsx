@@ -113,7 +113,7 @@ export function AdminSponsors({
     <div className="space-y-4">
       <AdminSection
         title={editing ? "Editar patrocinador" : "Nuevo patrocinador"}
-        description="El host menciona al patrocinador del bloque una sola vez, de forma natural, dentro de su guion."
+        description="El locutor menciona al patrocinador del bloque una sola vez, de forma natural, dentro de su llamada."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}

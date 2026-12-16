@@ -100,9 +100,16 @@ export function AdminArtists({
 
   async function remove(id: string) {
     setError(null);
+    setOk(null);
     try {
-      await adminFetch(`/api/admin/artists/${id}`, { method: "DELETE" });
+      const res = await adminFetch<{ deletedSongs?: number; deletedFiles?: number }>(
+        `/api/admin/artists/${id}`,
+        { method: "DELETE" },
+      );
       if (editing === id) reset();
+      setOk(
+        `Artista eliminado en cascada (${res.deletedSongs ?? 0} canciones y ${res.deletedFiles ?? 0} archivos borrados).`,
+      );
       await reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar el artista.");
@@ -113,7 +120,7 @@ export function AdminArtists({
     <div className="space-y-4">
       <AdminSection
         title={editing ? "Editar artista" : "Nuevo artista"}
-        description="La bio corta es obligatoria para que el host pueda presentarlo al aire sin inventar datos."
+        description="La bio corta permite que el locutor presente al artista al aire sin inventar datos. Eliminar un artista borra toda su discografía y archivos en cascada."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}

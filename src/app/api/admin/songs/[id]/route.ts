@@ -1,8 +1,9 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
 import { logAudit } from "@/lib/audit";
 import { normalizeExternalAudioUrl, probeRemoteAudio } from "@/lib/audio-meta";
-import { deleteSong, updateSong } from "@/lib/repo";
+import { getSong, deleteSong, updateSong } from "@/lib/repo";
 import { songPatchSchema, zodMessage } from "@/lib/schemas";
+import { deleteStorageMediaUrls } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -49,7 +50,21 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   if (denied) return denied;
   const { id } = await context.params;
   if (!id) return bad("Falta el id.");
+  const existing = await getSong(id);
   await deleteSong(id);
+  if (existing) {
+    await deleteStorageMediaUrls([
+      existing.file_url,
+      existing.cover_url,
+      existing.opus_128_url,
+      existing.opus_96_url,
+      existing.hls_url,
+      existing.waveform_url,
+      existing.cover_800_url,
+      existing.cover_200_url,
+      existing.master_storage_path,
+    ]);
+  }
   await logAudit(request, "delete", "song", id);
   return json({ ok: true });
 }

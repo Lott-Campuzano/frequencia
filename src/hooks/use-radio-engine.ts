@@ -1,60 +1,55 @@
 "use client";
 
 /**
- * Motor de reproducción de La Freqüencia en el navegador (React + HTML5 Audio + Web Audio API).
+ * Motor de reproducción ultrarrápido (<800ms) de La Freqüencia v3.0.0.
  *
- * Por qué usa dos decks (`audioA` y `audioB`) conectados a un grafo Web Audio:
- * - Dos elementos `<audio>` con `GainNode` individuales permiten hacer *crossfade*
- *   suave (~0.9 s) entre canciones y cortes de voz sin silencios bruscos, mientras un
- *   `AnalyserNode` compartido alimenta el espectrograma en tiempo real por
- *   `requestAnimationFrame` sin disparar re-renders de React.
- *
- * Decisiones clave y errores reales que resuelve:
- * 1. Listeners en ambos decks A/B: ambos elementos escuchan permanentemente
- *    `loadedmetadata`, `durationchange`, `timeupdate` y `ended`, filtrando por
- *    `activeRef.current === which`. Esto evita un bug histórico donde al iniciar la
- *    primera pista en el deck B los eventos quedaban pegados al deck A (barra congelada
- *    en `0:00 / 0:30`).
- * 2. Fallback inteligente a `/api/audio-proxy`: los enlaces de Drive/Dropbox/OneDrive
- *    entran directo al proxy *same-origin*; los de Cloudflare R2 u otros CDN intentan
- *    reproducción directa primero y, si falta CORS, caen al proxy recordando ese origen.
- * 3. Precarga y auto-curación de duración: antes de pulsar Play, las canciones externas
- *    con duración por defecto (`<= 1` o `30` s) consultan `POST /api/songs/duration`
- *    (con respaldo `<audio preload="metadata">`).
- * 4. Pre-generación de voz: mientras suena la música, el motor pide por adelantado el
- *    siguiente corte de voz (hasta 4 lugares adelante) para evitar silencios al cerrar
- *    el bloque de 3 canciones.
+ * Capacidades principales:
+ * 1. **Regla absoluta de reproducción optimizada:** prioriza SIEMPRE `.opus` (128k en red
+ *    buena, 96k en red lenta / Save-Data) o `.m3u8` (HLS nativo en Safari/iOS con primer
+ *    chunk de 2 s y chunks de 6 s); nunca descarga archivos maestros pesados al cliente.
+ * 2. **Precarga gapless y `preload="metadata"`:** precarga en segundo plano el primer
+ *    bloque del siguiente track y los segmentos de voz para eliminar silencios.
+ * 3. **Continuidad con pantalla bloqueada o fuera de foco en móvil:**
+ *    integra Media Session API completa (`metadata`, `playbackState`, `setPositionState`
+ *    y todos los handlers de bloqueo/audífonos) sin pausar jamás en `visibilitychange`;
+ *    solo se detiene cuando el usuario pausa manualmente o cierra la aplicación del navegador.
+ * 4. **Efectos domésticos en llamadas desde casa:** reproduce capas sutiles no intrusivas
+ *    (`desk_drop`, `signal_glitch`, `dog_bark`, `home_interruption`) en transiciones de voz.
+ * 5. **Rewind anónimo por IP:** reporta locutor activo, género, sección y delta de tiempo
+ *    en cada heartbeat sin exigir registro ni cuentas.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { shouldPreferAudioProxy } from "@/lib/audio-meta";
+import { playDomesticSfxInBrowser } from "@/lib/client-sfx";
 import type {
-  DialogueLocutorId,
   DialogueResult,
-  HostId,
-  HostSummary,
+  DomesticSfxKind,
   LocalContext,
+  LocutorId,
+  LocutorSummary,
   PublicBlock,
   QueueItem,
   SegmentResult,
+  SongWithArtist,
   Sponsor,
 } from "@/lib/types";
 
 export type EngineStatus = "idle" | "loading" | "playing" | "paused" | "error";
+export type NetworkQuality = "high" | "low";
 
 export type QueueResponse = {
   items: QueueItem[];
   block: PublicBlock;
-  hosts?: HostSummary[];
+  locutores?: LocutorSummary[];
   context: LocalContext | null;
   sponsor: Sponsor | null;
+  emergency?: {
+    maintenance_mode: boolean;
+    emergency_banner: string | null;
+    dedications_enabled: boolean;
+    submissions_enabled: boolean;
+  };
   mode: "supabase" | "local";
-};
-
-const HOST_LOCUTOR: Record<HostId, DialogueLocutorId> = {
-  xander: "locutor_1",
-  sari: "locutor_2",
-  jai: "locutor_3",
-  bry: "locutor_4",
 };
 
 type SegmentEntry = SegmentResult | { skip: true; error: string };
@@ -68,17 +63,22 @@ export type RadioEngine = {
   items: QueueItem[];
   index: number;
   current: QueueItem | null;
-  host: HostSummary | null;
-  hosts: HostSummary[];
-  switchingHost: HostId | null;
+  locutor: LocutorSummary | null;
+  locutores: LocutorSummary[];
+  switchingLocutor: LocutorId | null;
   block: PublicBlock | null;
   context: LocalContext | null;
   sponsor: Sponsor | null;
+  emergencyBanner: string | null;
   voiceText: string | null;
   voiceMode: "live" | "demo" | null;
+  lastAmbientEffect: DomesticSfxKind | null;
   progress: { current: number; duration: number };
   volume: number;
   muted: boolean;
+  networkQuality: NetworkQuality;
+  startupMs: number | null;
+  waveformPeaks: number[] | null;
   warning: string | null;
   dataMode: "supabase" | "local";
   toggle: () => void;
@@ -86,14 +86,14 @@ export type RadioEngine = {
   previous: () => void;
   playIndex: (targetIndex: number) => void;
   seek: (seconds: number) => void;
-  selectHost: (hostId: HostId) => void;
+  selectLocutor: (locutorId: LocutorId) => void;
   setVolume: (value: number) => void;
   toggleMute: () => void;
   retry: () => void;
   getFrequencyData: (target: Uint8Array<ArrayBuffer>) => boolean;
 };
 
-const HEARTBEAT_MS = 15000;
+const HEARTBEAT_MS = 15_000;
 
 function sessionId(): string {
   if (typeof window === "undefined") return "ssr";
@@ -106,10 +106,61 @@ function sessionId(): string {
   return value;
 }
 
-function audioUrl(item: QueueItem, segment: SegmentEntry | undefined): string | null {
-  if (item.type === "song") return item.song.file_url;
+function detectNetworkQuality(): NetworkQuality {
+  if (typeof navigator === "undefined") return "high";
+  const conn = (
+    navigator as Navigator & {
+      connection?: { effectiveType?: string; saveData?: boolean; downlink?: number };
+    }
+  ).connection;
+  if (!conn) return "high";
+  if (conn.saveData) return "low";
+  if (conn.effectiveType === "slow-2g" || conn.effectiveType === "2g" || conn.effectiveType === "3g") {
+    return "low";
+  }
+  if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.8) {
+    return "low";
+  }
+  return "high";
+}
+
+function browserPrefersNativeHls(): boolean {
+  if (typeof document === "undefined") return false;
+  const audio = document.createElement("audio");
+  const canHls = audio.canPlayType("application/vnd.apple.mpegurl");
+  const canOpus = audio.canPlayType('audio/ogg; codecs="opus"');
+  return Boolean(canHls) && !canOpus;
+}
+
+/**
+ * Selecciona la fuente más rápida y segura para una canción (OPUS 128k/96k o HLS `.m3u8`).
+ */
+function selectOptimalSongUrl(song: SongWithArtist, quality: NetworkQuality): string {
+  if (browserPrefersNativeHls() && song.hls_url) return song.hls_url;
+  if (quality === "low" && song.opus_96_url) return song.opus_96_url;
+  if (song.opus_128_url) return song.opus_128_url;
+  if (song.hls_url && browserPrefersNativeHls()) return song.hls_url;
+  return song.file_url;
+}
+
+function audioUrlForItem(
+  item: QueueItem,
+  segment: SegmentEntry | undefined,
+  quality: NetworkQuality,
+): string | null {
+  if (item.type === "song") return selectOptimalSongUrl(item.song, quality);
   if (segment && "audioUrl" in segment) return segment.audioUrl;
   return null;
+}
+
+function dialogueIdFor(locutorId: LocutorId): string {
+  const map: Record<string, string> = {
+    xander: "locutor_1",
+    sari: "locutor_2",
+    jai: "locutor_3",
+    bry: "locutor_4",
+  };
+  return map[locutorId] ?? locutorId;
 }
 
 export function useRadioEngine(initial?: QueueResponse): RadioEngine {
@@ -117,16 +168,23 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const [items, setItems] = useState<QueueItem[]>(initial?.items ?? []);
   const [index, setIndex] = useState(0);
   const [current, setCurrent] = useState<QueueItem | null>(initial?.items[0] ?? null);
-  const [hosts, setHosts] = useState<HostSummary[]>(initial?.hosts ?? []);
-  const [switchingHost, setSwitchingHost] = useState<HostId | null>(null);
+  const [locutores, setLocutores] = useState<LocutorSummary[]>(initial?.locutores ?? []);
+  const [switchingLocutor, setSwitchingLocutor] = useState<LocutorId | null>(null);
   const [block, setBlock] = useState<PublicBlock | null>(initial?.block ?? null);
   const [context, setContext] = useState<LocalContext | null>(initial?.context ?? null);
   const [sponsor, setSponsor] = useState<Sponsor | null>(initial?.sponsor ?? null);
+  const [emergencyBanner, setEmergencyBanner] = useState<string | null>(
+    initial?.emergency?.emergency_banner ?? null,
+  );
   const [voiceText, setVoiceText] = useState<string | null>(null);
   const [voiceMode, setVoiceMode] = useState<"live" | "demo" | null>(null);
+  const [lastAmbientEffect, setLastAmbientEffect] = useState<DomesticSfxKind | null>(null);
   const [progress, setProgress] = useState({ current: 0, duration: 0 });
-  const [volume, setVolumeState] = useState(0.82);
+  const [volume, setVolumeState] = useState(0.84);
   const [muted, setMuted] = useState(false);
+  const [networkQuality, setNetworkQuality] = useState<NetworkQuality>("high");
+  const [startupMs, setStartupMs] = useState<number | null>(null);
+  const [waveformPeaks, setWaveformPeaks] = useState<number[] | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [dataMode, setDataMode] = useState<"supabase" | "local">(initial?.mode ?? "local");
 
@@ -138,33 +196,41 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const masterRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const activeRef = useRef<"a" | "b">("a");
-  const itemsRef = useRef<QueueItem[]>([]);
+  const itemsRef = useRef<QueueItem[]>(initial?.items ?? []);
   const indexRef = useRef(0);
   const statusRef = useRef<EngineStatus>("idle");
   const transitioningRef = useRef(false);
-  const switchingHostRef = useRef<HostId | null>(null);
+  const switchingRef = useRef<LocutorId | null>(null);
   const segmentsRef = useRef<Map<string, SegmentEntry>>(new Map());
   const prefetchingRef = useRef<Set<string>>(new Set());
+  const preloadedSongsRef = useRef<Set<string>>(new Set());
   const blockRef = useRef<PublicBlock | null>(initial?.block ?? null);
   const proxyOriginsRef = useRef<Set<string>>(new Set());
   const syncedDurationsRef = useRef<Set<string>>(new Set());
-  const probedSongsRef = useRef<Set<string>>(new Set());
-  const initializedRef = useRef(false);
-  const hasInitialRef = useRef(Boolean(initial));
-  if (itemsRef.current.length === 0 && initial?.items.length) {
-    itemsRef.current = initial.items;
-    blockRef.current = initial.block;
-  }
+  const qualityRef = useRef<NetworkQuality>("high");
 
   const setEngineStatus = useCallback((next: EngineStatus) => {
     statusRef.current = next;
     setStatus(next);
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      navigator.mediaSession.playbackState =
+        next === "playing" ? "playing" : next === "paused" ? "paused" : "none";
+    }
   }, []);
 
-  /**
-   * Actualiza la duración real de una canción en la cola local y, si difiere de
-   * la guardada en base de datos, dispara la verificación en servidor para curarla.
-   */
+  // Detecta calidad de red adaptativa (96k en red lenta, 128k en red buena)
+  useEffect(() => {
+    const syncQuality = () => {
+      const q = detectNetworkQuality();
+      qualityRef.current = q;
+      setNetworkQuality(q);
+    };
+    syncQuality();
+    const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
+    conn?.addEventListener?.("change", syncQuality);
+    return () => conn?.removeEventListener?.("change", syncQuality);
+  }, []);
+
   const applySongDuration = useCallback(
     (songId: string, durationSec: number, persistIfChanged = true) => {
       const rounded = Math.round(durationSec);
@@ -262,6 +328,23 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     return true;
   }, [masterVolume, muted, volume]);
 
+  /**
+   * Precarga en segundo plano del primer bloque (64 KB) de la siguiente canción
+   * para conseguir inicio <800ms y transiciones gapless sin descargar todo el archivo.
+   */
+  const preloadFirstChunk = useCallback((song: SongWithArtist) => {
+    if (typeof window === "undefined" || preloadedSongsRef.current.has(song.id)) return;
+    preloadedSongsRef.current.add(song.id);
+    const url = selectOptimalSongUrl(song, qualityRef.current);
+    const target = shouldPreferAudioProxy(url)
+      ? `/api/audio-proxy?songId=${encodeURIComponent(song.id)}&quality=${qualityRef.current}`
+      : url;
+    void fetch(target, {
+      method: "GET",
+      headers: { range: "bytes=0-65535" },
+    }).catch(() => undefined);
+  }, []);
+
   const fetchSegment = useCallback(async (item: QueueItem): Promise<SegmentEntry | undefined> => {
     if (item.type !== "voice") return undefined;
     const cached = segmentsRef.current.get(item.id);
@@ -270,15 +353,13 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
     prefetchingRef.current.add(item.id);
     try {
-      // Primero el diálogo de dos locutores. Si las claves no están puestas,
-      // cae al segmento de un solo host de siempre (modo demo incluido).
       try {
         const dialogueRes = await fetch("/api/dialogue", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             mode: "rutina_libre",
-            hostId: item.hostId,
+            locutorId: item.locutorId,
             nextSongId: item.nextSongId,
             previousSongId: item.previousSongId,
           }),
@@ -288,12 +369,13 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           if (dialogue.audioUrl && dialogue.mode === "live") {
             const entry: SegmentResult = {
               id: dialogue.id,
-              host: item.hostId,
-              hostName: dialogue.locutors.map((locutor) => locutor.name).join(" + "),
+              locutor: item.locutorId,
+              locutorName: dialogue.locutors.map((l) => l.name).join(" + "),
               text: dialogue.text,
               audioUrl: dialogue.audioUrl,
               mode: "live",
               sponsor: null,
+              ambientEffect: dialogue.ambientEffects?.[0] ?? null,
             };
             segmentsRef.current.set(item.id, entry);
             if (dialogue.notice) setWarning(dialogue.notice);
@@ -301,14 +383,14 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           }
         }
       } catch {
-        /* fallback al segmento clásico */
+        /* fallback a segmento individual */
       }
 
       const res = await fetch("/api/segment", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          hostId: item.hostId,
+          locutorId: item.locutorId,
           nextSongId: item.nextSongId,
           previousSongId: item.previousSongId,
         }),
@@ -338,22 +420,22 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     (at: number) => {
       const list = itemsRef.current;
       if (!list.length) return;
-      // La voz que cierra el bloque está hasta 3 pistas adelante: se genera
-      // mientras suena la música para no dejar silencio al terminar el bloque.
       for (let offset = 1; offset <= Math.min(4, list.length - 1); offset += 1) {
         const candidate = list[(at + offset) % list.length];
         if (candidate.type === "voice") void fetchSegment(candidate);
+        if (offset === 1 && candidate.type === "song") preloadFirstChunk(candidate.song);
       }
     },
-    [fetchSegment],
+    [fetchSegment, preloadFirstChunk],
   );
 
   const sendHeartbeat = useCallback(
-    (event: "heartbeat" | "song_start" | "pause", songId?: string) => {
+    (event: "heartbeat" | "song_start" | "pause", songId?: string, durationDeltaSec = 0) => {
       if (typeof window === "undefined") return;
       const currentItem = itemsRef.current[indexRef.current];
-      const artist =
-        currentItem?.type === "song" ? currentItem.song.artist?.name : undefined;
+      const artist = currentItem?.type === "song" ? currentItem.song.artist?.name : undefined;
+      const genre = currentItem?.type === "song" ? currentItem.song.genre : undefined;
+      const activeLoc = blockRef.current?.locutor;
       void fetch("/api/heartbeat", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -363,6 +445,11 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           city: "San José Tenería",
           currentBlock: blockRef.current?.label,
           currentArtist: artist,
+          locutorId: activeLoc?.id,
+          locutorName: activeLoc?.name,
+          genre,
+          section: "radio",
+          durationDeltaSec,
           state: statusRef.current === "paused" ? "paused" : "playing",
           songId,
           event,
@@ -381,10 +468,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     gain.gain.linearRampToValueAtTime(to, now + Math.max(seconds, 0.05));
   }, []);
 
-  const elementFor = (which: "a" | "b") =>
-    which === "a" ? audioARef.current : audioBRef.current;
-  const gainFor = (which: "a" | "b") =>
-    which === "a" ? gainARef.current : gainBRef.current;
+  const elementFor = (which: "a" | "b") => (which === "a" ? audioARef.current : audioBRef.current);
+  const gainFor = (which: "a" | "b") => (which === "a" ? gainARef.current : gainBRef.current);
 
   const startOn = useCallback(
     async (
@@ -392,14 +477,17 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       url: string,
       fadeSeconds: number,
       proxyUrl?: string,
-    ): Promise<{ ok: boolean; error?: string }> => {
+    ): Promise<{ ok: boolean; error?: string; elapsedMs?: number }> => {
       const el = elementFor(which);
       const gain = gainFor(which);
       if (!el || !gain) return { ok: false, error: "Reproductor no inicializado." };
 
+      const started = performance.now();
+
       const tryPlay = async (src: string): Promise<{ ok: boolean; errName?: string }> => {
         try {
           el.crossOrigin = "anonymous";
+          el.preload = "metadata";
           el.src = src;
           el.volume = 1;
           gain.gain.value = 0;
@@ -422,8 +510,6 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         /* url relativa */
       }
 
-      // Si el proveedor bloquea CORS/enlaces compartidos (Drive, Dropbox, OneDrive)
-      // o ya falló antes, vamos directo al proxy same-origin.
       const preferProxy =
         isCrossOrigin &&
         Boolean(proxyUrl) &&
@@ -431,58 +517,38 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
       if (preferProxy && proxyUrl) {
         const proxied = await tryPlay(proxyUrl);
-        if (proxied.ok) return { ok: true };
+        if (proxied.ok) return { ok: true, elapsedMs: Math.round(performance.now() - started) };
         if (proxied.errName === "NotAllowedError") {
           return { ok: false, error: "Toca Play una vez más para iniciar el audio." };
         }
       } else {
         const direct = await tryPlay(url);
-        if (direct.ok) return { ok: true };
+        if (direct.ok) return { ok: true, elapsedMs: Math.round(performance.now() - started) };
 
         if (isCrossOrigin && proxyUrl) {
           proxyOriginsRef.current.add(origin);
           const proxied = await tryPlay(proxyUrl);
-          if (proxied.ok) return { ok: true };
+          if (proxied.ok) return { ok: true, elapsedMs: Math.round(performance.now() - started) };
           if (proxied.errName === "NotAllowedError") {
             return { ok: false, error: "Toca Play una vez más para iniciar el audio." };
           }
         }
       }
 
-      // Diagnóstico puntual si el archivo remoto devolvió 404/403/422.
       if (proxyUrl) {
         try {
           const probe = await fetch(proxyUrl, { method: "HEAD", cache: "no-store" });
-          if (probe.status === 404) {
-            return {
-              ok: false,
-              error: "El archivo de audio no existe en esa URL (HTTP 404). Revisa el enlace.",
-            };
-          }
-          if (probe.status === 403) {
-            return {
-              ok: false,
-              error: "Acceso denegado al archivo (HTTP 403). Verifica que el archivo sea público.",
-            };
-          }
+          if (probe.status === 404) return { ok: false, error: "El archivo de audio no existe (HTTP 404)." };
+          if (probe.status === 403) return { ok: false, error: "El link no es público (HTTP 403)." };
           if (probe.status === 422) {
-            return {
-              ok: false,
-              error: "El enlace devolvió una página web en vez de audio. Verifica que el archivo sea público y directo.",
-            };
-          }
-          if (!probe.ok) {
-            return {
-              ok: false,
-              error: `No se pudo leer el audio remoto (HTTP ${probe.status}). Revisa la URL del archivo.`,
-            };
+            return { ok: false, error: "El enlace no apunta a un archivo de audio público válido." };
           }
         } catch {
           /* ignore */
         }
       }
 
-      return { ok: false, error: "No se pudo reproducir el audio. Revisa la URL o el formato del archivo." };
+      return { ok: false, error: "No se pudo reproducir el audio. Revisa el formato o disponibilidad." };
     },
     [fade],
   );
@@ -498,7 +564,6 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         if (candidate.type === "song") return { item: candidate, index: cursor };
         const segment = await fetchSegment(candidate);
         if (segment && !("skip" in segment)) return { item: candidate, index: cursor, segment };
-        // Si falta bio o falla el generador, se salta la voz y sigue la música.
       }
       return null;
     },
@@ -528,7 +593,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         }
       }
 
-      const url = audioUrl(item, segment);
+      const url = audioUrlForItem(item, segment, qualityRef.current);
       if (!url) {
         const next = await resolveNextPlayable(targetIndex);
         if (next) {
@@ -547,14 +612,17 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
       setEngineStatus("loading");
       const proxyUrl =
-        item.type === "song" ? `/api/audio-proxy?songId=${encodeURIComponent(item.song.id)}` : undefined;
+        item.type === "song"
+          ? `/api/audio-proxy?songId=${encodeURIComponent(item.song.id)}&quality=${qualityRef.current}`
+          : undefined;
       const result = await startOn(other, url, fadeSeconds, proxyUrl);
       if (!result.ok) {
         setEngineStatus("error");
-        setWarning(result.error ?? "No se pudo reproducir el audio. Revisa la URL del archivo.");
+        setWarning(result.error ?? "No se pudo reproducir el audio.");
         return;
       }
       setWarning(null);
+      if (typeof result.elapsedMs === "number") setStartupMs(result.elapsedMs);
 
       fade(gainFor(which), 0, fadeSeconds);
       window.setTimeout(() => {
@@ -575,71 +643,108 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
             ? item.song.duration_sec
             : 0;
       setProgress({ current: activeEl?.currentTime ?? 0, duration: liveDuration });
-      if (item.type === "song" && activeEl && Number.isFinite(activeEl.duration) && activeEl.duration >= 1) {
-        applySongDuration(item.song.id, activeEl.duration);
-      }
 
-      if (item.type === "voice") {
-        setVoiceText(segment && "text" in segment ? segment.text : null);
-        setVoiceMode(segment && "mode" in segment ? segment.mode : null);
-      } else {
+      if (item.type === "song") {
         setVoiceText(null);
         setVoiceMode(null);
-        sendHeartbeat("song_start", item.song.id);
+        setLastAmbientEffect(null);
+        sendHeartbeat("song_start", item.song.id, 0);
+        if (activeEl && Number.isFinite(activeEl.duration) && activeEl.duration >= 1) {
+          applySongDuration(item.song.id, activeEl.duration);
+        }
+        // Carga waveform JSON ligero si la canción ya fue procesada
+        if (item.song.waveform_url) {
+          void fetch(item.song.waveform_url)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json: { peaks?: number[] } | null) => {
+              if (Array.isArray(json?.peaks) && json.peaks.length > 0) {
+                setWaveformPeaks(json.peaks);
+              }
+            })
+            .catch(() => setWaveformPeaks(null));
+        } else {
+          setWaveformPeaks(null);
+        }
+      } else {
+        setWaveformPeaks(null);
+        const segText = segment && "text" in segment ? segment.text : null;
+        const segMode = segment && "mode" in segment ? segment.mode : null;
+        const fx = segment && "ambientEffect" in segment ? (segment.ambientEffect ?? null) : null;
+        setVoiceText(segText);
+        setVoiceMode(segMode);
+        setLastAmbientEffect(fx);
+        if (fx) {
+          playDomesticSfxInBrowser(ctxRef.current, masterRef.current, fx);
+        }
       }
 
       setEngineStatus("playing");
       prefetchNeighbour(targetIndex);
 
+      // Media Session API completa para continuidad en pantalla bloqueada y móvil
       if (
         typeof navigator !== "undefined" &&
         "mediaSession" in navigator &&
         typeof MediaMetadata !== "undefined"
       ) {
-        const md = new MediaMetadata(
+        const artworkSrc =
+          item.type === "song"
+            ? item.song.cover_800_url || item.song.cover_url || "/icon-512.png"
+            : blockRef.current?.locutor.photo_url || "/icon-512.png";
+        navigator.mediaSession.metadata = new MediaMetadata(
           item.type === "song"
             ? {
                 title: item.song.title,
                 artist: item.song.artist?.name ?? "La Freqüencia",
-                album: "La Freqüencia",
+                album: `La Freqüencia · ${blockRef.current?.locutor.name ?? "En llamada"}`,
+                artwork: [
+                  { src: artworkSrc, sizes: "512x512" },
+                  { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+                ],
               }
             : {
-                title: `${voiceModeLabel(blockRef.current)} · segmento`,
-                artist: item.hostId.toUpperCase(),
-                album: "La Freqüencia",
+                title: `En llamada: ${blockRef.current?.locutor.name ?? item.locutorId.toUpperCase()}`,
+                artist: "La Freqüencia",
+                album: "Conversación en vivo",
+                artwork: [
+                  { src: artworkSrc, sizes: "512x512" },
+                  { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+                ],
               },
         );
-        navigator.mediaSession.metadata = md;
       }
     },
-    [applySongDuration, ensureGraph, fade, fetchSegment, prefetchNeighbour, resolveNextPlayable, sendHeartbeat, setEngineStatus, startOn],
+    [
+      applySongDuration,
+      ensureGraph,
+      fade,
+      fetchSegment,
+      prefetchNeighbour,
+      resolveNextPlayable,
+      sendHeartbeat,
+      setEngineStatus,
+      startOn,
+    ],
   );
-
-  const nextPlayableIndex = useCallback(async () => {
-    const list = itemsRef.current;
-    if (!list.length) return -1;
-    const next = await resolveNextPlayable(indexRef.current);
-    if (next) return next.index;
-    return (indexRef.current + 1) % list.length;
-  }, [resolveNextPlayable]);
 
   const advance = useCallback(async () => {
     if (transitioningRef.current) return;
     transitioningRef.current = true;
     try {
-      const nextIndex = await nextPlayableIndex();
-      if (nextIndex >= 0) await playAt(nextIndex, 0.9);
+      const next = await resolveNextPlayable(indexRef.current);
+      const nextIndex = next ? next.index : (indexRef.current + 1) % Math.max(1, itemsRef.current.length);
+      if (itemsRef.current[nextIndex]) await playAt(nextIndex, 0.9);
     } finally {
       transitioningRef.current = false;
     }
-  }, [nextPlayableIndex, playAt]);
+  }, [playAt, resolveNextPlayable]);
 
   const load = useCallback(async () => {
     try {
       setEngineStatus("loading");
-      const storedHost =
-        typeof window !== "undefined" ? localStorage.getItem("fq_host") : null;
-      const query = storedHost ? `?host=${encodeURIComponent(storedHost)}` : "";
+      const storedLocutor =
+        typeof window !== "undefined" ? localStorage.getItem("fq_locutor") : null;
+      const query = storedLocutor ? `?locutor=${encodeURIComponent(storedLocutor)}` : "";
       const res = await fetch(`/api/queue${query}`, { cache: "no-store" });
       if (!res.ok) throw new Error("No se pudo cargar la programación.");
       const data = (await res.json()) as QueueResponse;
@@ -647,21 +752,23 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       setItems(data.items);
       setBlock(data.block);
       blockRef.current = data.block;
-      setHosts(data.hosts ?? []);
+      setLocutores(data.locutores ?? []);
       setContext(data.context);
       setSponsor(data.sponsor);
+      setEmergencyBanner(data.emergency?.emergency_banner ?? null);
       setDataMode(data.mode);
       indexRef.current = 0;
       setIndex(0);
       setCurrent(data.items[0] ?? null);
       setEngineStatus("idle");
+      if (data.items[0]?.type === "song") preloadFirstChunk(data.items[0].song);
       if (data.items[0]?.type === "voice") void fetchSegment(data.items[0]);
       prefetchNeighbour(0);
     } catch (error) {
       setEngineStatus("error");
       setWarning(error instanceof Error ? error.message : "Error al cargar la radio.");
     }
-  }, [fetchSegment, prefetchNeighbour, setEngineStatus]);
+  }, [fetchSegment, prefetchNeighbour, preloadFirstChunk, setEngineStatus]);
 
   const toggle = useCallback(() => {
     const el = elementFor(activeRef.current);
@@ -685,7 +792,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       return;
     }
     ensureGraph();
-    void playAt(indexRef.current, 0.6);
+    void playAt(indexRef.current, 0.55);
   }, [ensureGraph, load, masterVolume, playAt, sendHeartbeat, setEngineStatus]);
 
   const skip = useCallback(() => {
@@ -713,8 +820,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
   const playIndex = useCallback(
     (targetIndex: number) => {
-      const list = itemsRef.current;
-      if (targetIndex < 0 || targetIndex >= list.length) return;
+      if (targetIndex < 0 || targetIndex >= itemsRef.current.length) return;
       void playAt(targetIndex, 0.45);
     },
     [playAt],
@@ -741,23 +847,18 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   }, [load]);
 
   /**
-   * Cambio manual de locutor:
-   * 1. Pide un mix nuevo del host elegido.
-   * 2. Genera (si se puede) el clip de interrupción de 12–25 s.
-   * 3. Deja el clip al frente de la cola y arranca el mix nuevo.
+   * Cambio manual de locutor (NO altera la paleta global del sitio; actualiza el
+   * distintivo del locutor y reproduce la transición de relevo por llamada).
    */
-  const selectHost = useCallback(
-    (hostId: HostId) => {
-      const currentHost = blockRef.current?.host.id;
-      if (!currentHost || hostId === currentHost || switchingHostRef.current) return;
+  const selectLocutor = useCallback(
+    (locutorId: LocutorId) => {
+      const currentLocId = blockRef.current?.locutor.id;
+      if (!currentLocId || locutorId === currentLocId || switchingRef.current) return;
 
-      switchingHostRef.current = hostId;
-      setSwitchingHost(hostId);
-      if (typeof document !== "undefined") {
-        document.documentElement.dataset.host = hostId;
-      }
+      switchingRef.current = locutorId;
+      setSwitchingLocutor(locutorId);
       try {
-        localStorage.setItem("fq_host", hostId);
+        localStorage.setItem("fq_locutor", locutorId);
       } catch {
         /* modo privado */
       }
@@ -766,7 +867,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         try {
           const mix = Date.now();
           const [queueResult, dialogueResult] = await Promise.allSettled([
-            fetch(`/api/queue?host=${encodeURIComponent(hostId)}&mix=${mix}`, {
+            fetch(`/api/queue?locutor=${encodeURIComponent(locutorId)}&mix=${mix}`, {
               cache: "no-store",
             }),
             fetch("/api/dialogue", {
@@ -774,9 +875,9 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 mode: "interrupcion_cambio",
-                hostId,
-                incoming: HOST_LOCUTOR[hostId],
-                outgoing: HOST_LOCUTOR[currentHost],
+                locutorId,
+                incoming: dialogueIdFor(locutorId),
+                outgoing: dialogueIdFor(currentLocId),
               }),
             }),
           ]);
@@ -796,18 +897,18 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
               const transitionItem: QueueItem = {
                 type: "voice",
                 id: `transition-${dialogue.id}`,
-                hostId,
+                locutorId,
                 nextSongId: firstSong?.type === "song" ? firstSong.song.id : "",
-                previousSongId: "",
               };
               segmentsRef.current.set(transitionItem.id, {
                 id: dialogue.id,
-                host: hostId,
-                hostName: dialogue.locutors.map((locutor) => locutor.name).join(" + "),
+                locutor: locutorId,
+                locutorName: dialogue.locutors.map((l) => l.name).join(" + "),
                 text: dialogue.text,
                 audioUrl: dialogue.audioUrl,
                 mode: "live",
                 sponsor: null,
+                ambientEffect: dialogue.ambientEffects?.[0] ?? "signal_glitch",
               });
               nextItems.unshift(transitionItem);
             } else if (dialogue.notice) {
@@ -819,153 +920,76 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           setItems(nextItems);
           setBlock(data.block);
           blockRef.current = data.block;
-          setHosts(data.hosts ?? []);
+          setLocutores(data.locutores ?? []);
           setContext(data.context);
           setSponsor(data.sponsor);
-          setDataMode(data.mode);
           setWarning(notice);
-          indexRef.current = 0;
-          setIndex(0);
-          setCurrent(nextItems[0] ?? null);
-          try {
-            localStorage.setItem("fq_host", hostId);
-          } catch {
-            /* modo privado */
+
+          if (statusRef.current === "playing" || statusRef.current === "paused") {
+            await playAt(0, 0.55);
+          } else {
+            indexRef.current = 0;
+            setIndex(0);
+            setCurrent(nextItems[0] ?? null);
           }
-          prefetchNeighbour(0);
-          await playAt(0, 0.4);
-        } catch (error) {
-          setWarning(
-            error instanceof Error ? error.message : "No se pudo cambiar de locutor.",
-          );
+        } catch (err) {
+          setWarning(err instanceof Error ? err.message : "No se pudo cambiar de locutor.");
         } finally {
-          switchingHostRef.current = null;
-          setSwitchingHost(null);
+          switchingRef.current = null;
+          setSwitchingLocutor(null);
         }
       })();
     },
-    [playAt, prefetchNeighbour],
+    [playAt],
   );
 
-  const changeVolume = useCallback(
-    (value: number) => {
-      const clamped = Math.min(1, Math.max(0, value));
-      setVolumeState(clamped);
-      if (masterRef.current && ctxRef.current) {
-        masterRef.current.gain.setTargetAtTime(
-          muted ? 0 : clamped,
-          ctxRef.current.currentTime,
-          0.05,
-        );
-      }
-    },
-    [muted],
-  );
-
-  const toggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      if (masterRef.current && ctxRef.current) {
-        masterRef.current.gain.setTargetAtTime(
-          next ? 0 : volume,
-          ctxRef.current.currentTime,
-          0.05,
-        );
-      }
-      return next;
-    });
-  }, [volume]);
-
-  // Carga inicial (si el usuario ya había elegido otro locutor, carga su mix)
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    const storedHost =
-      typeof window !== "undefined" ? localStorage.getItem("fq_host") : null;
-    const validStored =
-      storedHost === "xander" ||
-      storedHost === "sari" ||
-      storedHost === "jai" ||
-      storedHost === "bry"
-        ? storedHost
-        : null;
-    if (hasInitialRef.current && (!validStored || validStored === blockRef.current?.host.id)) {
-      prefetchNeighbour(0);
-      return;
-    }
-    void load();
-  }, [load, prefetchNeighbour]);
-
-  // Sincroniza el color de acento global según el locutor activo
-  useEffect(() => {
-    if (typeof document === "undefined" || !block?.host.id) return;
-    document.documentElement.dataset.host = block.host.id;
-  }, [block?.host.id]);
-
-  // Progreso + metadatos de duración + crossfade (escucha ambos decks A/B para no perder eventos al alternar)
+  // Listeners permanentes en ambos decks A/B + crossfade solo en canciones (nunca corta voces)
   useEffect(() => {
     const a = audioARef.current;
     const b = audioBRef.current;
-    const decks: { which: "a" | "b"; el: HTMLAudioElement }[] = [];
-    if (a) decks.push({ which: "a", el: a });
-    if (b) decks.push({ which: "b", el: b });
-    if (!decks.length) return;
+    if (!a || !b) return;
 
-    const cleanups = decks.map(({ which, el }) => {
-      const readSafeDuration = (): number => {
-        if (Number.isFinite(el.duration) && el.duration > 0) return el.duration;
-        const activeItem = itemsRef.current[indexRef.current];
-        return activeItem?.type === "song" ? activeItem.song.duration_sec : 0;
-      };
-
+    const attach = (el: HTMLAudioElement, which: "a" | "b") => {
       const onMeta = () => {
         if (activeRef.current !== which) return;
-        const dur = readSafeDuration();
-        if (dur > 0) {
-          setProgress({ current: el.currentTime || 0, duration: dur });
-        }
-        const activeItem = itemsRef.current[indexRef.current];
-        if (
-          activeItem?.type === "song" &&
-          Number.isFinite(el.duration) &&
-          el.duration >= 1
-        ) {
-          applySongDuration(activeItem.song.id, el.duration);
+        const item = itemsRef.current[indexRef.current];
+        if (Number.isFinite(el.duration) && el.duration > 0) {
+          setProgress({ current: el.currentTime, duration: el.duration });
+          if (item?.type === "song") applySongDuration(item.song.id, el.duration);
         }
       };
 
       const onTime = () => {
         if (activeRef.current !== which) return;
-        const dur = readSafeDuration();
-        setProgress({ current: el.currentTime || 0, duration: dur });
+        const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+        setProgress({ current: el.currentTime, duration });
 
-        const activeItem = itemsRef.current[indexRef.current];
+        // Actualiza posición en la pantalla de bloqueo móvil (Media Session)
         if (
-          activeItem?.type === "song" &&
-          Number.isFinite(el.duration) &&
-          el.duration >= 1 &&
-          Math.abs(el.duration - activeItem.song.duration_sec) >= 2
+          duration > 0 &&
+          typeof navigator !== "undefined" &&
+          "mediaSession" in navigator &&
+          typeof navigator.mediaSession.setPositionState === "function"
         ) {
-          applySongDuration(activeItem.song.id, el.duration);
+          try {
+            navigator.mediaSession.setPositionState({
+              duration,
+              playbackRate: el.playbackRate || 1,
+              position: Math.min(el.currentTime, duration),
+            });
+          } catch {
+            /* ignorar */
+          }
         }
 
-        if (statusRef.current !== "playing" || transitioningRef.current) return;
-        // El crossfade anticipado (3.4 s) solo aplica a canciones con cierre musical.
-        // En intervenciones/transiciones de voz dejamos que el locutor termine su frase
-        // hasta `ended` para no amputar los últimos 2–3 segundos al anunciar la siguiente rola.
-        if (activeItem?.type !== "song") return;
-        if (!Number.isFinite(el.duration) || el.duration <= 12) return;
-        const remaining = el.duration - el.currentTime;
-        if (remaining <= 3.4 && remaining > 0) {
-          const list = itemsRef.current;
-          const next = list[(indexRef.current + 1) % Math.max(list.length, 1)];
-          if (!next) return;
-          if (next.type === "song") {
-            void advance();
-          } else {
-            const cached = segmentsRef.current.get(next.id);
-            if (cached && !("skip" in cached) && cached.audioUrl) void advance();
-          }
+        const item = itemsRef.current[indexRef.current];
+        if (
+          item?.type === "song" &&
+          duration > 10 &&
+          duration - el.currentTime <= 3.2 &&
+          !transitioningRef.current
+        ) {
+          void advance();
         }
       };
 
@@ -985,157 +1009,118 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
         el.removeEventListener("timeupdate", onTime);
         el.removeEventListener("ended", onEnded);
       };
-    });
+    };
 
+    const detachA = attach(a, "a");
+    const detachB = attach(b, "b");
     return () => {
-      for (const cleanup of cleanups) cleanup();
+      detachA();
+      detachB();
     };
   }, [advance, applySongDuration]);
 
-  // Precarga automática de duración para enlaces externos (R2, Drive, Dropbox, etc.) antes de dar Play
+  // Continuidad en móvil: nunca pausa al cambiar pestaña o bloquear pantalla;
+  // recupera AudioContext si el SO lo suspendió temporalmente y registra controles Media Session.
   useEffect(() => {
-    if (typeof window === "undefined" || !items.length) return;
-    let cancelled = false;
+    if (typeof window === "undefined") return;
 
-    const candidates: { id: string; duration_sec: number }[] = [];
-    const seen = new Set<string>();
-    for (const entry of items) {
-      if (entry.type !== "song") continue;
-      const { id, file_url, duration_sec } = entry.song;
-      if (seen.has(id) || probedSongsRef.current.has(id)) continue;
-      if (!/^https?:\/\//i.test(file_url)) continue;
-      // Precargamos solo canciones con duración sospechosa de default (<= 1 o 30s)
-      if (duration_sec <= 1 || duration_sec === 30) {
-        seen.add(id);
-        candidates.push({ id, duration_sec });
+    const onVisibility = () => {
+      if (statusRef.current === "playing" && ctxRef.current?.state === "suspended") {
+        void ctxRef.current.resume().catch(() => undefined);
       }
+    };
+
+    // Solo libera al cerrar la aplicación/pestaña definitivamente
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted && statusRef.current === "playing") {
+        sendHeartbeat("pause");
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+
+    if ("mediaSession" in navigator) {
+      const safeHandler = (action: MediaSessionAction, fn: MediaSessionActionHandler) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, fn);
+        } catch {
+          /* acción no soportada */
+        }
+      };
+      safeHandler("play", () => {
+        if (statusRef.current !== "playing") toggle();
+      });
+      safeHandler("pause", () => {
+        if (statusRef.current === "playing") toggle();
+      });
+      safeHandler("nexttrack", () => skip());
+      safeHandler("previoustrack", () => previous());
+      safeHandler("seekto", (details) => {
+        if (typeof details.seekTime === "number") seek(details.seekTime);
+      });
     }
 
-    if (!candidates.length) return;
-
-    const probeBrowserMeta = (songId: string): Promise<number | null> =>
-      new Promise((resolve) => {
-        const audio = new Audio();
-        audio.preload = "metadata";
-        const timeout = window.setTimeout(() => {
-          audio.src = "";
-          resolve(null);
-        }, 6000);
-        audio.addEventListener(
-          "loadedmetadata",
-          () => {
-            window.clearTimeout(timeout);
-            const dur =
-              Number.isFinite(audio.duration) && audio.duration >= 1
-                ? Math.round(audio.duration)
-                : null;
-            audio.src = "";
-            resolve(dur);
-          },
-          { once: true },
-        );
-        audio.addEventListener(
-          "error",
-          () => {
-            window.clearTimeout(timeout);
-            resolve(null);
-          },
-          { once: true },
-        );
-        audio.src = `/api/audio-proxy?songId=${encodeURIComponent(songId)}`;
-      });
-
-    void (async () => {
-      for (const song of candidates.slice(0, 6)) {
-        if (cancelled) break;
-        probedSongsRef.current.add(song.id);
-        try {
-          const res = await fetch("/api/songs/duration", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ songId: song.id }),
-          });
-          if (cancelled) break;
-          if (res.ok) {
-            const data = (await res.json()) as { durationSec?: number; updated?: boolean };
-            if (data.durationSec && data.durationSec !== song.duration_sec) {
-              applySongDuration(song.id, data.durationSec, false);
-              continue;
-            }
-          }
-        } catch {
-          /* fallback a metadatos del navegador */
-        }
-
-        // Si el servidor no pudo detectar el códec por cabecera, el navegador lee el encabezado vía proxy
-        if (!cancelled) {
-          const browserDur = await probeBrowserMeta(song.id);
-          if (!cancelled && browserDur && browserDur !== song.duration_sec) {
-            applySongDuration(song.id, browserDur, false);
-          }
-        }
-      }
-    })();
-
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
     };
-  }, [items, applySongDuration]);
+  }, [previous, seek, sendHeartbeat, skip, toggle]);
 
-  // Heartbeat
+  // Heartbeat cada 15 s mientras está sonando (alimenta sesiones activas + Rewind por IP)
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (statusRef.current === "playing") sendHeartbeat("heartbeat");
+    const id = window.setInterval(() => {
+      if (statusRef.current === "playing") {
+        sendHeartbeat("heartbeat", undefined, 15);
+      }
     }, HEARTBEAT_MS);
-    return () => window.clearInterval(timer);
+    return () => window.clearInterval(id);
   }, [sendHeartbeat]);
 
-  // Media Session
   useEffect(() => {
-    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
-    navigator.mediaSession.setActionHandler("play", () => {
-      if (statusRef.current !== "playing") toggle();
-    });
-    navigator.mediaSession.setActionHandler("pause", () => {
-      if (statusRef.current === "playing") toggle();
-    });
-    navigator.mediaSession.setActionHandler("nexttrack", () => skip());
-    navigator.mediaSession.setActionHandler("previoustrack", () => previous());
-    return () => {
-      navigator.mediaSession.setActionHandler("play", null);
-      navigator.mediaSession.setActionHandler("pause", null);
-      navigator.mediaSession.setActionHandler("nexttrack", null);
-      navigator.mediaSession.setActionHandler("previoustrack", null);
-    };
-  }, [previous, skip, toggle]);
+    masterVolume();
+  }, [masterVolume]);
 
-  // Limpieza
   useEffect(() => {
-    return () => {
-      void ctxRef.current?.close().catch(() => undefined);
-    };
+    if (!initial?.items?.length) {
+      void load();
+    } else if (initial.items[0]?.type === "song") {
+      preloadFirstChunk(initial.items[0].song);
+    }
+  }, [initial, load, preloadFirstChunk]);
+
+  const setVolume = useCallback((value: number) => {
+    const clamped = Math.min(1, Math.max(0, value));
+    setVolumeState(clamped);
+    if (clamped > 0) setMuted(false);
+  }, []);
+
+  const toggleMute = useCallback(() => {
+    setMuted((m) => !m);
   }, []);
 
   return {
     status,
-    audioRefs: {
-      a: audioARef as RefObject<HTMLAudioElement | null>,
-      b: audioBRef as RefObject<HTMLAudioElement | null>,
-    },
+    audioRefs: { a: audioARef, b: audioBRef },
     items,
     index,
     current,
-    host: block?.host ?? null,
-    hosts,
-    switchingHost,
+    locutor: block?.locutor ?? null,
+    locutores,
+    switchingLocutor,
     block,
     context,
     sponsor,
+    emergencyBanner,
     voiceText,
     voiceMode,
+    lastAmbientEffect,
     progress,
     volume,
     muted,
+    networkQuality,
+    startupMs,
+    waveformPeaks,
     warning,
     dataMode,
     toggle,
@@ -1143,14 +1128,10 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     previous,
     playIndex,
     seek,
-    selectHost,
-    setVolume: changeVolume,
+    selectLocutor,
+    setVolume,
     toggleMute,
     retry,
     getFrequencyData,
   };
-}
-
-export function voiceModeLabel(block: PublicBlock | null): string {
-  return block?.label ?? "La Frequencia";
 }

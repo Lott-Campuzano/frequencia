@@ -19,8 +19,8 @@ const config: Config = {
         live: "rgb(var(--live-rgb) / <alpha-value>)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Impact", "Haettenschweiler", "sans-serif"],
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", '"Times New Roman"', "Times", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "Inter", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       maxWidth: {

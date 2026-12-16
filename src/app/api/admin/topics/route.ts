@@ -1,40 +1,43 @@
 import { bad, guardAdmin, json, readJson } from "@/lib/api";
-import { refreshAllHostTopics, refreshTopicsForHost } from "@/lib/host-topics";
-import { isHostId } from "@/lib/radio";
-import { listHostTopics } from "@/lib/repo";
-import type { HostId } from "@/lib/types";
+import { logAudit } from "@/lib/audit";
+import {
+  refreshAllLocutorTopics,
+  refreshTopicsForLocutor,
+} from "@/lib/locutor-topics";
+import { isValidLocutorSlug } from "@/lib/radio";
+import { listLocutorTopics } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-/**
- * GET /api/admin/topics?host=jai — lista temas reales y de origen en rotación.
- */
 export async function GET(request: Request) {
   const denied = await guardAdmin(request);
   if (denied) return denied;
-
   const url = new URL(request.url);
-  const rawHost = url.searchParams.get("host");
-  const hostId: HostId | undefined = rawHost && isHostId(rawHost) ? rawHost : undefined;
-  const topics = await listHostTopics(hostId, 80);
-  return json({ topics, count: topics.length });
+  const locutorId = (url.searchParams.get("locutor") ?? "").trim();
+  const topics = await listLocutorTopics(locutorId && isValidLocutorSlug(locutorId) ? locutorId : undefined, 80);
+  return json({ topics });
 }
 
-/**
- * POST /api/admin/topics — refresca noticias reales (Google News, Reddit, Jikan,
- * iNaturalist, Wikipedia, Open-Meteo, OpenStreetMap/Google Maps) para uno o todos los locutores.
- */
 export async function POST(request: Request) {
   const denied = await guardAdmin(request);
   if (denied) return denied;
 
-  const body = (await readJson(request).catch(() => ({}))) as { hostId?: string };
-  if (body.hostId) {
-    if (!isHostId(body.hostId)) return bad("Locutor inválido.");
-    const result = await refreshTopicsForHost(body.hostId);
+  let body: { locutorId?: string } = {};
+  try {
+    body = await readJson(request);
+  } catch {
+    body = {};
+  }
+
+  if (body.locutorId && isValidLocutorSlug(body.locutorId)) {
+    const result = await refreshTopicsForLocutor(body.locutorId);
+    await logAudit(request, "refresh", "locutor_topics", body.locutorId, `${result.fetched} temas`);
     return json({ results: [result] });
   }
 
-  const results = await refreshAllHostTopics();
+  const results = await refreshAllLocutorTopics();
+  const total = results.reduce((sum, r) => sum + r.fetched, 0);
+  await logAudit(request, "refresh", "locutor_topics", "all", `${total} temas`);
   return json({ results });
 }

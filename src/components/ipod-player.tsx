@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRadio } from "./player-provider";
+import { motion } from "framer-motion";
+import {
+  LocutorSealBadge,
+  SOFT_SPRING,
+  TACTILE_SPRING,
+  TactileButton,
+} from "@/design-system/primitives";
 import { CoverArt } from "./cover-art";
-import { Spectrogram } from "./spectrogram";
+import { ExternalMiniPlayerTrigger } from "./external-mini-player";
 import {
   MicIcon,
   MuteIcon,
@@ -13,6 +19,8 @@ import {
   SkipIcon,
   VolumeIcon,
 } from "./icons";
+import { useRadio } from "./player-provider";
+import { Spectrogram } from "./spectrogram";
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -20,15 +28,18 @@ function formatTime(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-function hostPhotoSrc(hostId: string | undefined, photoUrl?: string | null): string {
+function locutorPhotoSrc(locutorId: string | undefined, photoUrl?: string | null): string {
   if (photoUrl) return photoUrl;
-  return `/hosts/${hostId || "xander"}-square.jpg`;
+  return `/locutores/${locutorId || "xander"}-square.jpg`;
 }
 
 /**
- * Reproductor principal estilo iPod Classic:
- * - Izquierda: canción en reproducción, espectrograma en vivo, barra de progreso y controles.
- * - Derecha: carátula (autogenerada si la canción no tiene imagen) o fotografía del locutor cuando habla.
+ * Reproductor principal táctil estilo consola / iPod Classic (v3.0.0):
+ * - Mantiene estrictamente la estructura izquierda (información + espectrograma + controles)
+ *   y derecha (carátula WebP optimizada o retrato del locutor en llamada).
+ * - Incorpora físicas elásticas con Framer Motion, nuevo distintivo `LocutorSealBadge`,
+ *   indicador de bitrate adaptativo (<800ms) y botón de mini ventana externa PiP cuando el
+ *   navegador lo soporta.
  */
 export function IpodPlayer() {
   const {
@@ -44,7 +55,10 @@ export function IpodPlayer() {
     setVolume,
     toggleMute,
     voiceText,
-    host,
+    locutor,
+    networkQuality,
+    startupMs,
+    emergencyBanner,
     warning,
     dataMode,
   } = useRadio();
@@ -55,23 +69,23 @@ export function IpodPlayer() {
   const song = current?.type === "song" ? current.song : null;
   const artist = song?.artist ?? null;
 
-  const songCoverUrl = !isVoice ? song?.cover_url ?? null : null;
-  const hostPhoto = hostPhotoSrc(host?.id, host?.photo_url);
+  // Prioriza siempre la portada WebP optimizada (cover_800_url) antes que cualquier fallback
+  const songCoverUrl = !isVoice ? song?.cover_800_url || song?.cover_url || null : null;
+  const locutorPhoto = locutorPhotoSrc(locutor?.id, locutor?.photo_url);
 
-  // Reinicia el estado de error al cambiar de canción o locutor.
   useEffect(() => {
     setImgError(false);
-  }, [songCoverUrl, hostPhoto, isVoice, song?.id]);
+  }, [songCoverUrl, locutorPhoto, isVoice, song?.id]);
 
   const title = isVoice
-    ? `Habla ${host?.name ?? "Locutor"}`
+    ? `En llamada: ${locutor?.name ?? "Locutor"}`
     : (song?.title ?? "La Freqüencia");
 
   const subtitle = isVoice
-    ? host?.block_hours || "Al aire"
+    ? `${locutor?.block_hours || "Al aire"} · desde casa`
     : artist
       ? `${artist.name} · ${artist.city}`
-      : "Dale play para escuchar";
+      : "Dale play para sintonizar";
 
   const duration = progress.duration || song?.duration_sec || 0;
   const currentSec = Math.min(progress.current, duration || progress.current);
@@ -80,10 +94,10 @@ export function IpodPlayer() {
   const statusText =
     status === "playing"
       ? isVoice
-        ? "Locutor al aire"
+        ? "Locutor en llamada"
         : "Sonando"
       : status === "loading"
-        ? "Cargando…"
+        ? "Conectando…"
         : status === "paused"
           ? "En pausa"
           : status === "error"
@@ -91,10 +105,25 @@ export function IpodPlayer() {
             : "Listo";
 
   return (
-    <section aria-label="Reproductor de radio" className="ipod-chassis rounded-xl p-4 sm:p-6">
-      {/* Barra superior minimalista tipo iPod */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs">
-        <div className="flex items-center gap-2">
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SOFT_SPRING}
+      aria-label="Reproductor principal de La Freqüencia"
+      className="ipod-chassis p-4 sm:p-6"
+    >
+      {emergencyBanner ? (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-signal/50 bg-signal/10 px-3.5 py-2 text-xs font-medium text-paper"
+        >
+          {emergencyBanner}
+        </div>
+      ) : null}
+
+      {/* Barra superior con estado en llamada, distintivo del locutor y controles rápidos */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <span
             className={`h-2 w-2 rounded-full ${
               status === "playing" ? "bg-signal animate-pulse-live" : "bg-line-strong"
@@ -102,18 +131,35 @@ export function IpodPlayer() {
             aria-hidden="true"
           />
           <span className="font-medium text-paper">{statusText}</span>
-          {host ? <span className="text-muted">· {host.name}</span> : null}
+          {locutor ? (
+            <LocutorSealBadge
+              symbol={locutor.badge_symbol}
+              color={locutor.badge_color}
+              name={locutor.name}
+              active={status === "playing"}
+              isPermanent={locutor.is_permanent}
+              compact
+            />
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           {song?.genre && !isVoice ? <span>{song.genre}</span> : null}
+          <span
+            className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px]"
+            title="Bitrate adaptativo según calidad de conexión"
+          >
+            {networkQuality === "low" ? "96k" : "128k"}
+            {startupMs !== null ? ` · ${startupMs}ms` : ""}
+          </span>
           {dataMode === "local" ? (
-            <span className="rounded border border-line px-1.5 py-0.5 text-[10px]">Demo</span>
+            <span className="rounded-full border border-line px-2 py-0.5 text-[10px]">Demo</span>
           ) : null}
+          <ExternalMiniPlayerTrigger />
         </div>
       </div>
 
-      {/* Izquierda: título, espectrograma, progreso y controles · Derecha: carátula o foto del locutor */}
+      {/* Estructura fiel: Izquierda (datos, onda, controles táctiles) · Derecha (carátula o retrato) */}
       <div className="grid items-center gap-6 md:grid-cols-12">
         <div className="flex flex-col gap-4 md:col-span-7">
           <div className="min-w-0">
@@ -142,25 +188,30 @@ export function IpodPlayer() {
             />
             <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] tabular-nums text-muted">
               <span>{formatTime(currentSec)}</span>
-              <span>{isVoice ? "Voz" : formatTime(duration)}</span>
+              <span>{isVoice ? "Llamada en vivo" : formatTime(duration)}</span>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
+            <div className="flex items-center gap-2.5">
+              <TactileButton
+                variant="hardware"
+                size="icon"
                 onClick={previous}
-                className="ipod-btn grid h-9 w-9 place-items-center rounded-full transition-colors"
+                className="rounded-full"
                 aria-label="Canción anterior"
               >
                 <PrevIcon className="h-4 w-4" />
-              </button>
+              </TactileButton>
 
-              <button
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.07, y: -1 }}
+                whileTap={{ scale: 0.91, y: 1.5 }}
+                transition={TACTILE_SPRING}
                 onClick={toggle}
-                className="grid h-11 w-11 place-items-center rounded-full bg-signal text-[var(--on-signal)] transition-opacity hover:opacity-90 active:scale-95"
+                className="grid h-12 w-12 place-items-center rounded-full bg-signal text-[var(--on-signal)] shadow-lg"
+                style={{ boxShadow: "0 6px 20px rgb(var(--signal-rgb) / 0.36)" }}
                 aria-label={status === "playing" ? "Pausar radio" : "Reproducir radio"}
               >
                 {status === "playing" ? (
@@ -168,27 +219,29 @@ export function IpodPlayer() {
                 ) : (
                   <PlayIcon className="ml-0.5 h-5 w-5" />
                 )}
-              </button>
+              </motion.button>
 
-              <button
-                type="button"
+              <TactileButton
+                variant="hardware"
+                size="icon"
                 onClick={skip}
-                className="ipod-btn grid h-9 w-9 place-items-center rounded-full transition-colors"
+                className="rounded-full"
                 aria-label="Siguiente canción"
               >
                 <SkipIcon className="h-4 w-4" />
-              </button>
+              </TactileButton>
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
+              <TactileButton
+                variant="ghost"
+                size="sm"
                 onClick={toggleMute}
-                className="grid h-8 w-8 place-items-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-paper"
+                className="h-9 w-9 p-0"
                 aria-label={muted ? "Activar sonido" : "Silenciar"}
               >
                 {muted ? <MuteIcon className="h-4 w-4" /> : <VolumeIcon className="h-4 w-4" />}
-              </button>
+              </TactileButton>
               <input
                 type="range"
                 min={0}
@@ -203,10 +256,14 @@ export function IpodPlayer() {
           </div>
 
           {isVoice && voiceText ? (
-            <p className="rounded-lg border border-line bg-surface-2/60 px-3 py-2 text-xs leading-relaxed text-paper-dim">
+            <motion.p
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5 text-xs leading-relaxed text-paper-dim"
+            >
               <MicIcon className="mr-1.5 inline h-3.5 w-3.5 text-signal" />
               {voiceText}
-            </p>
+            </motion.p>
           ) : null}
 
           {warning ? (
@@ -217,24 +274,30 @@ export function IpodPlayer() {
         </div>
 
         <div className="md:col-span-5">
-          <div className="relative mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-lg border border-line bg-surface-2">
+          <motion.div
+            whileHover={{ scale: 1.015 }}
+            transition={SOFT_SPRING}
+            className="relative mx-auto aspect-square w-full max-w-[268px] overflow-hidden rounded-2xl border border-line bg-surface-2 shadow-md"
+          >
             {isVoice ? (
               <>
                 <img
-                  src={imgError ? `/hosts/${host?.id || "xander"}-square.jpg` : hostPhoto}
-                  alt={`Foto de ${host?.name ?? "locutor"}`}
+                  src={imgError ? `/locutores/${locutor?.id || "xander"}-square.jpg` : locutorPhoto}
+                  alt={`Foto de ${locutor?.name ?? "locutor"}`}
                   onError={() => setImgError(true)}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover object-top"
                 />
-                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded bg-ink/85 px-2 py-0.5 text-[11px] font-medium text-paper backdrop-blur">
+                <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-medium text-paper backdrop-blur">
                   <MicIcon className="h-3 w-3 text-signal" />
-                  {host?.name ?? "Locutor"}
+                  {locutor?.name ?? "Locutor"} en llamada
                 </span>
               </>
             ) : songCoverUrl && !imgError ? (
               <img
                 src={songCoverUrl}
                 alt={`Carátula de ${song?.title ?? "canción"}`}
+                loading="eager"
+                fetchPriority="high"
                 onError={() => setImgError(true)}
                 className="h-full w-full object-cover"
               />
@@ -245,9 +308,9 @@ export function IpodPlayer() {
                 className="h-full w-full"
               />
             )}
-          </div>
+          </motion.div>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

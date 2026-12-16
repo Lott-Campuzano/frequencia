@@ -30,14 +30,14 @@ export function PlayerProvider({
       <audio
         ref={engine.audioRefs.a}
         crossOrigin="anonymous"
-        preload="auto"
+        preload="metadata"
         playsInline
         className="hidden"
       />
       <audio
         ref={engine.audioRefs.b}
         crossOrigin="anonymous"
-        preload="auto"
+        preload="metadata"
         playsInline
         className="hidden"
       />

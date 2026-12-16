@@ -1,13 +1,32 @@
+/**
+ * Autenticación y control de acceso del panel `/admin` (v3.0.0).
+ *
+ * Umbral exacto de bloqueo por IP en login:
+ * - **5 intentos fallidos por IP en una ventana de 15 minutos** → dispara un
+ *   **bloqueo temporal de 15 minutos (900 segundos)** por IP, sincronizado tanto
+ *   en memoria local como en la tabla persistente `public.ip_rate_limits` de Supabase.
+ *
+ * Medidas de seguridad aplicadas:
+ * - Comparación en tiempo constante (`timingSafeEqual`) sobre SHA-256 para evitar
+ *   ataques de canal lateral por tiempo.
+ * - Cookie firmada con HMAC-SHA256, `HttpOnly`, `SameSite=Lax`, `Secure` y prefijo
+ *   `__Host-` en producción (evita inyección desde subdominios).
+ * - Protección CSRF `sameOrigin` validando `Sec-Fetch-Site`, `Origin` y `Host` / `X-Forwarded-Host`.
+ */
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import {
+  RATE_LIMIT_POLICIES,
+  rateLimit,
+  rateLimitPersistent,
+  resetLimit,
+  resetLimitPersistent,
+} from "./rate-limit";
 
-const MAX_AGE = 60 * 60 * 8;
-const MAX_ATTEMPTS = 5000;
+const MAX_AGE = 60 * 60 * 8; // 8 horas
 
-/**
- * En producción usamos el prefijo __Host-, que exige Secure, Path=/ y ningún
- * Domain. Así el navegador no acepta una cookie inyectada desde un subdominio.
- */
+export const ADMIN_LOCKOUT_POLICY = RATE_LIMIT_POLICIES.adminLogin;
+
 export function adminCookieName(): string {
   return process.env.NODE_ENV === "production" ? "__Host-fq_admin" : "fq_admin";
 }
@@ -27,7 +46,6 @@ export function adminConfigured(): boolean {
 export function verifyPassword(candidate: string): boolean {
   const expected = process.env.ADMIN_PASSWORD ?? "";
   if (!expected) return false;
-  // Comparar hashes evita filtrar la longitud de la contraseña por tiempo.
   const a = createHash("sha256").update(candidate).digest();
   const b = createHash("sha256").update(expected).digest();
   return timingSafeEqual(a, b);
@@ -71,11 +89,8 @@ export function cookieOptions(maxAge: number) {
 }
 
 /**
- * CSRF: las mutaciones deben venir del mismo origen.
- *
- * Detrás de Tailscale Serve el request interno llega como http://127.0.0.1
- * mientras el navegador manda el host público, así que comparamos contra
- * x-forwarded-host y rechazamos explícitamente peticiones cross-site.
+ * Protección CSRF: toda mutación HTTP (`POST`/`PATCH`/`DELETE`) debe originarse
+ * en el mismo host. Rechaza explícitamente peticiones `cross-site`.
  */
 export function sameOrigin(request: Request): boolean {
   const method = request.method.toUpperCase();
@@ -86,8 +101,6 @@ export function sameOrigin(request: Request): boolean {
 
   const origin = request.headers.get("origin");
   if (!origin) {
-    // Navegadores modernos mandan Origin o Sec-Fetch-Site. Sin ninguno de los
-    // dos asumimos cliente no-navegador (curl, healthcheck) y dejamos pasar.
     return site === "same-origin" || site === "same-site" || !site;
   }
 
@@ -104,28 +117,26 @@ export function sameOrigin(request: Request): boolean {
   }
 }
 
-const attempts = new Map<string, { count: number; reset: number }>();
+/**
+ * Comprueba si una IP puede intentar autenticarse en `/admin`.
+ * Permite exactamente 5 intentos en 15 minutos antes de bloquearla 15 minutos.
+ */
+export function loginAllowed(ip: string): { ok: boolean; retryAfter: number; locked?: boolean } {
+  const { maxAttempts, windowMs, lockoutMs } = ADMIN_LOCKOUT_POLICY;
+  return rateLimit(`admin:login:${ip}`, maxAttempts, windowMs, lockoutMs);
+}
 
-export function loginAllowed(ip: string): { ok: boolean; retryAfter: number } {
-  const now = Date.now();
-  if (attempts.size > MAX_ATTEMPTS) {
-    for (const [key, value] of attempts) {
-      if (value.reset < now) attempts.delete(key);
-    }
-    if (attempts.size > MAX_ATTEMPTS) attempts.clear();
-  }
-  const entry = attempts.get(ip);
-  if (!entry || entry.reset < now) {
-    attempts.set(ip, { count: 1, reset: now + 10 * 60 * 1000 });
-    return { ok: true, retryAfter: 0 };
-  }
-  entry.count += 1;
-  if (entry.count > 8) {
-    return { ok: false, retryAfter: Math.ceil((entry.reset - now) / 1000) };
-  }
-  return { ok: true, retryAfter: 0 };
+export async function loginAllowedPersistent(
+  ip: string,
+): Promise<{ ok: boolean; retryAfter: number; locked?: boolean }> {
+  const { maxAttempts, windowMs, lockoutMs } = ADMIN_LOCKOUT_POLICY;
+  return rateLimitPersistent(`admin:login:${ip}`, maxAttempts, windowMs, lockoutMs);
 }
 
 export function resetLoginAttempts(ip: string): void {
-  attempts.delete(ip);
+  resetLimit(`admin:login:${ip}`);
+}
+
+export async function resetLoginAttemptsPersistent(ip: string): Promise<void> {
+  await resetLimitPersistent(`admin:login:${ip}`);
 }

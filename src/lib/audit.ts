@@ -1,5 +1,5 @@
 import { clientIp } from "./api";
-import { insertAudit } from "./repo";
+import { saveAudit } from "./repo";
 
 /**
  * Registro de acciones administrativas. Nunca debe romper la mutación:
@@ -13,7 +13,7 @@ export async function logAudit(
   detail: string | null = null,
 ): Promise<void> {
   try {
-    await insertAudit({
+    await saveAudit({
       action,
       entity,
       entity_id: entityId,

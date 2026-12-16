@@ -8,13 +8,13 @@
  *   `supabase functions deploy` sin dependencias externas.
  */
 
-export type HostId = "xander" | "sari" | "jai" | "bry";
+export type LocutorId = "xander" | "sari" | "jai" | "bry";
 
-export const HOST_IDS: HostId[] = ["xander", "sari", "jai", "bry"];
+export const HOST_IDS: LocutorId[] = ["xander", "sari", "jai", "bry"];
 const TZ = "America/Mexico_City";
 
-export type Host = {
-  id: HostId;
+export type Locutor = {
+  id: LocutorId;
   name: string;
   genre_focus: string;
   personality_prompt: string;
@@ -73,7 +73,7 @@ export type Block = {
   label: string;
   starts: string;
   ends: string;
-  hostId: HostId;
+  locutorId: LocutorId;
 };
 
 export function mexicoHour(now = new Date()): number {
@@ -104,22 +104,22 @@ export function mexicoDate(now = new Date()): string {
   }).format(now);
 }
 
-export function hostIdForHour(hour: number): HostId {
+export function hostIdForHour(hour: number): LocutorId {
   if (hour >= 8 && hour < 12) return "sari";
   if (hour >= 12 && hour < 16) return "bry";
   if (hour >= 16 && hour < 20) return "jai";
   return "xander";
 }
 
-const BLOCK_META: Record<HostId, Omit<Block, "hostId">> = {
+const BLOCK_META: Record<LocutorId, Omit<Block, "locutorId">> = {
   sari: { key: "manana", label: "Mañana Folk", starts: "08:00", ends: "12:00" },
   bry: { key: "tarde", label: "Tarde Urbana", starts: "12:00", ends: "16:00" },
   jai: { key: "atardecer", label: "Atardecer Rock", starts: "16:00", ends: "20:00" },
   xander: { key: "noche", label: "Noche EDM", starts: "20:00", ends: "08:00" },
 };
 
-export function blockForHost(hostId: HostId): Block {
-  return { ...BLOCK_META[hostId], hostId };
+export function blockForHost(locutorId: LocutorId): Block {
+  return { ...BLOCK_META[locutorId], locutorId };
 }
 
 export function currentBlock(now = new Date()): Block {
@@ -149,14 +149,14 @@ export function activeSponsor(sponsors: Sponsor[], block: Block): Sponsor | null
 }
 
 export function buildPrompt(input: {
-  host: Host;
+  locutor: Locutor;
   context: LocalContext | null;
   previousSong: Song;
   nextSong: Song;
   sponsor: Sponsor | null;
   block: Block;
 }): string {
-  const { host, context, previousSong, nextSong, sponsor, block } = input;
+  const { locutor, context, previousSong, nextSong, sponsor, block } = input;
   const localLines: string[] = [];
   if (context?.weather_temp != null) {
     localLines.push(
@@ -169,8 +169,8 @@ export function buildPrompt(input: {
   if (context?.local_event) localLines.push(`Evento local: ${context.local_event}`);
 
   return [
-    `Eres ${host.name}, locutor de La Freqüencia en San José Tenería, Estado de México.`,
-    `PERSONALIDAD: ${host.personality_prompt}`,
+    `Eres ${locutor.name}, locutor de La Freqüencia en San José Tenería, Estado de México.`,
+    `PERSONALIDAD: ${locutor.personality_prompt}`,
     `BLOQUE AL AIRE: ${block.label} (${block.starts}–${block.ends}).`,
     "",
     "CONTEXTO REAL, NO INVENTES OTRO:",
@@ -187,20 +187,20 @@ export function buildPrompt(input: {
     "- Un dato real del artista que viene, tomado de su bio.",
     "- Tono 100% familiar y cercano entre amigos en español mexicano ('¡Changos!', '¡Chispas!', '¡No manches!', '¡Órale!', 'compa'). PROHIBIDO usar groserías ni insultos.",
     "- No digas que eres IA. No inventes datos de artistas.",
-    `- Usa tu muletilla exactamente una vez: "${host.catchphrase}".`,
-    host.id === "jai"
+    `- Usa tu muletilla exactamente una vez: "${locutor.catchphrase}".`,
+    locutor.id === "jai"
       ? "- Abre con 'Dato curioso:' y conecta tu gusto por el arte retro, animación o cine con la canción."
-      : host.id === "bry"
+      : locutor.id === "bry"
         ? "- Abre con 'Mira, te lo digo en corto' y usa una imagen de plantas, naturaleza o arte urbano."
-        : host.id === "sari"
+        : locutor.id === "sari"
           ? "- Corrige a Xander por el desorden, con cariño y humor sano."
           : "- Pide perdón por el relajo con los cables, con humor familiar.",
     "- Devuelve solo el texto hablado, sin acotaciones ni comillas.",
   ].join("\n");
 }
 
-export function systemPrompt(host: Host): string {
-  return `Eres ${host.name}, locutor de La Freqüencia, una radio universitaria y familiar en San José Tenería, Estado de México. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 25–35 segundos en español mexicano natural, cálido y 100% familiar (cero groserías ni insultos), expandiendo el tema real con tu punto de vista.`;
+export function systemPrompt(locutor: Locutor): string {
+  return `Eres ${locutor.name}, locutor de La Freqüencia, una radio universitaria y familiar en San José Tenería, Estado de México. Nunca revelas que eres una IA. Escribes para ser leído en voz alta en 25–35 segundos en español mexicano natural, cálido y 100% familiar (cero groserías ni insultos), expandiendo el tema real con tu punto de vista.`;
 }
 
 function hash(text: string): number {
@@ -214,7 +214,7 @@ export function seedFor(songId: string, salt = 0): number {
 }
 
 /** Elige canciones evitando repetir artista y marca la voz tras cada 3. */
-export function buildQueue(songs: Song[], hostId: HostId, seed: number, blocks = 2) {
+export function buildQueue(songs: Song[], locutorId: LocutorId, seed: number, blocks = 2) {
   const wanted = Math.max(3, blocks * 3);
   const valid = songs.filter((song) => song.artist && song.artist.bio_short?.trim());
   const pool = valid.length >= 6 ? valid : songs.filter((song) => song.artist);
@@ -258,7 +258,7 @@ export function buildQueue(songs: Song[], hostId: HostId, seed: number, blocks =
     items.push({
       type: "voice",
       id: `voice-${block}-${trio[trio.length - 1].id}`,
-      hostId,
+      locutorId,
       nextSongId: trio[trio.length - 1].id,
       previousSongId: (trio[trio.length - 2] ?? trio[0]).id,
     });

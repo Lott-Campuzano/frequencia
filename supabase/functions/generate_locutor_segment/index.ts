@@ -1,4 +1,4 @@
-// Edge Function: generate_host_segment
+// Edge Function: generate_locutor_segment
 //
 // Por qué existe:
 // - Permite generar cortes individuales de voz directamente desde Supabase (p. ej. jobs
@@ -8,7 +8,7 @@
 // Cómo y cuándo se ejecuta:
 // - Protegida con `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`.
 // - Lee catálogo, contexto y patrocinador, redacta guion con OpenAI (o fallback demo),
-//   sintetiza con ElevenLabs respetando los 5 parámetros del host (y estabilidad discreta
+//   sintetiza con ElevenLabs respetando los 5 parámetros del locutor (y estabilidad discreta
 //   en `eleven_v3`), sube el MP3 al bucket `voice_segments` e inserta en `voice_segments`.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -20,8 +20,8 @@ import {
   json,
   mexicoHour,
   systemPrompt,
-  type Host,
-  type HostId,
+  type Locutor,
+  type LocutorId,
   type LocalContext,
   type Song,
   type Sponsor,
@@ -40,7 +40,7 @@ function cleanScript(raw: string): string {
 }
 
 function demoScript(
-  host: Host,
+  locutor: Locutor,
   nextSong: Song,
   previousSong: Song,
   context: LocalContext | null,
@@ -59,7 +59,7 @@ function demoScript(
   const sponsorLine = sponsor ? ` Esto se puede gracias a ${sponsor.name}: ${sponsor.message_text}` : "";
   const previous = previousSong.artist?.name ?? "el artista anterior";
 
-  const variants: Record<HostId, string[]> = {
+  const variants: Record<LocutorId, string[]> = {
     xander: [
       `¡Changos!, neta se me fue el avión con el horario otra vez por quedarme leyendo historias de desarrollo de videojuegos. ${localLine} Pero ya vámonos: viene "${nextSong.title}" de ${artist?.name ?? "un compa"} desde ${city}. ${bio} Y no me regañes, Sari, ya sé.${sponsorLine}`,
       `${localLine} Te dejo "${nextSong.title}", de ${artist?.name ?? "un compa"} en ${city}. ${bio} ¡Órale!, esta rola se merece que le subas.${sponsorLine}`,
@@ -82,7 +82,7 @@ function demoScript(
     ],
   };
 
-  const options = variants[host.id] ?? variants.xander;
+  const options = variants[locutor.id] ?? variants.xander;
   return cleanScript(options[Math.abs(seed) % options.length]);
 }
 
@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
     return json({ error: "No autorizado." }, 401);
   }
 
-  let body: { hostId?: string; nextSongId?: string; previousSongId?: string } = {};
+  let body: { locutorId?: string; nextSongId?: string; previousSongId?: string } = {};
   try {
     body = await req.json();
   } catch {
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
 
   const [{ data: hostRows }, { data: songRows }, { data: contextRow }, { data: sponsorRows }] =
     await Promise.all([
-      supabase.from("hosts").select("*"),
+      supabase.from("locutores").select("*"),
       supabase
         .from("songs")
         .select("id, artist_id, title, genre, duration_sec, file_url, artist:artists(*)"),
@@ -145,18 +145,18 @@ Deno.serve(async (req) => {
       supabase.from("sponsors").select("*").eq("is_active", true),
     ]);
 
-  const hosts = (hostRows ?? []) as Host[];
+  const locutores = (hostRows ?? []) as Locutor[];
   const songs = (songRows ?? []) as unknown as Song[];
   const context = (contextRow ?? null) as LocalContext | null;
   const sponsors = (sponsorRows ?? []) as Sponsor[];
 
-  if (!hosts.length) return json({ error: "No hay hosts configurados." }, 400);
+  if (!locutores.length) return json({ error: "No hay locutores configurados." }, 400);
   if (!songs.length) return json({ error: "No hay canciones cargadas." }, 400);
 
-  const explicit = hosts.find((host) => host.id === body.hostId);
+  const explicit = locutores.find((locutor) => locutor.id === body.locutorId);
   const scheduled = currentBlock();
-  const host = explicit ?? hosts.find((item) => item.id === scheduled.hostId) ?? hosts[0];
-  const block = explicit ? blockForHost(host.id) : scheduled;
+  const locutor = explicit ?? locutores.find((item) => item.id === scheduled.locutorId) ?? locutores[0];
+  const block = explicit ? blockForHost(locutor.id) : scheduled;
   const sponsor = activeSponsor(sponsors, block);
 
   const withBio = songs.filter((song) => song.artist?.bio_short?.trim());
@@ -183,30 +183,30 @@ Deno.serve(async (req) => {
     );
   }
 
-  const prompt = buildPrompt({ host, context, previousSong, nextSong, sponsor, block });
-  const generated = await chat(systemPrompt(host), prompt, 30000);
-  const text = generated ?? demoScript(host, nextSong, previousSong, context, sponsor, minute);
+  const prompt = buildPrompt({ locutor, context, previousSong, nextSong, sponsor, block });
+  const generated = await chat(systemPrompt(locutor), prompt, 30000);
+  const text = generated ?? demoScript(locutor, nextSong, previousSong, context, sponsor, minute);
 
   let audioUrl: string | null = null;
   let mode: "live" | "demo" = "demo";
 
   const elevenKey = Deno.env.get("ELEVENLABS_API_KEY");
-  const voiceId = host.elevenlabs_voice_id;
+  const voiceId = locutor.elevenlabs_voice_id;
   if (elevenKey && voiceId && !voiceId.startsWith("REEMPLAZAR")) {
     try {
       const modelId = (Deno.env.get("ELEVENLABS_MODEL") ?? "eleven_multilingual_v2").trim();
       const isV3 = /^eleven_v3/i.test(modelId);
       const isV4 = /^eleven_v4/i.test(modelId);
-      const rawStability = Number(host.voice_settings?.stability);
+      const rawStability = Number(locutor.voice_settings?.stability);
       const stability = Math.min(1, Math.max(0, Number.isFinite(rawStability) ? rawStability : 0.55));
       const v3Stability = stability < 0.25 ? 0.0 : stability <= 0.75 ? 0.5 : 1.0;
-      const rawSim = Number(host.voice_settings?.similarity_boost ?? 0.75);
+      const rawSim = Number(locutor.voice_settings?.similarity_boost ?? 0.75);
       const similarityBoost = Math.min(1, Math.max(0, Number.isFinite(rawSim) ? rawSim : 0.75));
-      const rawStyle = Number(host.voice_settings?.style_exaggeration);
+      const rawStyle = Number(locutor.voice_settings?.style_exaggeration);
       const style = Math.min(1, Math.max(0, Number.isFinite(rawStyle) ? rawStyle : 0.12));
-      const rawSpeed = Number(host.voice_settings?.speed ?? 1.0);
+      const rawSpeed = Number(locutor.voice_settings?.speed ?? 1.0);
       const speed = Math.min(1.2, Math.max(0.7, Number.isFinite(rawSpeed) ? rawSpeed : 1.0));
-      const speakerBoost = host.voice_settings?.use_speaker_boost ?? true;
+      const speakerBoost = locutor.voice_settings?.use_speaker_boost ?? true;
 
       const voiceSettings = isV3
         ? { stability: v3Stability, similarity_boost: similarityBoost }
@@ -257,7 +257,7 @@ Deno.serve(async (req) => {
   }
 
   const segment = {
-    host_id: host.id,
+    locutor_id: locutor.id,
     text_generated: text,
     audio_url: audioUrl ?? DEMO_STING,
     artist_id: nextSong.artist_id,
@@ -275,8 +275,8 @@ Deno.serve(async (req) => {
 
   return json({
     id: stored.id,
-    host: host.id,
-    hostName: host.name,
+    locutor: locutor.id,
+    hostName: locutor.name,
     text,
     audioUrl: stored.audio_url,
     mode: stored.mode,

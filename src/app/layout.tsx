@@ -2,28 +2,76 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { ThemeCustomizerProvider } from "@/design-system/customizer";
+import { SITE } from "@/lib/site";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://java-radio.vercel.app";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "La Freqüencia",
-    template: "%s · La Freqüencia",
+    default: `${SITE.name} — Radio musical independiente en línea`,
+    template: `%s · ${SITE.name}`,
   },
-  description: "La Freqüencia — una radio online hecha por Lott Campuzano.",
-  applicationName: "La Freqüencia",
-  icons: { icon: "/favicon.svg" },
+  description:
+    "La Freqüencia: cuatro amigos conectados por llamada desde casa compartiendo música independiente, plática cercana para toda la familia y audio ultrarrápido.",
+  applicationName: SITE.name,
+  manifest: "/manifest.webmanifest",
+  keywords: [
+    "La Freqüencia",
+    "radio en línea",
+    "música independiente México",
+    "radio universitaria",
+    "TESVG",
+    "radio open source",
+  ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/gemini.svg.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.svg",
+    apple: "/apple-touch-icon.png",
+  },
   openGraph: {
-    title: "La Freqüencia",
-    description: "Una radio online hecha por Lott Campuzano.",
+    title: SITE.name,
+    description: SITE.tagline,
+    url: siteUrl,
+    siteName: SITE.name,
     type: "website",
     locale: "es_MX",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "La Freqüencia — Emblema oficial y estación en línea",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE.name,
+    description: SITE.tagline,
+    images: ["/og-image.png"],
   },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fafaf8" },
-    { media: "(prefers-color-scheme: dark)", color: "#121212" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#111110" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -31,42 +79,40 @@ export const viewport: Viewport = {
 };
 
 /**
- * Script inline síncrono ejecutado en `<head>` antes del primer pintado e hidratación:
- *
- * Por qué existe (evita FOUC / parpadeo de tema y color de acento):
- * - El servidor SSR no conoce la hora local del visitante ni su preferencia en `localStorage`.
- *   Aplicar `data-theme` (`light` 07:00–18:59 / `dark` de noche o valor guardado en `fq_theme`)
- *   y `data-host` (acento por locutor en `fq_host` o por horario) antes de que pinte el CSS
- *   evita que la pantalla parpadee en claro/oscuro al cargar.
- * - `<html>` lleva `suppressHydrationWarning` específicamente porque este script muta sus
- *   atributos `data-*` antes de que React hidrate el árbol.
+ * Bootstrap síncrono en `<head>` antes del primer pintado:
+ * restaura tema claro/oscuro/auto, preset, transparencia y textura de fondo
+ * desde `localStorage` sin FOUC y sin forzar paleta global por locutor.
  */
-const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var pref=localStorage.getItem('fq_theme')||'auto';var h=new Date().getHours();var theme=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');d.dataset.theme=theme;d.dataset.themePref=pref;var savedHost=localStorage.getItem('fq_host');var valid=['xander','sari','jai','bry'];var byHour=h>=8&&h<12?'sari':h>=12&&h<16?'bry':h>=16&&h<20?'jai':'xander';d.dataset.host=valid.indexOf(savedHost)>=0?savedHost:byHour;}catch(e){document.documentElement.dataset.theme='light';document.documentElement.dataset.host='sari';}})();`;
+const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var raw=localStorage.getItem('fq_ui_custom_v3');var c=raw?JSON.parse(raw):{};var pref=c.themePref||'auto';var h=new Date().getHours();var t=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');d.dataset.theme=t;d.dataset.themePref=pref;d.dataset.preset=c.preset||'editorial';d.dataset.bgStyle=c.backgroundStyle||'editorial-grain';d.dataset.radius=c.radiusScale||'balanced';}catch(e){var d=document.documentElement;d.dataset.theme='light';d.dataset.preset='editorial';}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-MX" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: INIT_SCRIPT }} />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="alternate icon" type="image/png" href="/icon-192.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
         />
       </head>
       <body className="flex min-h-screen flex-col">
-        <a
-          href="#contenido"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded border border-signal bg-surface px-3 py-2 text-xs"
-        >
-          Saltar al contenido
-        </a>
-        <SiteHeader />
-        <main id="contenido" className="flex-1">
-          {children}
-        </main>
-        <SiteFooter />
+        <ThemeCustomizerProvider>
+          <a
+            href="#contenido"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded border border-signal bg-surface px-3 py-2 text-xs"
+          >
+            Saltar al contenido
+          </a>
+          <SiteHeader />
+          <main id="contenido" className="flex-1">
+            {children}
+          </main>
+          <SiteFooter />
+        </ThemeCustomizerProvider>
       </body>
     </html>
   );

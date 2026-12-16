@@ -3,167 +3,184 @@
 @tailwind utilities;
 
 /* ===========================================================================
-   La Freqüencia — estilos base
-   - Texto normal: Inter / Helvetica
-   - Titulares: Times New Roman
-   - Tema claro de día (07:00–18:59) y oscuro de noche (19:00–06:59)
-   - Color de acento dinámico según el locutor seleccionado (data-host)
+   La Freqüencia v3.0.0 — Sistema de Diseño Personalizable (Tailwind + Motion)
+   - Base tipográfica: Times New Roman (títulos) + Inter (cuerpo/interfaz)
+   - CERO Helvetica en toda la hoja de estilos
+   - Tema Claro / Oscuro totalmente reactivo a presets, transparencias, fondos,
+     colores de acento y fuentes Google Fonts
+   - Sin tema dinámico por color de locutor (se usa el distintivo propio
+     `LocutorSealBadge` para cada locutor sin invadir la paleta global)
    =========================================================================== */
 
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  --ink: #fafaf8;
-  --paper: #161616;
-  --paper-dim: #444444;
+  --ink: #f7f6f2;
+  --paper: #151514;
+  --paper-dim: #40403c;
   --surface: #ffffff;
-  --surface-2: #f2f2ee;
-  --surface-3: #e8e8e2;
-  --line: #e2e2dc;
-  --line-strong: #c8c8c0;
-  --muted: #6e6e68;
-  --live: #c62828;
+  --surface-2: #f1f0ea;
+  --surface-3: #e5e4dc;
+  --line: #dfded6;
+  --line-strong: #c4c3b9;
+  --muted: #66665f;
+  --live: #d32f2f;
 
-  /* Acento por defecto (Sari / rojo) — se sobrescribe por data-host */
-  --signal: #c62828;
-  --signal-rgb: 198 40 40;
-  --acid: #c62828;
-  --acid-rgb: 198 40 40;
+  --signal: #e85d04;
+  --signal-rgb: 232 93 4;
+  --acid: #e85d04;
+  --acid-rgb: 232 93 4;
   --on-signal: #ffffff;
   --on-acid: #ffffff;
 
-  --ipod-shell: #f0f0ec;
-  --ipod-shell-edge: #d8d8d2;
+  --ipod-shell: #efeee9;
+  --ipod-shell-edge: #d5d4cb;
   --ipod-screen: #ffffff;
-  --ipod-wheel: #f7f7f4;
+  --ipod-wheel: #f8f7f3;
 
-  --ink-rgb: 250 250 248;
-  --paper-rgb: 22 22 22;
-  --paper-dim-rgb: 68 68 68;
+  --ink-rgb: 247 246 242;
+  --paper-rgb: 21 21 20;
+  --paper-dim-rgb: 64 64 60;
   --surface-rgb: 255 255 255;
-  --surface-2-rgb: 242 242 238;
-  --surface-3-rgb: 232 232 226;
-  --line-rgb: 226 226 220;
-  --line-strong-rgb: 200 200 192;
-  --muted-rgb: 110 110 104;
-  --live-rgb: 198 40 40;
+  --surface-2-rgb: 241 240 234;
+  --surface-3-rgb: 229 228 220;
+  --line-rgb: 223 222 214;
+  --line-strong-rgb: 196 195 185;
+  --muted-rgb: 102 102 95;
+  --live-rgb: 211 47 47;
+
+  --fq-surface-alpha: 0.92;
+  --fq-blur: 0px;
+  --fq-radius: 14px;
+  --fq-radius-btn: 10px;
+  --fq-shadow: 0 2px 10px rgba(18, 18, 16, 0.05), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+  --fq-shadow-elevated: 0 14px 36px rgba(18, 18, 16, 0.08), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
 
   --font-display: "Times New Roman", Times, Georgia, serif;
-  --font-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --ink: #121212;
-  --paper: #ededeb;
-  --paper-dim: #bdbdb8;
-  --surface: #1a1a1a;
-  --surface-2: #242424;
-  --surface-3: #2e2e2e;
-  --line: #2c2c2c;
-  --line-strong: #424242;
-  --muted: #94948e;
+  --ink: #111110;
+  --paper: #f1f0ec;
+  --paper-dim: #c1c0b9;
+  --surface: #191918;
+  --surface-2: #222220;
+  --surface-3: #2d2d2a;
+  --line: #2b2b28;
+  --line-strong: #42423d;
+  --muted: #989890;
   --live: #ef5350;
 
-  --signal: #ef5350;
-  --signal-rgb: 239 83 80;
-  --acid: #ef5350;
-  --acid-rgb: 239 83 80;
-  --on-signal: #121212;
-  --on-acid: #121212;
+  --signal: #ff7838;
+  --signal-rgb: 255 120 56;
+  --acid: #ff7838;
+  --acid-rgb: 255 120 56;
+  --on-signal: #111110;
+  --on-acid: #111110;
 
-  --ipod-shell: #1d1d1d;
-  --ipod-shell-edge: #323232;
-  --ipod-screen: #141414;
-  --ipod-wheel: #262626;
+  --ipod-shell: #1a1a19;
+  --ipod-shell-edge: #32322e;
+  --ipod-screen: #131312;
+  --ipod-wheel: #252523;
 
-  --ink-rgb: 18 18 18;
-  --paper-rgb: 237 237 235;
-  --paper-dim-rgb: 189 189 184;
-  --surface-rgb: 26 26 26;
-  --surface-2-rgb: 36 36 36;
-  --surface-3-rgb: 46 46 46;
-  --line-rgb: 44 44 44;
-  --line-strong-rgb: 66 66 66;
-  --muted-rgb: 148 148 142;
+  --ink-rgb: 17 17 16;
+  --paper-rgb: 241 240 236;
+  --paper-dim-rgb: 193 192 185;
+  --surface-rgb: 25 25 24;
+  --surface-2-rgb: 34 34 32;
+  --surface-3-rgb: 45 45 42;
+  --line-rgb: 43 43 40;
+  --line-strong-rgb: 66 66 61;
+  --muted-rgb: 152 152 144;
   --live-rgb: 239 83 80;
+
+  --fq-shadow: 0 3px 14px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --fq-shadow-elevated: 0 18px 42px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.07) inset;
 }
 
-/* ---------------- COLOR DE RESALTE POR LOCUTOR (MODO CLARO) ---------------- */
-[data-host="xander"] {
-  --signal: #8f2438;
-  --signal-rgb: 143 36 56;
-  --acid: #8f2438;
-  --acid-rgb: 143 36 56;
-  --on-signal: #ffffff;
-  --on-acid: #ffffff;
+/* --------------------- PRESETS REACTIVOS CLARO/OSCURO ---------------------- */
+[data-radius="compact"] {
+  --fq-radius: 8px;
+  --fq-radius-btn: 7px;
+}
+[data-radius="balanced"] {
+  --fq-radius: 14px;
+  --fq-radius-btn: 10px;
+}
+[data-radius="pill"] {
+  --fq-radius: 22px;
+  --fq-radius-btn: 999px;
 }
 
-[data-host="sari"] {
-  --signal: #c62828;
-  --signal-rgb: 198 40 40;
-  --acid: #c62828;
-  --acid-rgb: 198 40 40;
-  --on-signal: #ffffff;
-  --on-acid: #ffffff;
+[data-preset="material-you"][data-theme="light"] {
+  --ink: #f4f6f2;
+  --surface-2: #e7ede5;
+  --ipod-shell: #eaf0e8;
+}
+[data-preset="material-you"][data-theme="dark"] {
+  --ink: #111512;
+  --surface: #181e1a;
+  --surface-2: #222a24;
+  --ipod-shell: #1a211c;
 }
 
-[data-host="jai"] {
-  --signal: #1d4ed8;
-  --signal-rgb: 29 78 216;
-  --acid: #1d4ed8;
-  --acid-rgb: 29 78 216;
-  --on-signal: #ffffff;
-  --on-acid: #ffffff;
+[data-preset="liquid-glass"][data-theme="light"] {
+  --fq-shadow: 0 8px 30px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  --fq-shadow-elevated: 0 18px 48px rgba(15, 23, 42, 0.12), 0 1px 1px rgba(255, 255, 255, 0.95) inset;
+}
+[data-preset="liquid-glass"][data-theme="dark"] {
+  --fq-shadow: 0 10px 34px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
+  --fq-shadow-elevated: 0 22px 54px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.18) inset;
 }
 
-[data-host="bry"] {
-  --signal: #1f6e3f;
-  --signal-rgb: 31 110 63;
-  --acid: #1f6e3f;
-  --acid-rgb: 31 110 63;
-  --on-signal: #ffffff;
-  --on-acid: #ffffff;
+[data-preset="spotify"][data-theme="dark"] {
+  --ink: #0f0f0f;
+  --surface: #181818;
+  --surface-2: #242424;
+  --ipod-shell: #161616;
 }
 
-/* ---------------- COLOR DE RESALTE POR LOCUTOR (MODO OSCURO) --------------- */
-[data-theme="dark"][data-host="xander"] {
-  --signal: #e0637a;
-  --signal-rgb: 224 99 122;
-  --acid: #e0637a;
-  --acid-rgb: 224 99 122;
-  --on-signal: #121212;
-  --on-acid: #121212;
+[data-preset="apple-music"][data-theme="light"] {
+  --ink: #f9f9fb;
+  --surface: #ffffff;
+  --surface-2: #f1f1f5;
+  --ipod-shell: #f5f5f8;
+}
+[data-preset="apple-music"][data-theme="dark"] {
+  --ink: #141416;
+  --surface: #1e1e22;
+  --surface-2: #28282e;
+  --ipod-shell: #1b1b1f;
 }
 
-[data-theme="dark"][data-host="sari"] {
-  --signal: #ef5350;
-  --signal-rgb: 239 83 80;
-  --acid: #ef5350;
-  --acid-rgb: 239 83 80;
-  --on-signal: #121212;
-  --on-acid: #121212;
+[data-preset="soundcloud"][data-theme="light"] {
+  --ink: #f5f4f0;
+  --ipod-shell: #eceae3;
 }
 
-[data-theme="dark"][data-host="jai"] {
-  --signal: #60a5fa;
-  --signal-rgb: 96 165 250;
-  --acid: #60a5fa;
-  --acid-rgb: 96 165 250;
-  --on-signal: #121212;
-  --on-acid: #121212;
+/* --------------------- FONDOS REACTIVOS A CLARO/OSCURO --------------------- */
+[data-bg-style="tonal"] body {
+  background-image: radial-gradient(
+    ellipse 80% 55% at 50% -10%,
+    rgb(var(--signal-rgb) / 0.12),
+    transparent 65%
+  );
 }
 
-[data-theme="dark"][data-host="bry"] {
-  --signal: #4ade80;
-  --signal-rgb: 74 222 128;
-  --acid: #4ade80;
-  --acid-rgb: 74 222 128;
-  --on-signal: #121212;
-  --on-acid: #121212;
+[data-bg-style="warm-glow"] body {
+  background-image:
+    radial-gradient(circle at 12% 14%, rgb(var(--signal-rgb) / 0.14), transparent 42%),
+    radial-gradient(circle at 88% 82%, rgb(var(--signal-rgb) / 0.08), transparent 45%);
+}
+
+[data-bg-style="editorial-grain"] body {
+  background-image: radial-gradient(rgb(var(--paper-rgb) / 0.055) 1px, transparent 0);
+  background-size: 20px 20px;
 }
 
 * {
@@ -180,7 +197,7 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  transition: background-color 180ms ease, color 180ms ease;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 ::selection {
@@ -200,6 +217,7 @@ body {
   h4 {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.015em;
   }
   p {
     text-wrap: pretty;
@@ -222,61 +240,91 @@ body {
   .display {
     font-family: var(--font-display);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.08;
   }
 
-  .btn {
-    @apply inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3.5 text-sm transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
-    border-color: var(--line-strong);
-    background: var(--surface);
-    color: var(--paper);
+  /* Superficies reactivas a transparencia, preset y tema claro/oscuro */
+  .fq-surface,
+  .panel {
+    border-radius: var(--fq-radius);
+    border: 1px solid rgb(var(--line-rgb) / 0.9);
+    background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
+    backdrop-filter: blur(var(--fq-blur));
+    -webkit-backdrop-filter: blur(var(--fq-blur));
+    box-shadow: var(--fq-shadow);
+    transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
   }
+
+  .fq-surface-elevated {
+    box-shadow: var(--fq-shadow-elevated);
+  }
+
+  .fq-tactile-btn,
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center gap-2 border px-3.5 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45;
+    border-radius: var(--fq-radius-btn);
+    border-color: var(--line-strong);
+    background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
+    color: var(--paper);
+    box-shadow: 0 2px 0 rgb(var(--paper-rgb) / 0.08);
+  }
+  .fq-tactile-btn:hover:not(:disabled),
   .btn:hover:not(:disabled) {
     border-color: var(--paper);
-    background: var(--surface-2);
+    background-color: var(--surface-2);
+  }
+  .fq-tactile-btn:active:not(:disabled),
+  .btn:active:not(:disabled) {
+    box-shadow: 0 0 0 transparent;
   }
 
-  .btn-signal {
-    background: var(--signal);
-    border-color: var(--signal);
-    color: var(--on-signal);
-  }
-  .btn-signal:hover:not(:disabled) {
-    filter: brightness(1.06);
-    background: var(--signal);
-    border-color: var(--signal);
-    color: var(--on-signal);
-  }
-
+  .fq-tactile-btn-signal,
+  .btn-signal,
   .btn-acid {
-    background: var(--signal);
+    background-color: var(--signal);
     border-color: var(--signal);
     color: var(--on-signal);
+    box-shadow: 0 3px 12px rgb(var(--signal-rgb) / 0.28);
   }
+  .fq-tactile-btn-signal:hover:not(:disabled),
+  .btn-signal:hover:not(:disabled),
   .btn-acid:hover:not(:disabled) {
     filter: brightness(1.06);
-    background: var(--signal);
+    background-color: var(--signal);
     border-color: var(--signal);
     color: var(--on-signal);
   }
 
+  .fq-tactile-btn-ghost,
   .btn-ghost {
-    background: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  .fq-hardware-btn,
+  .ipod-btn {
+    background-color: var(--ipod-wheel);
+    border: 1px solid var(--ipod-shell-edge);
+    color: var(--paper);
+    box-shadow: 0 2px 5px rgb(var(--paper-rgb) / 0.09), 0 1px 0 rgba(255, 255, 255, 0.3) inset;
+  }
+  .fq-hardware-btn:hover:not(:disabled),
+  .ipod-btn:hover:not(:disabled) {
+    border-color: var(--signal);
+    color: var(--signal);
   }
 
   .field {
-    @apply w-full rounded-md border bg-surface px-3 py-2 text-sm text-paper outline-none transition-colors;
+    @apply w-full border bg-surface px-3 py-2 text-sm text-paper outline-none transition-colors;
+    border-radius: var(--fq-radius-btn);
     border-color: var(--line-strong);
   }
   .field:focus {
     border-color: var(--signal);
+    box-shadow: 0 0 0 3px rgb(var(--signal-rgb) / 0.16);
   }
   .field::placeholder {
     color: var(--muted);
-  }
-
-  .panel {
-    @apply rounded-lg border border-line bg-surface;
   }
 
   .pill {
@@ -291,29 +339,24 @@ body {
   }
 
   .ipod-chassis {
-    background: var(--ipod-shell);
+    border-radius: var(--fq-radius);
+    background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
+    backdrop-filter: blur(var(--fq-blur));
+    -webkit-backdrop-filter: blur(var(--fq-blur));
     border: 1px solid var(--ipod-shell-edge);
+    box-shadow: var(--fq-shadow-elevated);
   }
 
   .ipod-screen {
+    border-radius: calc(var(--fq-radius) - 4px);
     background: var(--ipod-screen);
     border: 1px solid var(--line);
-  }
-
-  .ipod-btn {
-    background: var(--ipod-wheel);
-    border: 1px solid var(--ipod-shell-edge);
-    color: var(--paper);
-  }
-  .ipod-btn:hover:not(:disabled) {
-    border-color: var(--signal);
-    color: var(--signal);
   }
 
   .input-range {
     -webkit-appearance: none;
     appearance: none;
-    height: 4px;
+    height: 6px;
     border-radius: 999px;
     background: var(--line-strong);
     cursor: pointer;
@@ -321,18 +364,24 @@ body {
   .input-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    height: 13px;
-    width: 13px;
+    height: 16px;
+    width: 16px;
     border-radius: 999px;
     background: var(--signal);
     border: 2px solid var(--surface);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .input-range::-webkit-slider-thumb:hover {
+    transform: scale(1.22);
   }
   .input-range::-moz-range-thumb {
-    height: 13px;
-    width: 13px;
+    height: 16px;
+    width: 16px;
     border: 2px solid var(--surface);
     border-radius: 999px;
     background: var(--signal);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   }
 
   .prose-fq {
@@ -399,7 +448,8 @@ body {
   }
 
   .tab-btn {
-    @apply flex items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-xs font-medium transition-colors;
+    @apply flex items-center justify-between gap-3 px-3 py-2 text-left text-xs font-medium transition-colors;
+    border-radius: var(--fq-radius-btn);
     color: var(--muted);
   }
   .tab-btn:hover {

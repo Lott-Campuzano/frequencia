@@ -711,7 +711,9 @@ export async function probeRemoteAudio(
       res.status === 404
         ? "Archivo no encontrado (HTTP 404). Revisa el enlace."
         : res.status === 403
-          ? `Acceso denegado (HTTP 403) en ${norm.provider}. Revisa que el archivo sea público.`
+          ? norm.provider === "gdrive"
+            ? "El Drive no es público"
+            : "El link no es público"
           : `El servidor respondió HTTP ${res.status}.`;
     return {
       ok: false,
@@ -782,7 +784,10 @@ export async function probeRemoteAudio(
       contentType: "text/html",
       bytes: null,
       format: null,
-      error: `El enlace de ${norm.provider} devolvió HTML en lugar de audio. Verifica que sea un enlace público directo.`,
+      error:
+        norm.provider === "gdrive"
+          ? "El Drive no es público"
+          : "El link no es público",
     };
   }
 

@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FREQUENCIA 140.1">
-  <rect width="64" height="64" fill="#0b0a09"/>
-  <rect x="4" y="4" width="56" height="56" fill="none" stroke="#ff4d12" stroke-width="4"/>
-  <path d="M20 44V20h24v6H27v4h13v6H27v8z" fill="#f5f0e6"/>
-  <circle cx="48" cy="45" r="4" fill="#d9ff3d"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <g stroke="#FF6B00" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(0 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(45 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(90 128 128)" />
+    <ellipse cx="128" cy="128" rx="92" ry="38" transform="rotate(135 128 128)" />
+  </g>
 </svg>

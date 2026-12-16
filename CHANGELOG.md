@@ -8,6 +8,52 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [3.0.0] — "Reno Ichikawa" — 2026-12-16
+
+*(Salto directo a versión mayor `3.0.0`, descartando `2.5.0` por el rediseño arquitectónico, visual, de seguridad y de streaming).*
+
+### Blindaje de seguridad, auditoría integral y umbral de bloqueo por IP
+- **Sanitización integral ([`src/lib/sanitize.ts`](src/lib/sanitize.ts), [`src/lib/schemas.ts`](src/lib/schemas.ts)):** validación estricta en entradas y salidas contra XSS, inyección HTML/script, *path traversal*, ataques BiDi (*Trojan Source*), credenciales embebidas en URL y homógrafos punycode (`xn--`).
+- **Protección DDoS y bloqueo por IP persistente ([`src/lib/rate-limit.ts`](src/lib/rate-limit.ts), [`src/lib/auth.ts`](src/lib/auth.ts)):** respaldo en `public.ip_rate_limits` + poda de memoria (`MAX_BUCKETS = 8000`). Umbral exacto en `/api/admin/login`: **5 intentos fallidos en 15 minutos -> bloqueo temporal de 15 minutos por IP**. Ingesta multimedia limitada a **1 archivo por minuto por IP**.
+- **Base de datos y RLS ([`supabase/migrations/0008_v3_locutores_security_rewind.sql`](supabase/migrations/0008_v3_locutores_security_rewind.sql)):** políticas RLS explícitas *fail-closed* en el 100 % de las tablas privadas (0 avisos RLS en Supabase Security Advisors) y buckets aislados (`masters_private`, `quarantine_private`, `audio_public`, `covers_public`, `locutores`).
+- **Cabeceras HTTP y supply chain ([`next.config.ts`](next.config.ts)):** CSP endurecida, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, HSTS, `Accept-Ranges: bytes`, `Content-Disposition: inline`, bloqueo de hooks sospechosos y política de **cero vulnerabilidades críticas/altas CVE**.
+
+### Identidad `Locutor` / `Locutores`, Favicon oficial y sección `Nosotros`
+- **Terminología 100 % unificada:** sustituido cualquier rastro de `Host`/`Hosts` por **`Locutor`/`Locutores`** en interfaz, rutas API, esquema SQL, Edge Functions y documentación.
+- **Nuevo Favicon oficial (`gemini.svg.svg`):** configurado desde `docs/assets/gemini-svg.svg` hacia [`public/favicon.svg`](public/favicon.svg), [`public/gemini.svg.svg`](public/gemini.svg.svg), iconos Apple/PWA y [`public/manifest.webmanifest`](public/manifest.webmanifest).
+- **Concepto real en llamada desde casa:** guiones, efectos y narrativa reflejan a los 4 amigos conectados por videollamada/audiollamada desde casa (sin cabina física).
+- **Biografías profundas en `/historia` (`Nosotros`):** historias completas de **Bry, Sari, Jai y Xander** (origen, momento clave de su carrera, nacimiento de la radio, recuerdo compartido y sueños a futuro) + generador con OpenAI en `/api/admin/locutores/generate-bio` y bucket público `locutores` en Supabase Storage.
+
+### Pipeline ultrarrápido `<800 ms`, Anti-Malware, efectos domésticos y continuidad móvil
+- **Ingesta segura y transcodificación automática ([`src/lib/media-security.ts`](src/lib/media-security.ts), [`src/lib/media-pipeline.ts`](src/lib/media-pipeline.ts), [`/api/admin/ingest`](src/app/api/admin/ingest/route.ts)):**
+  - Formatos estrictos: audio (`.mp3`, `.wav`, `.ogg`, `.flac`, máx. 200 MB) y portadas (`.jpg`, `.jpeg`, `.png`, `.webp`, máx. 10 MB; `.svg` estrictamente prohibido en subidas).
+  - Resolutor obligatorio de enlaces (Google Drive con error `"El Drive no es público"`, OneDrive con `"El link no es público"`, GitHub `/blob/` -> `raw` y releases, Cloudflare R2 y directo `audio/*`).
+  - Validación por **Magic Bytes**, rechazo de dobles extensiones y firmas peligrosas, cuarentena en `/uploads/quarantine/`, maestros privados en `/storage/masters/`, protección **Anti-SSRF** (máx. 3 redirects) y auditoría en `media_security_logs`.
+  - Transcodificación `ffmpeg` con watchdog `120 s`: **OPUS 128k VBR**, **OPUS 96k** (red lenta), **HLS AAC 128k** (primer chunk de 2 s + chunks de 6 s para Safari/iOS), normalización `-14 LUFS`, `waveform.json` ligero y portadas `cover-800.webp` / `cover-200.webp` (Q82, sin EXIF).
+- **Streaming adaptativo y gapless ([`src/hooks/use-radio-engine.ts`](src/hooks/use-radio-engine.ts)):** `preload="metadata"`, precarga del primer chunk de la siguiente pista, `206 Partial Content`, caché CDN inmutable (`max-age=31536000, immutable`) y reproducción continua con pantalla bloqueada vía **Media Session API**.
+- **Efectos de sonido domésticos ([`src/lib/domestic-sfx.ts`](src/lib/domestic-sfx.ts), [`src/lib/client-sfx.ts`](src/lib/client-sfx.ts)):** caída accidental en escritorio, micro-corte de señal/reinicio en cambios de turno, ladrido de perro a lo lejos e interrupciones cotidianas en casa.
+- **Reproductor flotante externo personalizable ([`src/components/external-mini-player.tsx`](src/components/external-mini-player.tsx)):** implementado mediante **Document Picture-in-Picture** solo en navegadores con soporte nativo verificado (Chromium escritorio), manteniendo continuidad con pantalla bloqueada en móvil y demás plataformas sin soluciones frágiles.
+
+### Nueva experiencia `Rewind`, rediseño personalizable (Tailwind + Motion) y Panel Admin integral
+- **`Rewind` sin cuentas ([`/rewind`](src/app/rewind/page.tsx), [`/api/rewind`](src/app/api/rewind/route.ts)):** resumen estilo Spotify Wrapped (locutor más escuchado, tiempo total acumulado y géneros/secciones favoritas) asociado únicamente al hash HMAC-SHA256 de la IP de escucha.
+- **Sistema de diseño personalizable y táctil ([`src/design-system/`](src/design-system/)):** Tailwind CSS + Framer Motion con 6 presets reactivos a **Claro/Oscuro** (*Editorial Clásico*, *Material You*, *Liquid Glass*, *Apple Music*, *Spotify*, *SoundCloud*), controles de transparencia, fondos, geometría, acento con auto-contraste WCAG AA, combinaciones **Google Fonts** con base **`Times New Roman` + `Inter`** (cero `Helvetica`), eliminación del tema dinámico global sustituido por [`LocutorSealBadge`](src/design-system/primitives.tsx), y créditos ocultos en la UI pública de producción conservados intactos en GitHub.
+- **Panel `/admin` renovado:**
+  - Gestión dinámica de locutores temporales y permanentes (crear con historia/voz/foto, activar/desactivar, eliminar, generar biografía con OpenAI).
+  - Edición de metadatos de canciones sin resubir audio + **eliminación en cascada por artista** (base de datos + archivos en almacenamiento).
+  - Gestor de anuncios renderizados en vivo en `/anuncios`.
+  - Se añadió un **bot de moderación** para dedicatorias y anuncios de negocios, con gestor de términos prohibidos en tiempo real en `/admin → Moderación`.
+  - Panel de **Emergencia** (`/admin → Emergencia`) con *kill switches* en caliente y diagnóstico `/api/health`.
+
+### SEO, Vista Previa en Redes, Resiliencia, Compuerta `test` y Repositorios Independientes
+- **Vista previa social renovada ([`public/og-image.png`](public/og-image.png)):** reemplazada la foto de Jai por la tarjeta oficial con **La Freqüencia** y el icono `gemini.svg.svg`, junto con [`robots.ts`](src/app/robots.ts), [`sitemap.ts`](src/app/sitemap.ts) y guía paso a paso en [`docs/INDEXACION-SEO.md`](docs/INDEXACION-SEO.md).
+- **Resiliencia y protocolos de emergencia:** *circuit breakers* (`src/lib/resilience.ts`), degradación elegante y playbooks en [`docs/PROTOCOLOS-EMERGENCIA.md`](docs/PROTOCOLOS-EMERGENCIA.md).
+- **Programa QA ISO/IEC 25010 & 27001 y compuerta en rama `test`:** 13 dominios automatizados, benchmark real `ffmpeg`, `.coderabbit.yaml` y `.github/workflows/test-gate.yml` bloqueando el paso a producción ante cualquier fallo o CVE crítico/alto.
+- **Repositorios independientes publicados:**
+  - Sistema de Diseño: [`Lott-Campuzano/frequencia-design-system`](https://github.com/Lott-Campuzano/frequencia-design-system)
+  - Programa de Pruebas y Seguridad: [`Lott-Campuzano/frequencia-security-qa`](https://github.com/Lott-Campuzano/frequencia-security-qa)
+
+---
+
 ## [2.4.2] — 2026-12-13
 
 ### Tono familiar mexicano sin insultos (audiencia amplia)

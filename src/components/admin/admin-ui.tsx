@@ -83,21 +83,32 @@ export function Notice({
 export function ConfirmButton({
   onConfirm,
   children,
+  label,
+  confirmLabel,
+  confirmText,
+  busy = false,
   className = "",
 }: {
   onConfirm: () => void;
-  children: ReactNode;
+  children?: ReactNode;
+  label?: string;
+  confirmLabel?: string;
+  confirmText?: string;
+  busy?: boolean;
   className?: string;
 }) {
   return (
     <button
       type="button"
+      disabled={busy}
       className={`btn btn-ghost min-h-8 px-2.5 py-1 text-xs ${className}`}
       onClick={() => {
-        if (window.confirm("¿Seguro? Esta acción no se puede deshacer.")) onConfirm();
+        const promptMsg =
+          confirmText ?? confirmLabel ?? "¿Seguro? Esta acción no se puede deshacer.";
+        if (window.confirm(promptMsg)) onConfirm();
       }}
     >
-      {children}
+      {children ?? label ?? "Eliminar"}
     </button>
   );
 }
