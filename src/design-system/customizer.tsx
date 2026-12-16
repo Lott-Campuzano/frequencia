@@ -248,7 +248,7 @@ function ThemeCustomizerDrawer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-xs"
+            className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-sm"
             aria-hidden="true"
           />
           <motion.aside

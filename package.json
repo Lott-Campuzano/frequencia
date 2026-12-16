@@ -18,6 +18,7 @@
     "test:security": "node scripts/security-check.mjs",
     "test:qa": "node scripts/qa-suite.mjs",
     "test:benchmark": "node scripts/media-benchmark.mjs",
+    "test:all": "node scripts/unit-tests.mjs && node scripts/qa-suite.mjs",
     "test:load": "node scripts/load-test.mjs"
   },
   "dependencies": {

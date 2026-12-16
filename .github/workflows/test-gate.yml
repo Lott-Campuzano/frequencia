@@ -70,7 +70,13 @@ jobs:
         run: pnpm typecheck
 
       - name: Compilación de producción Next.js
-        run: pnpm build
+        run: |
+          set -o pipefail
+          if ! pnpm build 2>&1 | tee /tmp/next-build.log; then
+            ERR=$(tail -n 45 /tmp/next-build.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-3500)
+            echo "::error title=NEXT_BUILD_FAIL::${ERR}"
+            exit 1
+          fi
 
       - name: Pruebas unitarias (seguridad, audio-stitch, locutores)
         run: node scripts/unit-tests.mjs
