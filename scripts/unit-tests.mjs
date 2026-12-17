@@ -521,6 +521,20 @@ await test("20. Presets: modo original (oscuro/claro) coincide con las capturas"
   assert.equal(tokensMod.presetShowcaseMode("windows-95"), "light");
 });
 
+await test("21. Transparencia 0-100 y redondeo 0-100 (0 recto, 100 Apple) con migración", () => {
+  const sane = tokensMod.migrateLegacyCustomization;
+  assert.equal(tokensMod.presetCornerRadius("windows-95"), 0);
+  assert.equal(tokensMod.presetCornerRadius("ios-27"), 100);
+  const c = tokensMod.DEFAULT_CUSTOMIZATION;
+  assert.ok(c.cornerRadius >= 0 && c.cornerRadius <= 100);
+  if (sane) {
+    assert.equal(sane({ transparency: 100 }).transparency, 100);
+    assert.equal(sane({ transparency: 999 }).transparency, 100);
+    assert.equal(sane({ radiusScale: "pill" }).cornerRadius, 72);
+    assert.equal(sane({ cornerRadius: -5 }).cornerRadius, 0);
+  }
+});
+
 console.log(`\nResumen unit-tests: ${passed} pruebas aprobadas.`);
 if (process.exitCode && process.exitCode !== 0) {
   process.exit(process.exitCode);

@@ -1,0 +1,23 @@
+name: audio-voices-check
+# Por que: comprobar con audio real que las voces de los 4 locutores y sus transiciones no suenan rotas.
+# Cuando: manual (workflow_dispatch) y en PRs a main que toquen audio. Requiere el secreto ELEVENLABS_API_KEY.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ["src/lib/audio-stitch.ts", "src/lib/elevenlabs.ts", "src/hooks/use-radio-engine.ts", "scripts/audio-voices-check.mjs"]
+permissions:
+  contents: read
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Voces y transiciones reales
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        run: node scripts/audio-voices-check.mjs

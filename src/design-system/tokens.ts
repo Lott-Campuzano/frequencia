@@ -121,6 +121,8 @@ export type UiCustomization = {
   backgroundStyle: BackgroundStyleId;
   fontPairing: FontPairingId;
   radiusScale: "compact" | "balanced" | "pill";
+  /** Redondeo de esquinas 0-100: 0 = esquinas rectas, 100 = redondeo tipico de Apple. (v3.1.1) */
+  cornerRadius: number;
   /** Cursor magnético personalizado Awwwards en escritorio con puntero fino. */
   magneticCursor: boolean;
 };
@@ -1448,6 +1450,32 @@ export function presetShowcaseMode(id: string): "light" | "dark" {
   return DARK_SHOWCASE_PRESETS.includes(id) ? "dark" : "light";
 }
 
+/** Redondeo nativo (0-100) de cada tema; los temas retro de hardware son rectos y los de Apple, muy redondos. */
+const PRESET_CORNER_RADIUS: Record<string, number> = {
+  "ios-27": 100,
+  "liquid-glass": 100,
+  "ios-7": 70,
+  "iphone-os-1": 60,
+  "macos-x-aqua": 70,
+  "windows-xp": 25,
+  "windows-95": 0,
+  "mac-system-1": 0,
+  beos: 5,
+  "teletext-crt": 0,
+  "opencode-tui": 0,
+  "windows-phone-metro": 0,
+  nothing: 12,
+  "nothing-os": 12,
+  "arch-kde": 30,
+};
+
+/** Redondeo 0-100 con el que arranca un tema (el usuario lo ajusta despues). */
+export function presetCornerRadius(id: string): number {
+  if (id in PRESET_CORNER_RADIUS) return PRESET_CORNER_RADIUS[id];
+  const r = findThemePreset(id).defaultRadius;
+  return r === "compact" ? 18 : r === "pill" ? 85 : 42;
+}
+
 export function findThemePreset(id: string | null | undefined): ThemePresetMeta {
   if (!id) return RADIO_PRESETS[0];
   // Migración automática de presets anteriores v3.0.0
@@ -1549,6 +1577,7 @@ export const DEFAULT_CUSTOMIZATION: UiCustomization = {
   backgroundStyle: "editorial-grain",
   fontPairing: "preset-auto",
   radiusScale: "balanced",
+  cornerRadius: 42,
   magneticCursor: true,
 };
 
@@ -1571,7 +1600,7 @@ export function migrateLegacyCustomization(raw: unknown): UiCustomization {
         : null,
     transparency:
       typeof obj.transparency === "number" && Number.isFinite(obj.transparency)
-        ? Math.max(0, Math.min(65, Math.round(obj.transparency)))
+        ? Math.max(0, Math.min(100, Math.round(obj.transparency)))
         : DEFAULT_CUSTOMIZATION.transparency,
     backgroundStyle:
       obj.backgroundStyle === "solid" ||
@@ -1587,6 +1616,15 @@ export function migrateLegacyCustomization(raw: unknown): UiCustomization {
       obj.radiusScale === "compact" || obj.radiusScale === "balanced" || obj.radiusScale === "pill"
         ? obj.radiusScale
         : DEFAULT_CUSTOMIZATION.radiusScale,
+    // Migracion: configuraciones viejas solo traian compact/balanced/pill.
+    cornerRadius:
+      typeof obj.cornerRadius === "number" && Number.isFinite(obj.cornerRadius)
+        ? Math.max(0, Math.min(100, Math.round(obj.cornerRadius)))
+        : obj.radiusScale === "compact"
+          ? 18
+          : obj.radiusScale === "pill"
+            ? 72
+            : DEFAULT_CUSTOMIZATION.cornerRadius,
     magneticCursor: typeof obj.magneticCursor === "boolean" ? obj.magneticCursor : true,
   };
 }

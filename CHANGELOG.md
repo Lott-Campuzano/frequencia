@@ -14,6 +14,13 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 - **Temas distintos a las capturas:** al elegir un preset ahora se aplica con su modo original (oscuro para Nothing OS, GNOME Catppuccin, OpenCode TUI, webOS, Windows Phone Metro, Arch + KDE y Teletext; claro para el resto). Antes se conservaba el modo previo (Auto/Claro/Oscuro) y por eso se veían distintos. Puedes cambiarlo después con Auto/Claro/Oscuro.
 - El script de capturas usa ahora los valores nativos reales de cada preset (transparencia, fondo, radio), así las capturas coinciden con la app.
 
+### Nuevo
+- **Transparencia 0-100:** 0 = opaco, 100 = vidrio real (desenfoque hasta 40 px y saturación).
+- **Redondeo de esquinas 0-100:** 0 = recto, 100 = redondeo tipo Apple. Cada tema arranca con su propio redondeo (Windows 95 recto, iOS 27 al máximo) y puedes ajustarlo.
+- **Modo oscuro refinado:** bordes y sombras más legibles en paneles.
+- **Menos relleno visual:** se quitaron etiquetas decorativas ("FQ 140.1", encabezados en color que no aportaban).
+- **Pruebas de audio reales** con las voces de los 4 locutores (`scripts/audio-voices-check.mjs`, workflow `audio-voices-check`, requiere el secreto `ELEVENLABS_API_KEY`) y prueba de humo de la radio en Chromium (`scripts/smoke-radio.mjs`).
+
 ### Pruebas nuevas (compuerta de CI)
 - 17: transiciones sin perder frames con pausa negativa y `trimStartMs` respetando el *bit reservoir*.
 - 18: las voces terminan completas (crossfade solo en canciones).
