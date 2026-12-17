@@ -1,0 +1,142 @@
+name: Capturar pantallas reales (v3.0.0 y v3.1.0 Nostalgia UI)
+
+on:
+  push:
+    branches:
+      - test
+    paths:
+      - "scripts/capture-screenshots.mjs"
+      - "scripts/build-preset-mosaic.py"
+      - ".github/workflows/capture-screenshots.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture-screenshots:
+    name: Chromium + Google Fonts · Capturas v3.0.0 y v3.1.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repositorio completo (con tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Instalar ffmpeg y Python Pillow
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
+
+      - name: Instalar dependencias del proyecto (v3.1.0)
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar Playwright Chromium en carpeta temporal aislada
+        run: |
+          mkdir -p /tmp/pw
+          cd /tmp/pw
+          npm init -y >/dev/null
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+
+      - name: Preparar y compilar tag exacto v3.0.0 en worktree aislado
+        run: |
+          git worktree add --detach /tmp/v300 v3.0.0
+          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/v300/node_modules
+          cd /tmp/v300
+          pnpm audio:demo
+          pnpm build
+
+      - name: Compilar versión v3.1.0 actual
+        run: |
+          pnpm audio:demo
+          pnpm build
+
+      - name: Levantar servidores v3.0.0 y v3.1.0 y capturar todas las pantallas
+        env:
+          CAPTURE_ADMIN_PASS: demo-capture-pass-2026
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/v300/.data "$GITHUB_WORKSPACE/.data"
+
+          (
+            cd /tmp/v300
+            PORT=3030 \
+            ADMIN_PASSWORD="$CAPTURE_ADMIN_PASS" \
+            ADMIN_SESSION_SECRET="capture-secret-v30-local-only" \
+            NEXT_PUBLIC_SITE_URL="http://localhost:3030" \
+            pnpm exec next start -p 3030 >/tmp/v300.log 2>&1
+          ) &
+          PID_V30=$!
+
+          (
+            cd "$GITHUB_WORKSPACE"
+            PORT=3031 \
+            ADMIN_PASSWORD="$CAPTURE_ADMIN_PASS" \
+            ADMIN_SESSION_SECRET="capture-secret-v31-local-only" \
+            NEXT_PUBLIC_SITE_URL="http://localhost:3031" \
+            pnpm exec next start -p 3031 >/tmp/v310.log 2>&1
+          ) &
+          PID_V31=$!
+
+          cleanup() {
+            kill "$PID_V30" "$PID_V31" 2>/dev/null || true
+            git worktree remove --force /tmp/v300 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for port in 3030 3031; do
+            READY=0
+            for i in $(seq 1 40); do
+              if curl -sf "http://localhost:${port}/" >/dev/null; then
+                echo "Servidor en puerto ${port} listo."
+                READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "$READY" -ne 1 ]; then
+              ERR=$(tail -n 30 "/tmp/v${port: -2}0.log" 2>/dev/null | tr '\n' ' ' | cut -c1-2000)
+              echo "::error title=SERVER_START_FAIL_${port}::${ERR}"
+              exit 1
+            fi
+          done
+
+          set +e
+          PLAYWRIGHT_PATH=/tmp/pw/node_modules/playwright \
+          V30_URL="http://localhost:3030" \
+          V31_URL="http://localhost:3031" \
+          node scripts/capture-screenshots.mjs 2>&1 | tee /tmp/capture.log
+          CAP_RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$CAP_RC" -ne 0 ]; then
+            ERR=$(tail -n 40 /tmp/capture.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-3500)
+            echo "::error title=CAPTURE_SCRIPT_FAIL::${ERR}"
+            exit "$CAP_RC"
+          fi
+
+          python3 scripts/build-preset-mosaic.py
+
+      - name: Limpiar artefactos temporales y publicar capturas en la rama actual
+        run: |
+          rm -rf .data public/uploads public/covers public/audio/*-opus* storage uploads 2>/dev/null || true
+          git checkout -- public/audio 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/assets/v3.0 docs/assets/v3.1
+          if ! git diff --cached --quiet; then
+            git commit -m "docs(assets): añadir capturas reales de v3.0.0 y v3.1.0 (presets, personalización y panel admin)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "Sin cambios nuevos en capturas."
+          fi

@@ -45,6 +45,74 @@ Para que la comunidad pueda reciclar la ingeniería de **La Freqüencia** en otr
 
 ---
 
+## Capturas del proyecto (`v3.1.0` y `v3.0.0`)
+
+### Versión `v3.1.0` — Nostalgia UI, Personalización, Presets y Panel `/admin`
+
+#### Selector en vivo Nostalgia UI (`data-theme`) y controles granulares reactivos Claro/Oscuro
+
+| Selector Nostalgia UI (26 temas + filtro por categoría + ratio AA) | Controles granulares (transparencia, textura, geometría, cursor y Google Fonts) |
+| :---: | :---: |
+| ![Selector Nostalgia UI v3.1.0](docs/assets/v3.1/v3.1-personalizacion-nostalgia-ui.png) | ![Controles granulares Nostalgia UI v3.1.0](docs/assets/v3.1/v3.1-personalizacion-controles-granulares.png) |
+
+#### Estilos de radio v3.1.0 (Nothing reemplaza a Apple Music + Material You Expressive + Liquid Glass real)
+
+| Editorial Clásico Oscuro (24/7 bloques de 6 h · c/6 canciones) | Nuevo estilo **Nothing** (OLED `#000` · `#D71921` · `Silkscreen`) |
+| :---: | :---: |
+| ![Inicio Editorial Oscuro v3.1.0](docs/assets/v3.1/v3.1-inicio-editorial-oscuro.png) | ![Preset Nothing v3.1.0](docs/assets/v3.1/v3.1-preset-nothing.png) |
+
+| **Material You Expressive** (tokens tonales M3) | **Liquid Glass** (motor refractivo real `liquid-glass.js`) |
+| :---: | :---: |
+| ![Preset Material You Expressive v3.1.0](docs/assets/v3.1/v3.1-preset-material-you-expressive.png) | ![Preset Liquid Glass v3.1.0](docs/assets/v3.1/v3.1-preset-liquid-glass.png) |
+
+| **Spotify Style** | **SoundCloud Style** |
+| :---: | :---: |
+| ![Preset Spotify v3.1.0](docs/assets/v3.1/v3.1-preset-spotify.png) | ![Preset SoundCloud v3.1.0](docs/assets/v3.1/v3.1-preset-soundcloud.png) |
+
+#### Galería completa de los 20 presets obligatorios de Nostalgia UI (con Google Fonts reales)
+
+<p align="center">
+  <img src="docs/assets/v3.1/v3.1-nostalgia-20-presets-galeria.png" alt="Galería completa de los 20 presets obligatorios de Nostalgia UI v3.1.0" width="100%" />
+</p>
+
+| `macos-x-aqua` (Mac OS X Aqua) | `windows-95` (Windows 95 · bisel 3D) |
+| :---: | :---: |
+| ![Nostalgia UI Mac OS X Aqua](docs/assets/v3.1/v3.1-nostalgia-macos-x-aqua.png) | ![Nostalgia UI Windows 95](docs/assets/v3.1/v3.1-nostalgia-windows-95.png) |
+
+| `catppuccin-gnome` (GNOME Catppuccin Mocha) | `teletext-crt` (Teletext / CRT Broadcast) |
+| :---: | :---: |
+| ![Nostalgia UI Catppuccin GNOME](docs/assets/v3.1/v3.1-nostalgia-catppuccin-gnome.png) | ![Nostalgia UI Teletext CRT](docs/assets/v3.1/v3.1-nostalgia-teletext-crt.png) |
+
+*(Explora también `ios-27`, `windows-xp`, `opencode-tui`, `mac-system-1` y `windows-phone-metro` en [`docs/PERSONALIZACION-UI.md`](docs/PERSONALIZACION-UI.md)).*
+
+#### Panel `/admin` v3.1.0 — Ingesta drag-and-drop `<800 ms` y Monitor Cloudflare R2 (`3 GB`)
+
+| `/admin → Canciones` (zonas drag-and-drop + `"listo para radio"` + `cover-200.webp`) | `/admin → Emergencia` (Kill Switches + Pool Cloudflare R2 `3 GB` y sesiones activas) |
+| :---: | :---: |
+| ![Admin Ingesta drag-and-drop v3.1.0](docs/assets/v3.1/v3.1-admin-ingesta-dragdrop.png) | ![Admin Emergencia y Monitor R2 v3.1.0](docs/assets/v3.1/v3.1-admin-emergencia-r2.png) |
+
+---
+
+### Versión `v3.0.0` ("Reno Ichikawa") — Evolución histórica y novedades base v3
+
+| Inicio v3.0.0 Claro (`gemini.svg.svg` + `LocutorSealBadge`) | Personalización v3.0.0 (6 presets originales incluyendo Apple Music) |
+| :---: | :---: |
+| ![Inicio v3.0.0 Claro](docs/assets/v3.0/v3.0-inicio-claro.png) | ![Panel de personalización v3.0.0](docs/assets/v3.0/v3.0-personalizacion-drawer.png) |
+
+| Preset Liquid Glass (v3.0.0) | Preset Apple Music (histórico v3.0.0, reemplazado por Nothing en v3.1.0) |
+| :---: | :---: |
+| ![Preset Liquid Glass v3.0.0](docs/assets/v3.0/v3.0-preset-liquid-glass.png) | ![Preset Apple Music v3.0.0](docs/assets/v3.0/v3.0-preset-apple-music.png) |
+
+| **`/rewind`** sin cuentas (huella anónima por IP) | **`/historia` (`Nosotros`)** — biografías profundas en llamada desde casa |
+| :---: | :---: |
+| ![Rewind sin cuentas v3.0.0](docs/assets/v3.0/v3.0-rewind.png) | ![Sección Nosotros v3.0.0](docs/assets/v3.0/v3.0-nosotros.png) |
+
+| `/admin → Locutores` (temporales/permanentes + activar/desactivar) | `/admin → Moderación` (bot de moderación en tiempo real) |
+| :---: | :---: |
+| ![Admin Locutores v3.0.0](docs/assets/v3.0/v3.0-admin-locutores.png) | ![Admin Moderación v3.0.0](docs/assets/v3.0/v3.0-admin-moderacion.png) |
+
+---
+
 ## Seguridad y umbral de bloqueo por IP (Resumen)
 
 - **Login `/admin` (`POST /api/admin/login`):** **5 intentos fallidos en 15 minutos -> bloqueo temporal de 15 minutos por IP** (persistido en `public.ip_rate_limits` + memoria).

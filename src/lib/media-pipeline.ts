@@ -585,8 +585,8 @@ export async function processCoverPipeline(params: {
       validation.sniffed.mime,
     );
 
-    let cover800Url = `/covers/${assetId}/cover-800.webp`;
-    let cover200Url = `/covers/${assetId}/cover-200.webp`;
+    let cover800Url = `/api/media/covers/${assetId}/cover-800.webp`;
+    let cover200Url = `/api/media/covers/${assetId}/cover-200.webp`;
 
     const remote800 = await uploadToPublicBucket(
       "covers_public",
