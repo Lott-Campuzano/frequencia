@@ -915,13 +915,13 @@ export function AdminSongs({
           description="Seguimiento en vivo de conversión OPUS/HLS y sanitización WebP."
         >
           <div className="overflow-x-auto">
-            <table className="admin-table min-w-[680px]">
+            <table className="admin-table w-full">
               <thead>
                 <tr>
                   <th>Nombre</th>
-                  <th>Formato original</th>
+                  <th>Formato</th>
                   <th>Peso original → optimizado</th>
-                  <th>Tiempo de conversión</th>
+                  <th>Tiempo</th>
                   <th>Estado</th>
                 </tr>
               </thead>
@@ -934,22 +934,22 @@ export function AdminSongs({
                           <img
                             src={job.preview200Url}
                             alt={`Miniatura ${job.name}`}
-                            className="h-8 w-8 rounded border border-line object-cover"
+                            className="h-8 w-8 shrink-0 rounded border border-line object-cover"
                           />
                         ) : null}
-                        <span>{job.name}</span>
+                        <span className="truncate max-w-[160px]">{job.name}</span>
                       </div>
                     </td>
                     <td className="font-mono text-xs text-muted">{job.originalFormat}</td>
-                    <td className="font-mono text-xs text-paper">
+                    <td className="whitespace-nowrap font-mono text-xs text-paper">
                       {formatBytes(job.originalBytes)} → {formatBytes(job.optimizedBytes)}
                     </td>
-                    <td className="font-mono text-xs text-muted">
+                    <td className="whitespace-nowrap font-mono text-xs text-muted">
                       {formatDurationMs(job.conversionMs)}
                     </td>
                     <td>
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
+                        className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                           job.status === "listo para radio"
                             ? "bg-signal/15 text-signal"
                             : job.status === "error"

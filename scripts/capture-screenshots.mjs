@@ -419,7 +419,7 @@ async function captureV31(browser) {
   console.log("  [OK] v3.1-admin-ingesta-dragdrop.png");
 
   // 12. Panel /admin v3.1.0 -> Emergencia (Monitor R2 3 GB + TTL 30d/24h + Sesiones activas + Kill Switches)
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 1240 });
   await clickAdminTab(page, "Emergencia");
   await settle(page, 600);
   await page.screenshot({ path: path.join(OUT_V31, "v3.1-admin-emergencia-r2.png") });

@@ -45,3 +45,60 @@ Implementada en [`src/design-system/awwwards-motion.tsx`](../src/design-system/a
 
 - **Pantalla bloqueada / app minimizada:** garantizada por **Media Session API** en [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts) sin pausar jamás en `visibilitychange`; solo libera la sesión activa (`sendBeacon`) al cerrar por completo la aplicación del navegador.
 - **Reproductor flotante fuera del navegador ([`src/components/external-mini-player.tsx`](../src/components/external-mini-player.tsx)):** implementado con **Document Picture-in-Picture API** exclusivamente en navegadores compatibles (Chromium escritorio), sincronizando `data-theme` y `data-mode` en tiempo real; oculto limpiamente en plataformas donde el sistema operativo bloquea ventanas flotantes web (Safari, Firefox, iOS/Android).
+
+---
+
+## 5. Galería visual de Presets y Personalización (`v3.1.0` y `v3.0.0`)
+
+### Mosaico de los 20 presets obligatorios de Nostalgia UI
+
+![Mosaico completo de los 20 presets de Nostalgia UI](./assets/v3.1/v3.1-nostalgia-20-presets-galeria.png)
+
+### Selector en vivo y controles granulares (`v3.1.0`)
+
+| Selector Nostalgia UI (`data-theme` + AA ratio + 26 temas) | Controles granulares (acento WCAG AA, transparencia, fondo, cursor y Google Fonts) |
+| :---: | :---: |
+| ![Selector Nostalgia UI](./assets/v3.1/v3.1-personalizacion-nostalgia-ui.png) | ![Controles granulares Nostalgia UI](./assets/v3.1/v3.1-personalizacion-controles-granulares.png) |
+
+### Los 6 estilos base de radio (`v3.1.0`)
+
+| Editorial Clásico (Claro) | Editorial Clásico (Oscuro) |
+| :---: | :---: |
+| ![Editorial Clásico Claro](./assets/v3.1/v3.1-inicio-editorial-claro.png) | ![Editorial Clásico Oscuro](./assets/v3.1/v3.1-inicio-editorial-oscuro.png) |
+
+| Nothing (reemplaza Apple Music) | Material You Expressive |
+| :---: | :---: |
+| ![Nothing](./assets/v3.1/v3.1-preset-nothing.png) | ![Material You Expressive](./assets/v3.1/v3.1-preset-material-you-expressive.png) |
+
+| Liquid Glass (`liquid-glass.js`) | Spotify Style / SoundCloud Style |
+| :---: | :---: |
+| ![Liquid Glass](./assets/v3.1/v3.1-preset-liquid-glass.png) | ![Spotify Style](./assets/v3.1/v3.1-preset-spotify.png) |
+
+### Capturas a pantalla completa de presets Nostalgia UI (OS Modernos, Retro OS y TUI/CRT)
+
+| `ios-27` (iOS 27) | `macos-x-aqua` (Mac OS X Aqua) |
+| :---: | :---: |
+| ![iOS 27](./assets/v3.1/v3.1-nostalgia-ios-27.png) | ![Mac OS X Aqua](./assets/v3.1/v3.1-nostalgia-macos-x-aqua.png) |
+
+| `windows-xp` (Windows XP Luna) | `windows-95` (Windows 95) |
+| :---: | :---: |
+| ![Windows XP Luna](./assets/v3.1/v3.1-nostalgia-windows-xp.png) | ![Windows 95](./assets/v3.1/v3.1-nostalgia-windows-95.png) |
+
+| `catppuccin-gnome` (GNOME Catppuccin) | `opencode-tui` (OpenCode TUI) |
+| :---: | :---: |
+| ![Catppuccin GNOME](./assets/v3.1/v3.1-nostalgia-catppuccin-gnome.png) | ![OpenCode TUI](./assets/v3.1/v3.1-nostalgia-opencode-tui.png) |
+
+| `mac-system-1` (Macintosh System 1) | `windows-phone-metro` (Windows Phone Metro) |
+| :---: | :---: |
+| ![Macintosh System 1](./assets/v3.1/v3.1-nostalgia-mac-system-1.png) | ![Windows Phone Metro](./assets/v3.1/v3.1-nostalgia-windows-phone-metro.png) |
+
+| `teletext-crt` (Teletext / CRT Broadcast) | `soundcloud` (SoundCloud Style) |
+| :---: | :---: |
+| ![Teletext CRT](./assets/v3.1/v3.1-nostalgia-teletext-crt.png) | ![SoundCloud Style](./assets/v3.1/v3.1-preset-soundcloud.png) |
+
+### Comparativa histórica: personalización original en `v3.0.0` ("Reno Ichikawa")
+
+| Personalización v3.0.0 (6 presets con Apple Music) | Preset Material You v3.0.0 |
+| :---: | :---: |
+| ![Personalización v3.0.0](./assets/v3.0/v3.0-personalizacion-drawer.png) | ![Material You v3.0.0](./assets/v3.0/v3.0-preset-material-you.png) |
+

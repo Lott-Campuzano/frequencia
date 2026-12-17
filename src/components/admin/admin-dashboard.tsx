@@ -189,8 +189,8 @@ export function AdminDashboard() {
             ) : null}
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-            Consola v3.0.0 de La Freqüencia. Locutores dinámicos, discografía, anuncios, bot de
-            moderación en tiempo real y kill switches de emergencia.
+            Consola v3.1.0 de La Freqüencia. Locutores dinámicos, ingesta OPUS/HLS/WebP, pool R2 3 GB,
+            bot de moderación en tiempo real y kill switches de emergencia.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
