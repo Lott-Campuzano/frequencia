@@ -71,19 +71,21 @@ jobs:
 
           (
             cd /tmp/v300
+            PORT=3030 \
             ADMIN_PASSWORD="$CAPTURE_ADMIN_PASS" \
             ADMIN_SESSION_SECRET="capture-secret-v30-local-only" \
             NEXT_PUBLIC_SITE_URL="http://localhost:3030" \
-            pnpm start -p 3030 >/tmp/v300.log 2>&1
+            pnpm exec next start -p 3030 >/tmp/v300.log 2>&1
           ) &
           PID_V30=$!
 
           (
             cd "$GITHUB_WORKSPACE"
+            PORT=3031 \
             ADMIN_PASSWORD="$CAPTURE_ADMIN_PASS" \
             ADMIN_SESSION_SECRET="capture-secret-v31-local-only" \
             NEXT_PUBLIC_SITE_URL="http://localhost:3031" \
-            pnpm start -p 3031 >/tmp/v310.log 2>&1
+            pnpm exec next start -p 3031 >/tmp/v310.log 2>&1
           ) &
           PID_V31=$!
 
@@ -94,19 +96,34 @@ jobs:
           trap cleanup EXIT
 
           for port in 3030 3031; do
+            READY=0
             for i in $(seq 1 40); do
               if curl -sf "http://localhost:${port}/" >/dev/null; then
                 echo "Servidor en puerto ${port} listo."
+                READY=1
                 break
               fi
               sleep 1
             done
+            if [ "$READY" -ne 1 ]; then
+              ERR=$(tail -n 30 "/tmp/v${port: -2}0.log" 2>/dev/null | tr '\n' ' ' | cut -c1-2000)
+              echo "::error title=SERVER_START_FAIL_${port}::${ERR}"
+              exit 1
+            fi
           done
 
+          set +e
           PLAYWRIGHT_PATH=/tmp/pw/node_modules/playwright \
           V30_URL="http://localhost:3030" \
           V31_URL="http://localhost:3031" \
-          node scripts/capture-screenshots.mjs
+          node scripts/capture-screenshots.mjs 2>&1 | tee /tmp/capture.log
+          CAP_RC=${PIPESTATUS[0]}
+          set -e
+          if [ "$CAP_RC" -ne 0 ]; then
+            ERR=$(tail -n 40 /tmp/capture.log | tr '\n' ' ' | sed 's/  */ /g' | cut -c1-3500)
+            echo "::error title=CAPTURE_SCRIPT_FAIL::${ERR}"
+            exit "$CAP_RC"
+          fi
 
           python3 scripts/build-preset-mosaic.py
 

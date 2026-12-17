@@ -131,6 +131,15 @@ async function setLocalStorageAndGoto(page, url, storageKey, payload, viewport =
   await settle(page, 650);
 }
 
+async function clickAdminTab(page, exactLabel) {
+  const tab = page
+    .locator('[role="tab"]')
+    .filter({ has: page.locator("span").first().getByText(exactLabel, { exact: true }) })
+    .first();
+  await tab.waitFor({ state: "visible", timeout: 15000 });
+  await tab.click();
+}
+
 async function loginAdmin(page, baseUrl) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${baseUrl}/admin`, { waitUntil: "networkidle" });
@@ -139,11 +148,9 @@ async function loginAdmin(page, baseUrl) {
   const passInput = page.locator('input[type="password"]');
   if (await passInput.isVisible().catch(() => false)) {
     await passInput.fill(ADMIN_PASS);
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "networkidle" }).catch(() => {}),
-      page.locator('button[type="submit"]').click(),
-    ]);
-    await settle(page, 700);
+    await page.locator('button[type="submit"]').click();
+    await page.locator('[role="tab"]').first().waitFor({ state: "visible", timeout: 20000 });
+    await settle(page, 600);
   }
 }
 
@@ -255,12 +262,12 @@ async function captureV30(browser) {
 
   // 8 y 9. Panel /admin v3.0.0 (Locutores dinámicos y Bot de Moderación)
   await loginAdmin(page, V30_URL);
-  await page.getByRole("button", { name: "Locutores", exact: true }).click();
+  await clickAdminTab(page, "Locutores");
   await settle(page, 500);
   await page.screenshot({ path: path.join(OUT_V30, "v3.0-admin-locutores.png") });
   console.log("  [OK] v3.0-admin-locutores.png");
 
-  await page.getByRole("button", { name: "Moderación", exact: true }).click();
+  await clickAdminTab(page, "Moderación");
   await settle(page, 500);
   await page.screenshot({ path: path.join(OUT_V30, "v3.0-admin-moderacion.png") });
   console.log("  [OK] v3.0-admin-moderacion.png");
@@ -369,7 +376,7 @@ async function captureV31(browser) {
   await loginAdmin(page, V31_URL);
 
   await page.setViewportSize({ width: 1280, height: 1080 });
-  await page.getByRole("button", { name: "Canciones", exact: true }).click();
+  await clickAdminTab(page, "Canciones");
   await settle(page, 500);
 
   // Dar IP distinta a la subida de portada para demostrar audio + portada en la misma sesión de captura
@@ -413,7 +420,7 @@ async function captureV31(browser) {
 
   // 12. Panel /admin v3.1.0 -> Emergencia (Monitor R2 3 GB + TTL 30d/24h + Sesiones activas + Kill Switches)
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("button", { name: "Emergencia", exact: true }).click();
+  await clickAdminTab(page, "Emergencia");
   await settle(page, 600);
   await page.screenshot({ path: path.join(OUT_V31, "v3.1-admin-emergencia-r2.png") });
   console.log("  [OK] v3.1-admin-emergencia-r2.png");
