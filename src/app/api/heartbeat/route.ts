@@ -1,7 +1,12 @@
 import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
+import {
+  closeActiveSession,
+  getActiveSessionStatus,
+  registerActiveSession,
+} from "@/lib/active-sessions";
 import { sameOrigin } from "@/lib/auth";
 import { RATE_LIMIT_POLICIES, rateLimit } from "@/lib/rate-limit";
-import { incrementPlays, recordRewindEvent, touchSession } from "@/lib/repo";
+import { incrementPlays, recordRewindEvent } from "@/lib/repo";
 import { hashIpForPrivacy } from "@/lib/sanitize";
 import { heartbeatSchema, zodMessage } from "@/lib/schemas";
 
@@ -10,7 +15,8 @@ export const dynamic = "force-dynamic";
 const playMarks = new Map<string, number>();
 
 /**
- * Heartbeat de oyentes y alimentación anónima de métricas Rewind por IP (sin cuentas).
+ * Heartbeat de oyentes activos, cierre limpio (`session_end` vía `sendBeacon`)
+ * anti sesiones fantasma y alimentación anónima de métricas Rewind por IP.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return bad("Origen no permitido.", 403);
@@ -42,7 +48,13 @@ export async function POST(request: Request) {
   if (!sessionLimit.ok) return tooMany(sessionLimit.retryAfter);
 
   try {
-    await touchSession({
+    if (data.event === "session_end" || data.state === "ended") {
+      await closeActiveSession(data.sessionId);
+      const sessionStatus = await getActiveSessionStatus();
+      return json({ ok: true, ended: true, sessionStatus });
+    }
+
+    await registerActiveSession({
       session_id: data.sessionId,
       last_heartbeat: new Date().toISOString(),
       state: data.state ?? "playing",
@@ -62,7 +74,6 @@ export async function POST(request: Request) {
       }
     }
 
-    // Registra métricas anónimas de Rewind asociadas únicamente al hash de la IP
     if (data.state === "playing" || data.event === "song_start" || data.event === "page_view") {
       const delta =
         data.durationDeltaSec !== undefined
@@ -81,7 +92,8 @@ export async function POST(request: Request) {
       }).catch(() => undefined);
     }
 
-    return json({ ok: true });
+    const sessionStatus = await getActiveSessionStatus();
+    return json({ ok: true, sessionStatus });
   } catch {
     return bad("No se pudo registrar el pulso de escucha.", 500);
   }

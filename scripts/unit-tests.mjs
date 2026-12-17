@@ -1,18 +1,25 @@
 #!/usr/bin/env node
 /**
- * Suite de pruebas unitarias de La Freqüencia v3.0.0.
+ * Suite de pruebas unitarias de La Freqüencia v3.1.0 & Nostalgia UI.
  *
  * Verifica:
- * 1. Audio stitching Mono/44.1 kHz, limpieza Xing/Info/VBRI/APEv2 y protección bit reservoir.
- * 2. Sanitización de voz familiar mexicana (cero groserías) y género gramatical exacto.
- * 3. Perfiles de locutores (`LOCUTOR_PROFILES`) y formato llamada desde casa (cero "cabina").
- * 4. Seguridad anti-malware: Magic Bytes (MP3/WAV/FLAC/OGG + JPG/PNG/WebP), bloqueo SVG/EXE/HTML/PHP,
- *    bloqueo de dobles extensiones y límites de tamaño.
- * 5. Anti-SSRF (bloqueo localhost, RFC1918, 169.254.169.254, metadata.google.internal, .internal, decimal IP).
- * 6. Resolutor de enlaces externos (Google Drive, OneDrive, GitHub blob/releases, Cloudflare R2).
- * 7. Sanitización anti-XSS, anti-path-traversal y anti-phishing.
- * 8. Umbral de bloqueo por IP (5 intentos en login admin) y circuit breaker de resiliencia.
- * 9. Detección de duración por HTTP Range 206 (incluyendo ID3v2 > 131 KB) y rechazo HTML.
+ *  1. Sanitización anti-XSS, anti-BiDi y anti-path-traversal.
+ *  2. Defensa anti-phishing en URLs (credenciales embebidas, punycode, protocolos).
+ *  3. Filtro familiar mexicano en `sanitizeSpokenText` (v2 y v3).
+ *  4. Perfiles de 4 locutores con eventos de México y concepto en llamada (sin "cabina").
+ *  5. Empalme MP3 Mono 44.1 kHz (evita voz de ardilla y limpia cabeceras Xing/Info/VBRI).
+ *  6. Circuit Breaker y Timeout en `src/lib/resilience.ts`.
+ *  7. Resolutor de enlaces externos (Drive, OneDrive, GitHub, R2) y Anti-SSRF.
+ *  8. Detección de duración WAV y rechazo HTML.
+ *  9. Validación de Magic Bytes, bloqueo SVG renombrado y firmas maliciosas.
+ * 10. Privacidad Open Source: cero listas privadas sensibles en el repositorio público.
+ * 11. Programación 24/7 (4 bloques de 6h) y cadencia de intervenciones cada 6 canciones.
+ * 12. Puerta estricta de sesiones activas y limpieza anti sesiones fantasma.
+ * 13. Pool Cloudflare R2: firma AWS SigV4 contra servidor S3 mock, TTL 30d/24h y tope 3 GB.
+ * 14. Nostalgia UI: los 20 presets obligatorios, Nothing reemplazando Apple Music, cero Helvetica
+ *     y validación algorítmica WCAG 2.1 AA (>= 4.5:1) en las 52 paletas (26 temas × Claro/Oscuro).
+ * 15. Seguridad espacial Awwwards y motor oficial `liquid-glass.js`.
+ * 16. UI de ingesta en `/admin` y cero terminología `Host` en Edge Functions.
  */
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -28,13 +35,14 @@ async function loadTs(relPath) {
   return import(`data:text/javascript;base64,${encoded}`);
 }
 
-// Cargamos módulos puros sin dependencias Next.js runtime
+// Módulos puros sin dependencias de runtime Next.js
 const sanitizeMod = await loadTs("src/lib/sanitize.ts");
 const resilienceMod = await loadTs("src/lib/resilience.ts");
 const audioStitchMod = await loadTs("src/lib/audio-stitch.ts");
 const elevenMod = await loadTs("src/lib/elevenlabs.ts");
 const locutorCoreMod = await loadTs("src/lib/locutor-topics-core.ts");
 const audioMetaMod = await loadTs("src/lib/audio-meta.ts");
+const tokensMod = await loadTs("src/design-system/tokens.ts");
 
 let passed = 0;
 async function test(name, fn) {
@@ -49,7 +57,7 @@ async function test(name, fn) {
   }
 }
 
-console.log("Ejecutando pruebas unitarias de La Freqüencia v3.0.0...\n");
+console.log("Ejecutando pruebas unitarias de La Freqüencia v3.1.0 & Nostalgia UI...\n");
 
 await test("1. Sanitización anti-XSS, anti-BiDi y anti-path-traversal", () => {
   const dirty = '<script>alert(1)</script>Hola \u202E<b>amigos</b> javascript:void(0) onclick=evil()';
@@ -99,7 +107,6 @@ await test("4. Perfiles de 4 locutores con eventos de México y sin 'cabina'", (
 });
 
 await test("5. Empalme MP3 Mono 44.1 kHz preserva channelMode y evita voz de ardilla", () => {
-  // Construye 2 frames MPEG-1 Layer III 128 kbps 44100 Hz Mono (header FF FB 90 C4, tamaño 417 bytes)
   const makeMonoFrame = () => {
     const f = new Uint8Array(417);
     f[0] = 0xff;
@@ -166,7 +173,7 @@ await test("7. Resolutor de enlaces externos (Drive, OneDrive, GitHub, R2) y Ant
   );
 
   const r2 = audioMetaMod.normalizeExternalAudioUrl(
-    "https://pub-12345.r2.dev/tracks/ejemplo.opus",
+    "https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev/tracks/ejemplo.opus",
   );
   assert.equal(r2.provider, "Cloudflare R2");
 
@@ -181,7 +188,6 @@ await test("7. Resolutor de enlaces externos (Drive, OneDrive, GitHub, R2) y Ant
 });
 
 await test("8. Detección de duración WAV y rechazo de HTML en servidor HTTP local", async () => {
-  // Construye cabecera WAV de 4 segundos (44100 Hz, 16-bit mono = 88200 B/s)
   const sampleRate = 44100;
   const byteRate = sampleRate * 2;
   const dataSize = byteRate * 4;
@@ -203,7 +209,6 @@ await test("8. Detección de duración WAV y rechazo de HTML en servidor HTTP lo
   const parsed = audioMetaMod.parseAudioDurationFromBuffer(wav, "audio/wav", wav.length);
   assert.equal(parsed.durationSec, 4);
 
-  // Mock HTTP para verificar rechazo claro ante respuesta HTML (no público)
   const server = http.createServer((req, res) => {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end("<html><body>Sign in</body></html>");
@@ -231,6 +236,245 @@ await test("10. Privacidad Open Source: cero listas privadas sensibles en el rep
   const modClient = await readFile("src/lib/moderation.ts", "utf8");
   assert.ok(modClient.includes("/functions/v1/moderate-content"));
   assert.ok(!/chapo|mencho|cartel|cjng|narco/i.test(modClient));
+});
+
+await test("11. Programación 24/7 (4 bloques de 6h) y cadencia de intervenciones cada 6 canciones", async () => {
+  const radioSrc = await readFile("src/lib/radio.ts", "utf8");
+  assert.ok(radioSrc.includes("SONGS_PER_INTERVENTION = 6"), "SONGS_PER_INTERVENTION debe ser 6");
+  assert.ok(radioSrc.includes('hoursText: "00:00 - 06:00"'), "Bloque Xander 00-06 faltante");
+  assert.ok(radioSrc.includes('hoursText: "06:00 - 12:00"'), "Bloque Sari 06-12 faltante");
+  assert.ok(radioSrc.includes('hoursText: "12:00 - 18:00"'), "Bloque Bry 12-18 faltante");
+  assert.ok(radioSrc.includes('hoursText: "18:00 - 00:00"'), "Bloque Jai 18-00 faltante");
+
+  const pureRadio = radioSrc.replace(
+    /import \{ DOMESTIC_SFX_CATALOG \} from "\.\/domestic-sfx";/,
+    "const DOMESTIC_SFX_CATALOG = {};",
+  );
+  const radioMod = await import(
+    `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(pureRadio, { mode: "transform" }), "utf8").toString("base64")}`
+  );
+  assert.equal(radioMod.SONGS_PER_INTERVENTION, 6);
+  // Verifica cobertura continua de las 24 horas (0..23) sin huecos
+  for (let h = 0; h < 24; h += 1) {
+    const slot = radioMod.CORE_SLOTS.find((s) => h >= s.startsAtHour && h < s.endsAtHour);
+    assert.ok(slot, `Hueco de programación detectado a la hora ${h}:00`);
+  }
+
+  // Construimos 12 canciones ficticias y verificamos que la intervención ocurre cada 6 canciones
+  const mockSongs = Array.from({ length: 12 }, (_, idx) => ({
+    id: `song-${idx + 1}`,
+    artist_id: `artist-${idx + 1}`,
+    title: `Rola ${idx + 1}`,
+    genre: "Rock",
+    duration_sec: 180,
+    file_url: `https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev/s${idx + 1}.opus`,
+    cover_url: null,
+    plays_count: 0,
+    created_at: new Date().toISOString(),
+    artist: {
+      id: `artist-${idx + 1}`,
+      name: `Artista ${idx + 1}`,
+      city: "Toluca",
+      state: "Estado de México",
+      genre: "Rock",
+      bio_short: "Banda independiente local.",
+      instagram: null,
+      is_active: true,
+      created_at: new Date().toISOString(),
+    },
+  }));
+  const queue = radioMod.buildQueue(mockSongs, "jai", radioMod.SONGS_PER_INTERVENTION, 42, "Rock");
+  // Índices 0..5 deben ser 6 canciones, índice 6 debe ser la primera intervención de voz
+  for (let i = 0; i < 6; i += 1) {
+    assert.equal(queue[i].type, "song", `Posición ${i} debe ser song`);
+  }
+  assert.equal(queue[6].type, "voice", "Posición 6 (tras 6 canciones) debe ser voice");
+  for (let i = 7; i < 13; i += 1) {
+    assert.equal(queue[i].type, "song", `Posición ${i} debe ser song`);
+  }
+  assert.equal(queue[13].type, "voice", "Posición 13 (tras 6 canciones) debe ser voice");
+});
+
+await test("12. Sesiones activas estrictas y limpieza anti sesiones fantasma", async () => {
+  const src = await readFile("src/lib/active-sessions.ts", "utf8");
+  assert.ok(src.includes("ACTIVE_SESSION_TTL_MS = 45_000"));
+  assert.ok(src.includes("GHOST_PURGE_TTL_MS = 3 * 60_000"));
+  assert.ok(src.includes("closeActiveSession"));
+  assert.ok(src.includes("purgeGhostSessions"));
+
+  const segSrc = await readFile("src/lib/segment.ts", "utf8");
+  assert.ok(segSrc.includes("getActiveSessionStatus"), "segment.ts debe consultar sesiones activas");
+  assert.ok(segSrc.includes("pausedIdle: true"), "segment.ts debe pausar voz cuando activeListeners === 0");
+
+  const dlgSrc = await readFile("src/lib/dialogue.ts", "utf8");
+  assert.ok(dlgSrc.includes("getActiveSessionStatus"), "dialogue.ts debe consultar sesiones activas");
+  assert.ok(dlgSrc.includes("pausedIdle: true"), "dialogue.ts debe pausar voz cuando activeListeners === 0");
+
+  const engineSrc = await readFile("src/hooks/use-radio-engine.ts", "utf8");
+  assert.ok(engineSrc.includes("sendBeacon"), "Falta sendBeacon session_end para evitar sesiones fantasma");
+});
+
+await test("13. Cloudflare R2 Pool: AWS SigV4 mock S3 PUT/DELETE, TTL 30d/24h y evicción 3 GB", async () => {
+  const r2Raw = await readFile("src/lib/r2-clips.ts", "utf8");
+  assert.ok(r2Raw.includes("https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev"));
+  assert.ok(r2Raw.includes("R2_MAX_POOL_BYTES = 3 * 1024 * 1024 * 1024"));
+  assert.ok(r2Raw.includes("REUSABLE_CLIP_TTL_DAYS = 30"));
+  assert.ok(r2Raw.includes("NEWS_CLIP_TTL_HOURS = 24"));
+
+  // Extraemos y ejecutamos las funciones puras SigV4 + planificador de evicción sin Next/Supabase
+  // creando un pequeño módulo aislado con la parte sin dependencias externas
+  const pureSlice = r2Raw
+    .replace(/import \{ mutateDB, readDB \} from "\.\/local-store";/, "const mutateDB = async () => {}; const readDB = async () => [];")
+    .replace(/import \{ storeVoiceAudioDetailed \} from "\.\/storage";/, "const storeVoiceAudioDetailed = async () => ({ url: null, error: null });")
+    .replace(/import \{ serverSupabase \} from "\.\/supabase";/, "const serverSupabase = () => null;");
+  const stripped = stripTypeScriptTypes(pureSlice, { mode: "transform" });
+  const r2Mod = await import(`data:text/javascript;base64,${Buffer.from(stripped, "utf8").toString("base64")}`);
+
+  // 13a. Verificar cálculo exacto de TTL (30 días reutilizable vs 24 horas noticias)
+  const nowMs = Date.UTC(2026, 11, 17, 12, 0, 0);
+  const expReusable = new Date(r2Mod.computeClipExpiresAt("reusable", nowMs)).getTime() - nowMs;
+  const expNews = new Date(r2Mod.computeClipExpiresAt("news", nowMs)).getTime() - nowMs;
+  assert.equal(expReusable, 30 * 24 * 60 * 60 * 1000);
+  assert.equal(expNews, 24 * 60 * 60 * 1000);
+
+  // 13b. Verificar planificador de evicción TTL + tope 3 GB -> baja al 90% (2.7 GB)
+  const GiB = 1024 * 1024 * 1024;
+  const clips = [
+    { id: "exp-news", bytes: 100_000, expires_at: new Date(nowMs - 1000).toISOString(), created_at: new Date(nowMs - 90_000).toISOString(), last_played_at: null, play_count: 1 },
+    { id: "old-heavy", bytes: 1.5 * GiB, expires_at: new Date(nowMs + 10_000_000).toISOString(), created_at: new Date(nowMs - 80_000).toISOString(), last_played_at: new Date(nowMs - 50_000).toISOString(), play_count: 1 },
+    { id: "recent-heavy", bytes: 1.6 * GiB, expires_at: new Date(nowMs + 10_000_000).toISOString(), created_at: new Date(nowMs - 10_000).toISOString(), last_played_at: new Date(nowMs - 5_000).toISOString(), play_count: 8 },
+  ];
+  const plan = r2Mod.selectClipsToEvict(clips, { nowMs, incomingBytes: 10 * 1024 * 1024 });
+  assert.equal(plan.expired.length, 1);
+  assert.equal(plan.expired[0].id, "exp-news");
+  assert.equal(plan.quotaEvicted.length, 1);
+  assert.equal(plan.quotaEvicted[0].id, "old-heavy");
+  assert.ok(plan.remainingBytes + 10 * 1024 * 1024 <= 3 * GiB);
+
+  // 13c. Verificar firma AWS SigV4 PUT y DELETE reales contra servidor HTTP mock local
+  const seen = [];
+  const mockS3 = http.createServer((req, res) => {
+    const auth = req.headers.authorization || "";
+    const amzDate = req.headers["x-amz-date"] || "";
+    const sha = req.headers["x-amz-content-sha256"] || "";
+    seen.push({ method: req.method, url: req.url, auth, amzDate, sha });
+    res.writeHead(200);
+    res.end("ok");
+  });
+  await new Promise((r) => mockS3.listen(0, "127.0.0.1", r));
+  const port = mockS3.address().port;
+  try {
+    const cfg = {
+      accountId: "testacct",
+      accessKeyId: "AKIA_TEST_R2",
+      secretAccessKey: "SECRET_TEST_R2",
+      bucketName: "frequencia-clips",
+      endpointUrl: `http://127.0.0.1:${port}`,
+      publicBaseUrl: "https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev",
+    };
+    const put = await r2Mod.putR2Object("clips/reusable/sari/2026-12-17/test.mp3", Buffer.from("ID3mock"), "audio/mpeg", cfg);
+    assert.equal(put.ok, true);
+    assert.equal(put.publicUrl, "https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev/clips/reusable/sari/2026-12-17/test.mp3");
+    const del = await r2Mod.deleteR2Object("clips/reusable/sari/2026-12-17/test.mp3", cfg);
+    assert.equal(del, true);
+
+    assert.equal(seen.length, 2);
+    assert.equal(seen[0].method, "PUT");
+    assert.ok(seen[0].auth.startsWith("AWS4-HMAC-SHA256 Credential=AKIA_TEST_R2/"));
+    assert.equal(seen[1].method, "DELETE");
+    assert.ok(seen[1].auth.startsWith("AWS4-HMAC-SHA256 Credential=AKIA_TEST_R2/"));
+  } finally {
+    mockS3.close();
+  }
+});
+
+await test("14. Nostalgia UI: 20 presets obligatorios, Nothing reemplaza Apple Music y contraste WCAG AA (>= 4.5:1) en 52 paletas", () => {
+  const required20 = [
+    "ios-27",
+    "android-16",
+    "nothing-os",
+    "ios-7",
+    "macos-x-aqua",
+    "coloros-14",
+    "emui-8",
+    "windows-xp",
+    "catppuccin-gnome",
+    "opencode-tui",
+    "mac-system-1",
+    "windows-95",
+    "beos",
+    "windows-aero",
+    "iphone-os-1",
+    "webos",
+    "windows-phone-metro",
+    "android-lollipop",
+    "arch-kde",
+    "teletext-crt",
+  ];
+  assert.equal(tokensMod.NOSTALGIA_PRESETS.length, 20, "Debe haber exactamente 20 presets de Nostalgia UI");
+  const ids = new Set(tokensMod.NOSTALGIA_PRESETS.map((p) => p.id));
+  for (const reqId of required20) {
+    assert.ok(ids.has(reqId), `Falta el preset obligatorio de Nostalgia UI: ${reqId}`);
+  }
+
+  // Nothing reemplaza completamente a Apple Music
+  assert.ok(!tokensMod.ALL_THEME_PRESETS.some((p) => p.id === "apple-music"), "apple-music debe haber sido eliminado");
+  assert.ok(tokensMod.RADIO_PRESETS.some((p) => p.id === "nothing"), "Falta el preset Nothing en estilos de radio");
+  assert.equal(tokensMod.findThemePreset("apple-music").id, "nothing", "Migración automática apple-music -> nothing");
+
+  // Verificación algorítmica WCAG 2.1 AA >= 4.5:1 en TODOS los 26 temas × 2 modos (52 paletas) y cero Helvetica
+  for (const theme of tokensMod.ALL_THEME_PRESETS) {
+    assert.ok(!/helvetica/i.test(theme.displayStack), `Helvetica en displayStack de ${theme.id}`);
+    assert.ok(!/helvetica/i.test(theme.sansStack), `Helvetica en sansStack de ${theme.id}`);
+    assert.ok(!/helvetica/i.test(theme.monoStack), `Helvetica en monoStack de ${theme.id}`);
+
+    for (const mode of ["light", "dark"]) {
+      const pal = theme[mode];
+      const paperOnSurface = tokensMod.contrastRatio(pal.paper, pal.surface);
+      const paperDimOnSurface = tokensMod.contrastRatio(pal.paperDim, pal.surface);
+      const mutedOnSurface = tokensMod.contrastRatio(pal.muted, pal.surface);
+      const signalOnSurface = tokensMod.contrastRatio(pal.signal, pal.surface);
+      const onSignalRatio = tokensMod.contrastRatio(pal.onSignal, pal.signal);
+
+      assert.ok(paperOnSurface >= 4.5, `${theme.id}.${mode} paper/surface=${paperOnSurface} < 4.5`);
+      assert.ok(paperDimOnSurface >= 4.5, `${theme.id}.${mode} paperDim/surface=${paperDimOnSurface} < 4.5`);
+      assert.ok(mutedOnSurface >= 4.5, `${theme.id}.${mode} muted/surface=${mutedOnSurface} < 4.5`);
+      assert.ok(signalOnSurface >= 4.5, `${theme.id}.${mode} signal/surface=${signalOnSurface} < 4.5`);
+      assert.ok(onSignalRatio >= 4.5, `${theme.id}.${mode} onSignal/signal=${onSignalRatio} < 4.5`);
+    }
+  }
+});
+
+await test("15. Seguridad espacial Awwwards y motor refractivo oficial liquid-glass.js", async () => {
+  const lg = await readFile("src/design-system/liquid-glass.js", "utf8");
+  assert.ok(lg.includes("export function createGlass"), "Falta createGlass en liquid-glass.js");
+  assert.ok(lg.includes("objectBoundingBox"), "Falta primitiveUnits objectBoundingBox para compatibilidad WebKit");
+
+  const player = await readFile("src/components/ipod-player.tsx", "utf8");
+  assert.ok(player.includes("SpatialArtworkStage"), "Falta escenario espacial 3D en IpodPlayer");
+  assert.ok(!player.includes("absolute bottom-2.5"), "Texto con position: absolute prohibido en carátula fija");
+
+  const historia = await readFile("src/app/historia/page.tsx", "utf8");
+  assert.ok(!historia.includes("absolute bottom-3"), "Badge con position: absolute prohibido sobre retrato");
+  assert.ok(historia.includes("StaggerReveal"), "Falta coreografía StaggerReveal en Nosotros");
+});
+
+await test("16. Controles de ingesta en /admin y terminología Locutor limpia en Edge Functions", async () => {
+  const adminSongs = await readFile("src/components/admin/admin-songs.tsx", "utf8");
+  assert.ok(
+    adminSongs.toLowerCase().includes("arrastra tu audio o pega link de drive / r2 / onedrive / github"),
+    "Falta leyenda exacta de zona de audio",
+  );
+  assert.ok(
+    adminSongs.toLowerCase().includes("arrastra tu portada o pega link"),
+    "Falta leyenda exacta de zona de portada",
+  );
+  assert.ok(adminSongs.includes("listo para radio"), "Falta estado 'listo para radio'");
+  assert.ok(adminSongs.includes("cover_200_url"), "Falta vista previa cover-200.webp");
+
+  const edgeRadio = await readFile("supabase/functions/_shared/radio.ts", "utf8");
+  assert.ok(edgeRadio.includes("SONGS_PER_INTERVENTION = 6"));
+  assert.ok(!/\b(HOST_IDS|hostIdForHour|blockForHost|hostList)\b/.test(edgeRadio), "Terminología Host residual en Edge Function");
 });
 
 console.log(`\nResumen unit-tests: ${passed} pruebas aprobadas.`);

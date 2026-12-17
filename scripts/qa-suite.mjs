@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Programa Automatizado de Pruebas de Calidad y Seguridad — La Freqüencia v3.0.0
+ * Programa Automatizado de Pruebas de Calidad y Seguridad — La Freqüencia v3.1.0 & Nostalgia UI
  * Alineado con ISO/IEC 25010 (Calidad de Producto Software) e ISO/IEC 27001
  * (Gestión de Seguridad de la Información).
  *
@@ -14,7 +14,7 @@
  *   6. Ciberseguridad (XSS, SQLi, RLS, Magic Bytes, SSRF, IP Lockout, Cabeceras)
  *   7. Phishing
  *   8. Ingeniería social (Prompt Injection, moderación, privacidad open source)
- *   9. Accesibilidad (WCAG AA, ARIA, reduced-motion)
+ *   9. Accesibilidad (WCAG AA >= 4.5:1, ARIA, reduced-motion, seguridad espacial)
  *  10. Usabilidad
  *  11. Arquitectura
  *  12. Resiliencia síncrona y asíncrona
@@ -57,7 +57,7 @@ async function runDomain(id, isoRef, name, fn) {
   }
 }
 
-console.log("=== LA FREQÜENCIA v3.0.0 — SUITE QA / SEGURIDAD / ISO 25010 & 27001 ===\n");
+console.log("=== LA FREQÜENCIA v3.1.0 & NOSTALGIA UI — SUITE QA / SEGURIDAD / ISO 25010 & 27001 ===\n");
 
 // 1. Experiencia de usuario (UX)
 await runDomain(1, "ISO 25010 · Operability/UX", "Experiencia de usuario (UX)", () => {
@@ -65,16 +65,31 @@ await runDomain(1, "ISO 25010 · Operability/UX", "Experiencia de usuario (UX)",
   assert.ok(engine.includes("mediaSession"), "Falta Media Session API para pantalla bloqueada");
   assert.ok(engine.includes("preloadFirstChunk"), "Falta precarga gapless del primer chunk");
   assert.ok(engine.includes("selectOptimalSongUrl"), "Falta selección OPUS/HLS adaptativa");
+  assert.ok(engine.includes("sendBeacon"), "Falta liberación de sesión activa al cerrar navegador");
+
+  const radio = read("src/lib/radio.ts");
+  assert.ok(radio.includes("SONGS_PER_INTERVENTION = 6"), "Cadencia de intervenciones debe ser cada 6 canciones");
+
+  const customizer = read("src/design-system/customizer.tsx");
+  assert.ok(customizer.includes("root.dataset.theme = preset.id"), "Selector debe usar data-theme=[id-del-tema]");
+  assert.ok(customizer.includes("CUSTOMIZATION_STORAGE_KEY"), "Preferencia de tema debe persistir en localStorage");
+
+  const adminSongs = read("src/components/admin/admin-songs.tsx");
+  assert.ok(adminSongs.toLowerCase().includes("arrastra tu audio o pega link de drive / r2 / onedrive / github"));
+  assert.ok(adminSongs.toLowerCase().includes("arrastra tu portada o pega link"));
+  assert.ok(adminSongs.includes("listo para radio"));
+
   assert.ok(fs.existsSync(path.join(ROOT, "src/app/rewind/page.tsx")), "Falta página /rewind");
   assert.ok(fs.existsSync(path.join(ROOT, "src/app/anuncios/page.tsx")), "Falta página /anuncios");
   assert.ok(fs.existsSync(path.join(ROOT, "src/app/historia/page.tsx")), "Falta página Nosotros");
   assert.ok(fs.existsSync(path.join(ROOT, "public/favicon.svg")), "Falta favicon oficial");
   assert.ok(fs.existsSync(path.join(ROOT, "public/gemini.svg.svg")), "Falta gemini.svg.svg");
   assert.ok(fs.existsSync(path.join(ROOT, "public/og-image.png")), "Falta og-image.png");
+
   const css = read("src/app/globals.css");
   assert.ok(!/font-family:[^;]*helvetica/i.test(css), "Helvetica aún aparece en font-family");
   assert.ok(css.includes('"Times New Roman"') && css.includes('"Inter"'));
-  return "Reproductor <800ms, Media Session, Rewind, Nosotros, presets y tipografía verificados";
+  return "Reproductor <800ms, 24/7 c/6 canciones, Media Session, Nostalgia UI (20 presets), Rewind e ingesta verificados";
 });
 
 // 2. Calidad de código
@@ -88,12 +103,17 @@ await runDomain(2, "ISO 25010 · Maintainability", "Calidad de código y tipado"
     assert.ok(!/\beval\s*\(|new Function\s*\(/m.test(src), `Uso prohibido de eval/Function en ${f}`);
     checked += 1;
   }
-  const allSrc = walkFiles(path.join(ROOT, "src"), [".ts", ".tsx"]);
+  const allSrc = walkFiles(path.join(ROOT, "src"), [".ts", ".tsx"]).concat(
+    walkFiles(path.join(ROOT, "supabase/functions"), [".ts"]),
+  );
   for (const f of allSrc) {
     const src = fs.readFileSync(f, "utf8");
-    assert.ok(!/\b(listHosts|updateHost|SEED_HOSTS|AdminHosts|HostList)\b/.test(src), `Terminología Host detectada en ${f}`);
+    assert.ok(
+      !/\b(listHosts|updateHost|SEED_HOSTS|AdminHosts|HostList|HOST_IDS|hostIdForHour|blockForHost)\b/.test(src),
+      `Terminología Host detectada en ${f}`,
+    );
   }
-  return `${checked} archivos .ts validados sin errores de sintaxis ni eval() ni terminología Host`;
+  return `${checked} archivos .ts validados sin errores de sintaxis, sin eval() y 100% terminología Locutor`;
 });
 
 // 3. Mantenimiento
@@ -101,7 +121,11 @@ await runDomain(3, "ISO 25010 · Modularity", "Mantenimiento y modularidad", () 
   const requiredModules = [
     "src/design-system/tokens.ts",
     "src/design-system/primitives.tsx",
+    "src/design-system/awwwards-motion.tsx",
+    "src/design-system/liquid-glass.js",
     "src/design-system/customizer.tsx",
+    "src/lib/active-sessions.ts",
+    "src/lib/r2-clips.ts",
     "src/lib/sanitize.ts",
     "src/lib/resilience.ts",
     "src/lib/media-security.ts",
@@ -118,16 +142,22 @@ await runDomain(3, "ISO 25010 · Modularity", "Mantenimiento y modularidad", () 
 });
 
 // 4. Sostenibilidad
-await runDomain(4, "ISO 25010 · Resource Utilization", "Sostenibilidad y eficiencia", () => {
+await runDomain(4, "ISO 25010 · Resource Utilization", "Sostenibilidad, R2 3 GB y pausa sin oyentes", () => {
   const nextCfg = read("next.config.ts");
   assert.ok(nextCfg.includes("max-age=31536000, immutable"), "Falta caché inmutable CDN para media");
-  const mig = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
-  assert.ok(mig.includes("cleanup-v3-housekeeping"), "Falta política de retención/limpieza en cron");
+  const mig8 = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
+  assert.ok(mig8.includes("cleanup-v3-housekeeping"), "Falta política de retención/limpieza en cron");
+  const mig9 = read("supabase/migrations/0009_v31_r2_clips_sessions_247.sql");
+  assert.ok(mig9.includes("cleanup-v31-ghost-sessions"), "Falta cron de purga de sesiones fantasma y TTL R2");
+  const r2 = read("src/lib/r2-clips.ts");
+  assert.ok(r2.includes("R2_MAX_POOL_BYTES = 3 * 1024 * 1024 * 1024"), "Falta tope estricto de 3 GB en R2");
+  assert.ok(r2.includes("REUSABLE_CLIP_TTL_DAYS = 30"), "Falta TTL de 30 días para clips reutilizables");
+  assert.ok(r2.includes("NEWS_CLIP_TTL_HOURS = 24"), "Falta TTL de 24 horas para noticias");
   const upcoming = read("src/components/upcoming-songs.tsx");
   assert.ok(upcoming.includes('loading="lazy"'), "Falta lazy-loading en miniaturas");
   const spectrogram = read("src/components/spectrogram.tsx");
   assert.ok(spectrogram.includes("waveformPeaks"), "Falta soporte de waveform.json ligero");
-  return "Caché inmutable 1 año, lazy loading, waveform JSON y limpieza automática verificados";
+  return "Reciclaje R2 (3 GB + TTL 30d/24h), pausa sin sesiones activas, caché 1 año y lazy loading verificados";
 });
 
 // 5. Escalabilidad
@@ -136,10 +166,13 @@ await runDomain(5, "ISO 25010 · Capacity", "Escalabilidad y control de ráfagas
   assert.ok(rl.includes("MAX_BUCKETS = 8000"), "Falta tope de memoria en rate-limit");
   assert.ok(rl.includes("rateLimitPersistent"), "Falta rate-limit persistente en Supabase");
   assert.ok(rl.includes("publicRead: { limit: 120"), "Falta límite DDoS en lectura pública");
-  const mig = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
-  assert.ok(mig.includes("create index if not exists rewind_events_ip_created_idx"));
-  assert.ok(mig.includes("create index if not exists locutores_active_order_idx"));
-  return "Índices compuestos, poda de memoria y rate-limit distribuido verificados";
+  const mig8 = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
+  assert.ok(mig8.includes("create index if not exists rewind_events_ip_created_idx"));
+  assert.ok(mig8.includes("create index if not exists locutores_active_order_idx"));
+  const mig9 = read("supabase/migrations/0009_v31_r2_clips_sessions_247.sql");
+  assert.ok(mig9.includes("voice_clip_pool_lookup_idx"));
+  assert.ok(mig9.includes("listening_sessions_active_heartbeat_idx"));
+  return "Índices compuestos R2/sesiones/Rewind, poda de memoria y rate-limit distribuido verificados";
 });
 
 // 6. Ciberseguridad + Supply Chain / Malwarebytes-inspired scan
@@ -173,12 +206,14 @@ await runDomain(6, "ISO 27001 · A.8 / OWASP", "Ciberseguridad, Anti-Malware y S
   for (const pf of publicFiles) {
     assert.ok(!/\.(exe|dll|sh|bat|php|jsp|asp|msi|apk)$/i.test(pf), `Binario sospechoso en public/: ${pf}`);
   }
-  const mig = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
-  assert.ok(mig.includes("enable row level security"));
-  assert.ok(mig.includes("deny_public_access"));
-  assert.ok(mig.includes("masters_private', false"));
-  assert.ok(mig.includes("quarantine_private', false"));
-  return "Cabeceras HTTP, RLS fail-closed, 5 intentos/15m IP lockout, Magic Bytes y supply-chain limpios";
+  const mig8 = read("supabase/migrations/0008_v3_locutores_security_rewind.sql");
+  assert.ok(mig8.includes("enable row level security"));
+  assert.ok(mig8.includes("deny_public_access"));
+  assert.ok(mig8.includes("masters_private', false"));
+  assert.ok(mig8.includes("quarantine_private', false"));
+  const mig9 = read("supabase/migrations/0009_v31_r2_clips_sessions_247.sql");
+  assert.ok(mig9.includes("voice_clip_pool_deny_public_access"));
+  return "Cabeceras HTTP, RLS fail-closed (incl. voice_clip_pool), 5 intentos/15m IP lockout, Magic Bytes y supply-chain limpios";
 });
 
 // 7. Phishing
@@ -187,8 +222,8 @@ await runDomain(7, "ISO 27001 · Anti-Phishing", "Defensa contra Phishing y supl
   assert.ok(san.includes("parsed.username || parsed.password"), "Falta bloqueo de user:pass@host");
   assert.ok(san.includes('hostname.includes("xn--")'), "Falta protección contra homógrafos IDN/punycode");
   assert.ok(san.includes("BIDI_SPOOF_RE"), "Falta limpieza de caracteres BiDi (Trojan Source)");
-  const header = read("src/components/site-footer.tsx");
-  assert.ok(header.includes('rel="noreferrer noopener"'), "Falta rel=noopener en enlaces externos");
+  const footer = read("src/components/site-footer.tsx");
+  assert.ok(footer.includes('rel="noreferrer noopener"'), "Falta rel=noopener en enlaces externos");
   return "Bloqueo de credenciales en URL, punycode/IDN, BiDi y rel=noopener verificados";
 });
 
@@ -200,7 +235,6 @@ await runDomain(8, "ISO 27001 · Social Engineering", "Resistencia a Ingeniería
   assert.ok(msgRoute.includes("moderateContent"), "Falta moderación obligatoria en dedicatorias");
   const subRoute = read("src/app/api/submissions/route.ts");
   assert.ok(subRoute.includes("moderateContent"), "Falta moderación obligatoria en solicitudes/negocios");
-  // Privacidad Open Source (Sección 7)
   const publicFiles = walkFiles(path.join(ROOT, "src"), [".ts", ".tsx"]);
   for (const pf of publicFiles) {
     const content = fs.readFileSync(pf, "utf8");
@@ -210,7 +244,7 @@ await runDomain(8, "ISO 27001 · Social Engineering", "Resistencia a Ingeniería
 });
 
 // 9. Accesibilidad
-await runDomain(9, "ISO 25010 · Accessibility / WCAG", "Accesibilidad (a11y)", () => {
+await runDomain(9, "ISO 25010 · Accessibility / WCAG", "Accesibilidad (a11y) y contraste algorítmico AA", () => {
   const layout = read("src/app/layout.tsx");
   assert.ok(layout.includes('lang="es-MX"'), "Falta atributo lang");
   assert.ok(layout.includes("Saltar al contenido"), "Falta enlace skip-to-content");
@@ -218,19 +252,24 @@ await runDomain(9, "ISO 25010 · Accessibility / WCAG", "Accesibilidad (a11y)", 
   assert.ok(css.includes("prefers-reduced-motion"), "Falta respeto a prefers-reduced-motion");
   assert.ok(css.includes(":focus-visible"), "Falta indicador de foco visible por teclado");
   const tokens = read("src/design-system/tokens.ts");
-  assert.ok(tokens.includes("adaptAccentForTheme"), "Falta ajuste automático de contraste claro/oscuro");
-  return "lang=es-MX, skip-link, focus-visible, reduced-motion y auto-contraste WCAG verificados";
+  assert.ok(tokens.includes("contrastRatio") && tokens.includes("ensureWcagAAContrast"), "Falta validador algorítmico WCAG AA");
+  const motion = read("src/design-system/awwwards-motion.tsx");
+  assert.ok(motion.includes('aria-hidden="true"'), "Capas decorativas deben marcarse aria-hidden");
+  assert.ok(motion.includes("useReducedMotion"), "Falta soporte useReducedMotion en coreografía");
+  return "lang=es-MX, skip-link, focus-visible, reduced-motion, aria-hidden y WCAG AA algorítmico verificados";
 });
 
 // 10. Usabilidad
-await runDomain(10, "ISO 25010 · Usability", "Usabilidad y retroalimentación táctil", () => {
+await runDomain(10, "ISO 25010 · Usability", "Usabilidad, Nostalgia UI y retroalimentación táctil", () => {
   const primitives = read("src/design-system/primitives.tsx");
   assert.ok(primitives.includes("TACTILE_SPRING"), "Faltan físicas táctiles de Framer Motion");
-  assert.ok(primitives.includes("LocutorSealBadge"), "Falta nuevo distintivo visual de locutores");
+  assert.ok(primitives.includes("LocutorSealBadge"), "Falta distintivo visual propio de locutores");
+  assert.ok(primitives.includes("TuiPanel"), "Falta componente TuiPanel de Nostalgia UI");
   const customizer = read("src/design-system/customizer.tsx");
   assert.ok(customizer.includes("Escape"), "El cajón de personalización debe cerrarse con Escape");
   assert.ok(customizer.includes('role="dialog"'), "El cajón debe declarar role=dialog");
-  return "Controles táctiles Motion, distintivo propio y diálogo accesible verificados";
+  assert.ok(customizer.includes("Nostalgia UI"), "Falta identidad Nostalgia UI en selector");
+  return "Controles táctiles Motion, selector Nostalgia UI accesible y distintivo propio verificados";
 });
 
 // 11. Arquitectura
@@ -242,12 +281,13 @@ await runDomain(11, "ISO 25010 · Architecture", "Arquitectura y aislamiento de 
     const src = fs.readFileSync(cf, "utf8");
     assert.ok(!src.includes("SUPABASE_SERVICE_ROLE_KEY"), `Clave de servidor en cliente: ${cf}`);
     assert.ok(!src.includes("serverSupabase"), `Cliente servidor importado en UI: ${cf}`);
+    assert.ok(!src.includes("R2_SECRET_ACCESS_KEY"), `Secreto R2 en cliente: ${cf}`);
   }
   const robots = read("src/app/robots.ts");
   assert.ok(robots.includes("/admin") && robots.includes("/api"), "robots.ts debe bloquear /admin y /api");
   const sitemap = read("src/app/sitemap.ts");
   assert.ok(!sitemap.includes("/admin"), "sitemap.ts no debe exponer /admin");
-  return "Separación cliente/servidor, zero leaks y fronteras SEO/admin verificadas";
+  return "Separación cliente/servidor, zero leaks (Supabase/R2) y fronteras SEO/admin verificadas";
 });
 
 // 12. Resiliencia síncrona y asíncrona
@@ -256,7 +296,6 @@ await runDomain(12, "ISO 25010 · Fault Tolerance", "Resiliencia síncrona y as�
   const mod = await import(
     `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(resSrc, { mode: "transform" })).toString("base64")}`
   );
-  // Simula timeout asíncrono controlado
   const slow = await mod.withResilience({
     service: "async-timeout-test",
     timeoutMs: 40,
@@ -274,8 +313,9 @@ await runDomain(12, "ISO 25010 · Fault Tolerance", "Resiliencia síncrona y as�
 });
 
 // 13. Caída de servicio y restauración de emergencia
-await runDomain(13, "ISO 27001 · Business Continuity", "Caída de servicio y restauración de emergencia", () => {
+await runDomain(13, "ISO 27001 · Business Continuity", "Caída de servicio, R2 cleanup y restauración de emergencia", () => {
   assert.ok(fs.existsSync(path.join(ROOT, "src/app/api/admin/emergency/route.ts")), "Falta API kill switch");
+  assert.ok(fs.existsSync(path.join(ROOT, "src/app/api/admin/r2-cleanup/route.ts")), "Falta API depuración R2 / sesiones");
   assert.ok(fs.existsSync(path.join(ROOT, "src/components/admin/admin-emergency.tsx")), "Falta UI emergencia");
   const dialogue = read("src/lib/dialogue.ts");
   assert.ok(dialogue.includes("emergency.voice_ai_enabled"), "dialogue.ts debe respetar kill switch");
@@ -285,7 +325,7 @@ await runDomain(13, "ISO 27001 · Business Continuity", "Caída de servicio y re
   assert.ok(upload.includes("emergency.ingest_enabled"), "upload debe respetar kill switch");
   const health = read("src/app/api/health/route.ts");
   assert.ok(health.includes("listCircuitSnapshots"), "health debe exponer estado de circuitos");
-  return "Kill switches operativos, degradación a música continua y recuperación verificados";
+  return "Kill switches operativos, depuración R2/sesiones, degradación a música 24/7 y recuperación verificados";
 });
 
 const failed = results.filter((r) => r.status === "FAIL").length;

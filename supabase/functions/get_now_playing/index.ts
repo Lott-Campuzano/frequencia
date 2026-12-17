@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     ]);
 
   const block = currentBlock();
-  const hostList = (locutores ?? []) as Array<{ id: string } & Record<string, unknown>>;
+  const locutorList = (locutores ?? []) as Array<{ id: string } & Record<string, unknown>>;
   const playable = ((songs ?? []) as Record<string, unknown>[]).filter((song) => {
     const artist = song.artist as { is_active?: boolean } | null;
     return artist && artist.is_active !== false;
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
     date: mexicoDate(),
     block: {
       ...block,
-      locutor: hostList.find((item) => item.id === block.locutorId) ?? null,
+      locutor: locutorList.find((item) => item.id === block.locutorId) ?? null,
     },
     nowPlaying: pick,
     sponsor: activeSponsor((sponsors ?? []) as Sponsor[], block),

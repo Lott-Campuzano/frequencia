@@ -1,19 +1,20 @@
 // Edge Function: get_queue
 //
 // Por qué existe y cómo protege datos internos:
-// - Devuelve una cola determinista de 3 bloques (9 canciones + 3 cortes de voz) que rota
-//   cada 10 minutos para que distintos oyentes sintonicen una programación coherente.
+// - Devuelve una cola determinista de bloques (6 canciones por intervención) que rota
+//   cada 10 minutos para que distintos oyentes sintonicen una programación 24/7 coherente.
 // - Selecciona solo columnas públicas de `locutores` para nunca filtrar `personality_prompt`
 //   ni `elevenlabs_voice_id` en respuestas públicas.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   CORS_HEADERS,
+  SONGS_PER_INTERVENTION,
   activeSponsor,
-  blockForHost,
+  blockForLocutor,
   buildQueue,
   currentBlock,
-  hostIdForHour,
   json,
+  locutorIdForHour,
   mexicoClock,
   mexicoHour,
   type LocutorId,
@@ -45,20 +46,20 @@ Deno.serve(async (req) => {
       supabase.from("sponsors").select("*").eq("is_active", true),
     ]);
 
-  const hostList = (locutores ?? []) as Array<{ id: LocutorId } & Record<string, unknown>>;
+  const locutorList = (locutores ?? []) as Array<{ id: LocutorId } & Record<string, unknown>>;
   const url = new URL(req.url);
   const requested = url.searchParams.get("locutor") as LocutorId | null;
   const locutorId =
-    requested && hostList.some((locutor) => locutor.id === requested)
+    requested && locutorList.some((locutor) => locutor.id === requested)
       ? requested
-      : hostIdForHour(mexicoHour());
+      : locutorIdForHour(mexicoHour());
 
   const base = currentBlock();
-  const block = requested ? blockForHost(locutorId) : base;
-  const locutor = hostList.find((item) => item.id === locutorId) ?? null;
+  const block = requested ? blockForLocutor(locutorId) : base;
+  const locutor = locutorList.find((item) => item.id === locutorId) ?? null;
 
   const seed = Math.floor(Date.now() / (1000 * 60 * 10));
-  const items = buildQueue((songs ?? []) as Song[], locutorId, seed, 3);
+  const items = buildQueue((songs ?? []) as Song[], locutorId, seed, 2);
 
   return json({
     station: "La Freqüencia",
@@ -66,6 +67,7 @@ Deno.serve(async (req) => {
     block: { ...block, locutor },
     sponsor: activeSponsor((sponsors ?? []) as Sponsor[], block),
     context: (context ?? null) as LocalContext | null,
+    songsPerIntervention: SONGS_PER_INTERVENTION,
     items,
     mode: "supabase",
     generatedAt: new Date().toISOString(),

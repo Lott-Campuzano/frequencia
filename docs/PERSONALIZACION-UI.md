@@ -1,61 +1,47 @@
-# Sistema de Diseño Personalizable, Motion, Favicon y Reproducción Continua
+# Nostalgia UI, Coreografía Awwwards, Favicon y Continuidad Móvil (v3.1.0)
 
-La interfaz de **La Freqüencia v3.0.0** mantiene intacta la estructura limpia y editorial de la estación (cero "IA Slop"), elevándola con físicas táctiles reales (**Tailwind CSS + Framer Motion**), personalización granular reactiva a **Claro / Oscuro** y continuidad en segundo plano para dispositivos móviles.
+La interfaz de **La Freqüencia v3.1.0** mantiene intacta la estructura editorial y funcional de la radio (cero *AI slop*), potenciándola con **Nostalgia UI** (20 presets históricos de sistemas operativos/TUI + 6 estilos de radio), coreografía Awwwards en 3 capas (**Tailwind CSS + Framer Motion**), motor refractivo real **`liquid-glass.js`** y verificación algorítmica **WCAG 2.1 AA (`>= 4.5:1`)** en las 52 paletas resultantes.
 
-> **Repositorio independiente reutilizable:** todo el sistema de diseño fue extraído y publicado en [`Lott-Campuzano/frequencia-design-system`](https://github.com/Lott-Campuzano/frequencia-design-system) para reciclarse fácilmente en otros proyectos.
-
----
-
-## 1. Presets y personalización reactiva Claro / Oscuro
-
-El panel deslizable de personalización (`src/design-system/customizer.tsx`, accesible desde el encabezado o con la tecla `Escape` para cerrar) permite ajustar cada dimensión visual. **Todos los controles reaccionan de forma bidireccional al cambiar entre modo Claro, Oscuro o Automático por hora**:
-
-- **6 presets seleccionables** inspirados en referencias musicales reales (**Deezer**, **Apple Music**, **OpenTune / Material You**, **Spotify** y **SoundCloud**):
-  1. `Editorial Clásico` (identidad original de papel cálido y consola táctil)
-  2. `Material You` (inspirado en OpenTune / Android Expressive)
-  3. `Liquid Glass` (vidrio refractivo con desenfoque dinámico y bisel especular)
-  4. `Apple Music` (profundidad serena y superficies limpias)
-  5. `Spotify` (contraste directo y respuesta inmediata)
-  6. `SoundCloud` (energía de onda y sensación de estudio independiente)
-- **Controles granulares:**
-  - **Modo de tema:** Automático (hora del día), Claro u Oscuro.
-  - **Transparencia y desenfoque (`0%` – `65%`):** calcula `--fq-surface-alpha` y `--fq-blur`.
-  - **Textura de fondo:** Grano editorial, Sólido limpio, Lavado tonal o Atmósfera difusa.
-  - **Color de acento:** 7 colores curados + selector libre, pasando siempre por `adaptAccentForTheme()` para ajustar automáticamente luminosidad y contraste **WCAG AA** en modo claro y oscuro.
-  - **Geometría de controles:** Preciso (`compact`), Equilibrado (`balanced`) u Orgánico (`pill`).
-  - **Tipografías (Google Fonts):**
-    - Base obligatoria por defecto: **`Times New Roman`** (títulos) + **`Inter`** (cuerpo/interfaz).
-    - **Cero rastros de `Helvetica`** en toda la aplicación.
-    - 4 combinaciones adicionales de Google Fonts cargadas bajo demanda (`Fraunces + Plus Jakarta Sans`, `Instrument Serif + DM Sans`, `Playfair Display + Manrope`, `Space Grotesk + Inter`).
+> **Repositorio independiente reutilizable:** todo el sistema de diseño (renombrado desde *Freqüencia Design System*) vive en [`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui) con sus **19 Agent Skills**, tabla completa de los 20 presets, guía del preset #21 y sección de agradecimientos y créditos.
 
 ---
 
-## 2. Eliminación del tema dinámico por locutor y nuevo distintivo (`LocutorSealBadge`)
+## 1. Selector en vivo `data-theme="[id-del-tema]"` + `data-mode="light" | "dark"`
 
-En v2.x, cambiar de locutor reescribía el color de acento global de toda la aplicación, entrando en conflicto con la paleta elegida por el oyente. En v3.0.0:
+Accesible desde el botón del encabezado (tecla `Escape` para cerrar) y persistido en `localStorage` (`nostalgia_ui_theme_v31`, con migración automática desde v3.0.0):
 
-- Se eliminó por completo el secuestro global de paleta (`[data-host]`).
-- Se creó [`LocutorSealBadge`](../src/design-system/primitives.tsx), un sello editorial con anillo orbital animado al hablar, siglas del locutor, distintivo `INV` para invitados temporales y su color propio, manteniendo intacta la personalización del oyente.
+- **6 estilos base de radio** (inspirados en Deezer, OpenTune, Spotify, SoundCloud y las 4 skills principales):
+  1. `editorial` — **Editorial Clásico** (`Times New Roman` + `Inter`, cero `Helvetica`).
+  2. `material-you-expressive` — **Material You Expressive** (tokens tonales semánticos de Google Material Design 3).
+  3. `liquid-glass` — **Liquid Glass** (motor real `liquid-glass.js` con SVG `feDisplacementMap` multi-navegador).
+  4. `nothing` — **Nothing** (**reemplaza por completo al antiguo preset Apple Music**: OLED `#000000` / `#F5F5F5`, cero sombras, cero blur, cero gradientes, rojo `#D71921` solo como señal de interrupción y `Silkscreen` + `Space Grotesk` + `Space Mono`).
+  5. `spotify` — **Spotify Style**.
+  6. `soundcloud` — **SoundCloud Style**.
+- **Los 20 presets obligatorios de Nostalgia UI (con sus Google Fonts exactas):**
+  `ios-27`, `android-16`, `nothing-os`, `ios-7`, `macos-x-aqua`, `coloros-14`, `emui-8`, `windows-xp`, `catppuccin-gnome`, `opencode-tui`, `mac-system-1`, `windows-95`, `beos`, `windows-aero`, `iphone-os-1`, `webos`, `windows-phone-metro`, `android-lollipop`, `arch-kde` y `teletext-crt`.
+- **Controles granulares reactivos a Claro y Oscuro:** modo Auto/Claro/Oscuro, color de acento con verificación algorítmica WCAG AA `>= 4.5:1`, transparencia (`0%`–`65%`), textura de fondo, geometría de controles, selector de combinaciones Google Fonts y cursor de precisión Awwwards para escritorio.
 
 ---
 
-## 3. Favicon oficial (`gemini.svg.svg`), Vista Previa Social y Autoría
+## 2. Coreografía Awwwards en 3 Capas y Seguridad Espacial
 
-- **Favicon oficial:** copiado desde `docs/assets/gemini-svg.svg` hacia [`public/favicon.svg`](../public/favicon.svg) y [`public/gemini.svg.svg`](../public/gemini.svg.svg), acompañado de `public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png` y `public/manifest.webmanifest`.
-- **Vista previa al compartir en redes (`og:image` / `twitter:image`):** se reemplazó la fotografía anterior de Jai por [`public/og-image.png`](../public/og-image.png) (1200×630 raster compatible con WhatsApp, X, Facebook, Discord y Telegram) mostrando el nombre **La Freqüencia** junto al emblema orbital de `gemini.svg.svg`.
-- **Política de autoría (Producción vs. Repositorio):** en despliegues públicos de producción en Vercel (`VERCEL_ENV=production`), `src/lib/site.ts` (`HIDE_AUTHOR_IN_PROD_UI`) oculta cualquier crédito personal en la interfaz pública; en el repositorio de GitHub (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`) se conservan intactos todos los créditos originales.
+Implementada en [`src/design-system/awwwards-motion.tsx`](../src/design-system/awwwards-motion.tsx):
+1. **Capa 1 (Acción primaria):** física de resortes (`TACTILE_SPRING`) y atracción magnética en `requestAnimationFrame` (`useMagneticPull`) sobre botones del reproductor y navegación.
+2. **Capa 2 (Seguimiento espacial):** `StaggerReveal` / `StaggerItem` (desfases 70–90 ms con desplazamiento espacial, nunca opacidad aislada), transiciones cinéticas de pista (`AnimatePresence`) y escenario 3D `SpatialArtworkStage` en `rAF`.
+3. **Capa 3 (Vida ambiental):** `AmbientRadioStage` (capa GPU `aria-hidden="true"`, desactivada automáticamente en `prefers-reduced-motion` y en presets estrictamente planos como Nothing/Metro) + cursor opcional `AwwwardsCursor` (`mix-blend-mode: difference` en puntero fino).
+4. **Seguridad espacial:** cero texto con `position: absolute` dentro de tarjetas de altura fija en el reproductor y en `/historia`.
 
 ---
 
-## 4. Continuidad en móvil (pantalla bloqueada) y evaluación del Reproductor Externo
+## 3. Nuevo Distintivo de Locutores (`LocutorSealBadge`), Favicon y Autoría
 
-### Reproducción continua con pantalla bloqueada o app minimizada
-- Integrada la **Media Session API** en [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts) con metadatos vivos (canción, artista, locutor activo y portada `cover-800.webp` / `cover-200.webp`), posición sincronizada (`setPositionState`) y controles nativos en pantalla de bloqueo / centro de notificaciones (`play`, `pause`, `nexttrack`, `previoustrack`).
-- La reproducción **no** se detiene en eventos `visibilitychange` ni `pagehide` suaves ni al apagar la pantalla: solo se detiene cuando el usuario cierra por completo la aplicación del navegador.
-- El archivo `public/manifest.webmanifest` permite instalar **La Freqüencia** como PWA (`display: standalone`) para una experiencia de reproductor dedicada en móvil y escritorio.
+- Se eliminó definitivamente el cambio global de paleta por color de locutor; cada locutor porta [`LocutorSealBadge`](../src/design-system/primitives.tsx) en armonía con los 26 temas.
+- **Favicon oficial:** [`public/gemini.svg.svg`](../public/gemini.svg.svg) / [`public/favicon.svg`](../public/favicon.svg) + vista previa social [`public/og-image.png`](../public/og-image.png) con **La Freqüencia** y su emblema oficial.
+- **Autoría:** oculta en la UI pública de producción en Vercel (`HIDE_AUTHOR_IN_PROD_UI`) y conservada íntegra en GitHub.
 
-### Evaluación técnica estricta: Reproductor simple fuera del navegador
-| Plataforma / Entorno | Capacidad real del estándar web | Implementación en v3.0.0 |
-|---|---|---|
-| **Chromium Escritorio** (Chrome / Edge / Brave 116+) | Soporta **Document Picture-in-Picture API** (`window.documentPictureInPicture`), permitiendo una ventana flotante siempre visible fuera del navegador, personalizable en tamaño/tema/controles y sincronizada al instante con el motor de audio. | **Implementado** en [`src/components/external-mini-player.tsx`](../src/components/external-mini-player.tsx) con detección estricta de soporte (`"documentPictureInPicture" in window`) y opción de personalización compacta/extendida y tema sincronizado. |
-| **Firefox / Safari Escritorio / iOS / Android móviles** | Los navegadores móviles y Safari/Firefox **no** permiten que una web abra ventanas flotantes persistentes fuera de la app del navegador (restricción de seguridad del sistema operativo). Forzar *popups* o trucos de video silencioso rompe políticas de ahorro energético o provoca bloqueos. | **No se fuerzan soluciones frágiles:** el botón de ventana flotante no se muestra donde no existe soporte nativo, garantizando en su lugar reproducción continua con pantalla bloqueada y controles nativos de sistema vía **Media Session API**. |
+---
+
+## 4. Continuidad en Móvil y Evaluación del Reproductor Externo
+
+- **Pantalla bloqueada / app minimizada:** garantizada por **Media Session API** en [`src/hooks/use-radio-engine.ts`](../src/hooks/use-radio-engine.ts) sin pausar jamás en `visibilitychange`; solo libera la sesión activa (`sendBeacon`) al cerrar por completo la aplicación del navegador.
+- **Reproductor flotante fuera del navegador ([`src/components/external-mini-player.tsx`](../src/components/external-mini-player.tsx)):** implementado con **Document Picture-in-Picture API** exclusivamente en navegadores compatibles (Chromium escritorio), sincronizando `data-theme` y `data-mode` en tiempo real; oculto limpiamente en plataformas donde el sistema operativo bloquea ventanas flotantes web (Safari, Firefox, iOS/Android).

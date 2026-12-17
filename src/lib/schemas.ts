@@ -203,6 +203,7 @@ export const segmentSchema = z.object({
   locutorId: z.string().trim().min(1).max(40).optional(),
   nextSongId: z.string().max(80).optional(),
   previousSongId: z.string().max(80).optional(),
+  sessionId: z.string().trim().min(8).max(80).optional(),
 });
 
 export const dialogueRequestSchema = z.object({
@@ -213,6 +214,7 @@ export const dialogueRequestSchema = z.object({
   nextSongId: z.string().max(80).optional(),
   previousSongId: z.string().max(80).optional(),
   topic: cleanText(120).optional(),
+  sessionId: z.string().trim().min(8).max(80).optional(),
 });
 
 export const dialogueScriptSchema = z.object({
@@ -255,9 +257,9 @@ export const heartbeatSchema = z.object({
   section: cleanText(60).optional(),
   topic: cleanText(120).optional(),
   durationDeltaSec: z.coerce.number().int().min(0).max(120).optional(),
-  state: z.enum(["playing", "paused", "idle"]).optional(),
+  state: z.enum(["playing", "paused", "idle", "ended"]).optional(),
   songId: z.string().max(80).optional(),
-  event: z.enum(["heartbeat", "song_start", "pause", "page_view"]).optional(),
+  event: z.enum(["heartbeat", "song_start", "pause", "page_view", "session_end"]).optional(),
 });
 
 export const submissionSchema = z.object({

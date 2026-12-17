@@ -180,7 +180,7 @@ export type VoiceSegment = {
 export type ListeningSession = {
   session_id: string;
   last_heartbeat: string;
-  state: "playing" | "paused" | "idle";
+  state: "playing" | "paused" | "idle" | "ended";
   city: string | null;
   current_block: string | null;
   current_artist: string | null;
@@ -242,6 +242,49 @@ export type QueueItem =
       previousSongId?: string;
     };
 
+export type VoiceClipKind = "reusable" | "news" | "transition" | "curtain";
+
+export type VoiceClipPoolEntry = {
+  id: string;
+  r2_key: string;
+  public_url: string;
+  storage_backend: "r2" | "supabase" | "local";
+  clip_kind: VoiceClipKind;
+  locutor_id: LocutorId;
+  secondary_locutor_id: LocutorId | null;
+  script_text: string;
+  script_hash: string;
+  ambient_effect: DomesticSfxKind | null;
+  duration_sec: number;
+  bytes: number;
+  play_count: number;
+  last_played_at: string | null;
+  created_at: string;
+  expires_at: string;
+};
+
+export type R2PoolStats = {
+  publicBaseUrl: string;
+  r2WriteConfigured: boolean;
+  totalClips: number;
+  reusableClips: number;
+  newsClips: number;
+  expiredClips: number;
+  totalBytes: number;
+  maxBytes: number;
+  usagePercent: number;
+  reusableTtlDays: number;
+  newsTtlHours: number;
+};
+
+export type ActiveSessionStatus = {
+  activeListeners: number;
+  hasActiveListeners: boolean;
+  stationPaused: boolean;
+  sessionTtlSec: number;
+  checkedAt: string;
+};
+
 export type SegmentResult = {
   id: string;
   locutor: LocutorId;
@@ -251,6 +294,10 @@ export type SegmentResult = {
   mode: "live" | "demo";
   sponsor: string | null;
   ambientEffect?: DomesticSfxKind | null;
+  pausedIdle?: boolean;
+  recycled?: boolean;
+  clipId?: string | null;
+  storageBackend?: "r2" | "supabase" | "local";
 };
 
 /* ----------------------- LOCUTORES DINÁMICOS / DIÁLOGO ----------------------- */
@@ -313,6 +360,10 @@ export type DialogueResult = {
   outgoing: DialogueLocutorId | null;
   ambientEffects?: DomesticSfxKind[];
   notice: string | null;
+  pausedIdle?: boolean;
+  recycled?: boolean;
+  clipId?: string | null;
+  storageBackend?: "r2" | "supabase" | "local";
 };
 
 /* ------------------------- MENSAJES DE OYENTES ------------------------- */

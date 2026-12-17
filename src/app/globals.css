@@ -1,36 +1,35 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@import "../design-system/nostalgia-themes.css";
 
 /* ===========================================================================
-   La Freqüencia v3.0.0 — Sistema de Diseño Personalizable (Tailwind + Motion)
-   - Base tipográfica: Times New Roman (títulos) + Inter (cuerpo/interfaz)
-   - CERO Helvetica en toda la hoja de estilos
-   - Tema Claro / Oscuro totalmente reactivo a presets, transparencias, fondos,
-     colores de acento y fuentes Google Fonts
-   - Sin tema dinámico por color de locutor (se usa el distintivo propio
-     `LocutorSealBadge` para cada locutor sin invadir la paleta global)
+   La Freqüencia v3.1.0 — Nostalgia UI + Awwwards Motion (Tailwind + Motion)
+   - Atributos de tema: `data-theme="[id-del-tema]"` + `data-mode="light" | "dark"`
+   - Base tipográfica editorial: Times New Roman (títulos) + Inter (cuerpo/UI)
+   - CERO rastros de Helvetica en toda la hoja de estilos
+   - Sin tema dinámico por color de locutor (se usa `LocutorSealBadge`)
    =========================================================================== */
 
 :root,
-[data-theme="light"] {
+[data-mode="light"] {
   color-scheme: light;
 
   --ink: #f7f6f2;
   --paper: #151514;
-  --paper-dim: #40403c;
+  --paper-dim: #3e3e3a;
   --surface: #ffffff;
   --surface-2: #f1f0ea;
   --surface-3: #e5e4dc;
   --line: #dfded6;
   --line-strong: #c4c3b9;
-  --muted: #66665f;
+  --muted: #5c5c55;
   --live: #d32f2f;
 
-  --signal: #e85d04;
-  --signal-rgb: 232 93 4;
-  --acid: #e85d04;
-  --acid-rgb: 232 93 4;
+  --signal: #c44512;
+  --signal-rgb: 196 69 18;
+  --acid: #c44512;
+  --acid-rgb: 196 69 18;
   --on-signal: #ffffff;
   --on-acid: #ffffff;
 
@@ -41,13 +40,13 @@
 
   --ink-rgb: 247 246 242;
   --paper-rgb: 21 21 20;
-  --paper-dim-rgb: 64 64 60;
+  --paper-dim-rgb: 62 62 58;
   --surface-rgb: 255 255 255;
   --surface-2-rgb: 241 240 234;
   --surface-3-rgb: 229 228 220;
   --line-rgb: 223 222 214;
   --line-strong-rgb: 196 195 185;
-  --muted-rgb: 102 102 95;
+  --muted-rgb: 92 92 85;
   --live-rgb: 211 47 47;
 
   --fq-surface-alpha: 0.92;
@@ -62,48 +61,48 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-[data-theme="dark"] {
+[data-mode="dark"] {
   color-scheme: dark;
 
-  --ink: #111110;
-  --paper: #f1f0ec;
-  --paper-dim: #c1c0b9;
-  --surface: #191918;
+  --ink: #10100f;
+  --paper: #f3f2ee;
+  --paper-dim: #c7c6bf;
+  --surface: #181817;
   --surface-2: #222220;
   --surface-3: #2d2d2a;
   --line: #2b2b28;
-  --line-strong: #42423d;
-  --muted: #989890;
+  --line-strong: #44443f;
+  --muted: #a0a098;
   --live: #ef5350;
 
-  --signal: #ff7838;
-  --signal-rgb: 255 120 56;
-  --acid: #ff7838;
-  --acid-rgb: 255 120 56;
-  --on-signal: #111110;
-  --on-acid: #111110;
+  --signal: #ff7a3d;
+  --signal-rgb: 255 122 61;
+  --acid: #ff7a3d;
+  --acid-rgb: 255 122 61;
+  --on-signal: #090909;
+  --on-acid: #090909;
 
   --ipod-shell: #1a1a19;
-  --ipod-shell-edge: #32322e;
-  --ipod-screen: #131312;
+  --ipod-shell-edge: #343430;
+  --ipod-screen: #121211;
   --ipod-wheel: #252523;
 
-  --ink-rgb: 17 17 16;
-  --paper-rgb: 241 240 236;
-  --paper-dim-rgb: 193 192 185;
-  --surface-rgb: 25 25 24;
+  --ink-rgb: 16 16 15;
+  --paper-rgb: 243 242 238;
+  --paper-dim-rgb: 199 198 191;
+  --surface-rgb: 24 24 23;
   --surface-2-rgb: 34 34 32;
   --surface-3-rgb: 45 45 42;
   --line-rgb: 43 43 40;
-  --line-strong-rgb: 66 66 61;
-  --muted-rgb: 152 152 144;
+  --line-strong-rgb: 68 68 63;
+  --muted-rgb: 160 160 152;
   --live-rgb: 239 83 80;
 
   --fq-shadow: 0 3px 14px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
   --fq-shadow-elevated: 0 18px 42px rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.07) inset;
 }
 
-/* --------------------- PRESETS REACTIVOS CLARO/OSCURO ---------------------- */
+/* --------------------- ESCALA DE RADIOS REACTIVA ---------------------- */
 [data-radius="compact"] {
   --fq-radius: 8px;
   --fq-radius-btn: 7px;
@@ -115,52 +114,6 @@
 [data-radius="pill"] {
   --fq-radius: 22px;
   --fq-radius-btn: 999px;
-}
-
-[data-preset="material-you"][data-theme="light"] {
-  --ink: #f4f6f2;
-  --surface-2: #e7ede5;
-  --ipod-shell: #eaf0e8;
-}
-[data-preset="material-you"][data-theme="dark"] {
-  --ink: #111512;
-  --surface: #181e1a;
-  --surface-2: #222a24;
-  --ipod-shell: #1a211c;
-}
-
-[data-preset="liquid-glass"][data-theme="light"] {
-  --fq-shadow: 0 8px 30px rgba(15, 23, 42, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
-  --fq-shadow-elevated: 0 18px 48px rgba(15, 23, 42, 0.12), 0 1px 1px rgba(255, 255, 255, 0.95) inset;
-}
-[data-preset="liquid-glass"][data-theme="dark"] {
-  --fq-shadow: 0 10px 34px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 255, 255, 0.14) inset;
-  --fq-shadow-elevated: 0 22px 54px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.18) inset;
-}
-
-[data-preset="spotify"][data-theme="dark"] {
-  --ink: #0f0f0f;
-  --surface: #181818;
-  --surface-2: #242424;
-  --ipod-shell: #161616;
-}
-
-[data-preset="apple-music"][data-theme="light"] {
-  --ink: #f9f9fb;
-  --surface: #ffffff;
-  --surface-2: #f1f1f5;
-  --ipod-shell: #f5f5f8;
-}
-[data-preset="apple-music"][data-theme="dark"] {
-  --ink: #141416;
-  --surface: #1e1e22;
-  --surface-2: #28282e;
-  --ipod-shell: #1b1b1f;
-}
-
-[data-preset="soundcloud"][data-theme="light"] {
-  --ink: #f5f4f0;
-  --ipod-shell: #eceae3;
 }
 
 /* --------------------- FONDOS REACTIVOS A CLARO/OSCURO --------------------- */
@@ -217,7 +170,7 @@ body {
   h4 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.015em;
+    letter-spacing: 0;
   }
   p {
     text-wrap: pretty;
@@ -243,7 +196,7 @@ body {
     line-height: 1.08;
   }
 
-  /* Superficies reactivas a transparencia, preset y tema claro/oscuro */
+  /* Superficies reactivas a transparencia, preset y modo claro/oscuro */
   .fq-surface,
   .panel {
     border-radius: var(--fq-radius);
