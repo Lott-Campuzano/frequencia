@@ -1,0 +1,16 @@
+Release v3.1.0 — Por qué y cómo se construyó para la comunidad Open Source:
+
+1. Programación 24/7, intervenciones cada 6 canciones y pausa sin oyentes activos:
+   - Se pasó de bloques desiguales e intervenciones cada 3 canciones a 4 turnos exactos de 6 h CDMX (Xander 00-06, Sari 06-12, Bry 12-18, Jai 18-00) con SONGS_PER_INTERVENTION = 6 en Next.js y Edge Functions.
+   - Si no hay oyentes activos (activeListeners === 0), generateSegment y generateDialogue pausan la síntesis de voz para evitar consumo innecesario de OpenAI/ElevenLabs. Las sesiones fantasma se purgan al instante vía sendBeacon(session_end) y cada 10 min con pg_cron.
+
+2. Pool de clips reciclables en Cloudflare R2 (tope 3 GB + TTL 30d/24h):
+   - Cliente AWS SigV4 sin dependencias externas (0 CVE) en src/lib/r2-clips.ts apuntando a https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev con respaldo automático a Supabase/local.
+   - Clips reutilizables (30 días) y noticias (24 horas) se reciclan aleatoriamente entre oyentes y se depuran automáticamente antes de acercarse al tope de 3 GB (bajando al 90 % = 2.7 GB).
+
+3. Nostalgia UI (20 presets + Nothing + Liquid Glass real + Coreografía Awwwards):
+   - Sistema de diseño renombrado a Nostalgia UI (Lott-Campuzano/nostalgia-ui) con selector en vivo data-theme=[id] + data-mode=light|dark, Nothing reemplazando Apple Music, motor oficial liquid-glass.js (SVG feDisplacementMap), coreografía Awwwards en 3 capas sin texto position:absolute en tarjetas y validación algorítmica WCAG 2.1 AA >= 4.5:1 en las 52 paletas.
+
+4. Panel /admin de ingesta y pruebas ISO/CVE:
+   - Zonas drag-and-drop exactas de audio y portada con tabla de procesamiento ('listo para radio') y vista previa cover-200.webp + monitor R2/sesiones.
+   - Suite ampliada a 16 pruebas unitarias y 13 dominios ISO/IEC 25010 & 27001.
