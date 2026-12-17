@@ -25,9 +25,6 @@ export default async function HistoriaPage() {
   return (
     <div className="shell space-y-10 py-6 sm:py-10">
       <header className="space-y-4 border-b border-line pb-6">
-        <p className="font-mono text-xs uppercase tracking-widest text-signal">
-          Sin cabina física · En llamada desde casa · 24/7
-        </p>
         <h1 className="text-3xl font-bold text-paper sm:text-5xl">
           Cuatro amigos, una llamada y música independiente
         </h1>
@@ -185,9 +182,6 @@ export default async function HistoriaPage() {
 
       <section className="panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-signal">
-            Proyecto abierto · Licencia MIT
-          </p>
           <p className="mt-1 max-w-xl text-sm text-paper-dim">
             {HIDE_AUTHOR_IN_PROD_UI
               ? "Todo el código, migraciones y arquitectura de La Freqüencia son abiertos para que la comunidad aprenda, proponga mejoras o monte su propia estación independiente."

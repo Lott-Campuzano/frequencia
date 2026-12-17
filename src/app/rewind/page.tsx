@@ -11,9 +11,6 @@ export default function RewindPage() {
   return (
     <div className="shell space-y-6 py-6 sm:py-8">
       <header className="border-b border-line pb-5">
-        <p className="font-mono text-xs uppercase tracking-widest text-signal">
-          Rewind · Sin cuentas
-        </p>
         <h1 className="mt-1 text-3xl font-bold text-paper sm:text-4xl">Tu Rewind en La Freqüencia</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted">
           Resumen personal de escucha generado únicamente con la huella anónima de tu dirección IP,

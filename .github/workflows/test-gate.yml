@@ -84,6 +84,21 @@ jobs:
       - name: Suite de 13 dominios ISO/IEC 25010 & 27001 + Anti-Malware
         run: node scripts/qa-suite.mjs
 
+      - name: Prueba de humo de la radio (Chromium real, audio avanza y transición)
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null
+          npm install --no-save playwright >/dev/null
+          npx playwright install chromium --with-deps >/dev/null
+          cd "$GITHUB_WORKSPACE"
+          pnpm audio:demo
+          ADMIN_PASSWORD=smoke-pass ADMIN_SESSION_SECRET=smoke-secret-local-only \
+            NEXT_PUBLIC_SITE_URL=http://localhost:3040 pnpm exec next start -p 3040 >/tmp/smoke.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 40); do curl -sf http://localhost:3040/ >/dev/null && break; sleep 1; done
+          SMOKE_URL=http://localhost:3040 PLAYWRIGHT_PATH=/tmp/pw/node_modules/playwright node scripts/smoke-radio.mjs
+
       - name: Benchmark real ffmpeg (WAV 80MB, PNG 5MB, GitHub, Google Drive <800ms)
         run: |
           set -o pipefail

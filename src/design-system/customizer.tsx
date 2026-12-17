@@ -18,6 +18,8 @@ import {
   CUSTOMIZATION_STORAGE_KEY,
   DEFAULT_CUSTOMIZATION,
   findThemePreset,
+  presetShowcaseMode,
+  presetCornerRadius,
   FONT_PAIRINGS,
   hexToRgbTuple,
   LEGACY_STORAGE_KEY,
@@ -117,12 +119,16 @@ function applyCustomizationToDom(config: UiCustomization): {
   // Transparencia y blur reactivos (Nothing / flat hardware fuerza opaco sin blur)
   const effectiveTrans = preset.flatHardware
     ? 0
-    : Math.max(0, Math.min(65, Math.round(config.transparency)));
-  const surfaceAlpha = ((100 - effectiveTrans) / 100).toFixed(2);
-  const blurPx =
-    preset.flatHardware || effectiveTrans < 14 ? 0 : Math.round((effectiveTrans / 65) * 26);
+    : Math.max(0, Math.min(100, Math.round(config.transparency)));
+  // 0 = opaco total; 100 = vidrio real (alpha 0.10 + desenfoque 40px + saturacion).
+  const surfaceAlpha = (1 - 0.9 * (effectiveTrans / 100)).toFixed(2);
+  const blurPx = preset.flatHardware || effectiveTrans < 6 ? 0 : Math.round((effectiveTrans / 100) * 40);
+  const corner = Math.max(0, Math.min(100, Math.round(config.cornerRadius)));
+  root.style.setProperty("--fq-radius", `${Math.round(corner * 0.28)}px`);
+  root.style.setProperty("--fq-radius-btn", corner >= 90 ? "999px" : `${Math.round(corner * 0.24)}px`);
   root.style.setProperty("--fq-surface-alpha", surfaceAlpha);
   root.style.setProperty("--fq-blur", `${blurPx}px`);
+  root.style.setProperty("--fq-sat", (1 + 0.8 * (effectiveTrans / 100)).toFixed(2));
 
   // Tipografía dinámica (del preset Nostalgia UI o elección manual de Google Fonts)
   if (config.fontPairing === "preset-auto") {
@@ -212,10 +218,14 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
       const next: UiCustomization = {
         ...prev,
         preset: meta.id,
+        // v3.1.1: el preset se aplica con su modo original para verse como en las capturas.
+        // Puedes cambiarlo despues con Auto/Claro/Oscuro.
+        themePref: presetShowcaseMode(meta.id),
         accentHex: null, // adopta el acento nativo autentico del tema
         transparency: meta.defaultTransparency,
         backgroundStyle: meta.defaultBackground,
         radiusScale: meta.defaultRadius,
+        cornerRadius: presetCornerRadius(meta.id),
         fontPairing: "preset-auto",
       };
       const { resolved } = applyCustomizationToDom(next);
@@ -549,7 +559,7 @@ function ThemeCustomizerDrawer() {
                 }
                 value={activePreset.flatHardware ? 0 : config.transparency}
                 min={0}
-                max={65}
+                max={100}
                 suffix="%"
                 onChange={(v) => updateConfig({ transparency: v })}
               />
@@ -576,31 +586,15 @@ function ThemeCustomizerDrawer() {
                   })}
                 </div>
 
-                <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted">
-                  Geometría de controles
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: "compact", label: "Preciso" },
-                      { id: "balanced", label: "Equilibrado" },
-                      { id: "pill", label: "Orgánico" },
-                    ] as const
-                  ).map((rad) => {
-                    const active = config.radiusScale === rad.id;
-                    return (
-                      <TactileButton
-                        key={rad.id}
-                        size="sm"
-                        variant={active ? "signal" : "default"}
-                        onClick={() => updateConfig({ radiusScale: rad.id })}
-                        aria-pressed={active}
-                      >
-                        {rad.label}
-                      </TactileButton>
-                    );
-                  })}
-                </div>
+                <TactileSlider
+                  id="fq-corner-radius"
+                  label="Redondeo de esquinas (0 recto · 100 Apple)"
+                  value={config.cornerRadius}
+                  min={0}
+                  max={100}
+                  suffix="%"
+                  onChange={(v) => updateConfig({ cornerRadius: v })}
+                />
 
                 <div className="border-t border-line pt-3">
                   <TactileSwitch

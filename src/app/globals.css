@@ -202,8 +202,8 @@ body {
     border-radius: var(--fq-radius);
     border: 1px solid rgb(var(--line-rgb) / 0.9);
     background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
-    backdrop-filter: blur(var(--fq-blur));
-    -webkit-backdrop-filter: blur(var(--fq-blur));
+    backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
+    -webkit-backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
     box-shadow: var(--fq-shadow);
     transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
   }
@@ -294,8 +294,8 @@ body {
   .ipod-chassis {
     border-radius: var(--fq-radius);
     background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
-    backdrop-filter: blur(var(--fq-blur));
-    -webkit-backdrop-filter: blur(var(--fq-blur));
+    backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
+    -webkit-backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
     border: 1px solid var(--ipod-shell-edge);
     box-shadow: var(--fq-shadow-elevated);
   }
@@ -434,4 +434,20 @@ body {
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+
+/* ---------------- MODO OSCURO REFINADO (v3.1.1) ----------------
+   Por que: en oscuro los paneles se perdian contra el fondo y el texto era blanco puro.
+   Ahora hay borde y brillo interior sutiles, y el vidrio se tiñe un poco para dar profundidad. */
+[data-mode="dark"] .fq-surface,
+[data-mode="dark"] .panel {
+  border-color: rgb(255 255 255 / 0.09);
+}
+[data-mode="dark"] {
+  --fq-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --fq-shadow-elevated: 0 22px 54px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.09) inset;
+}
+[data-mode="dark"] ::selection {
+  background: rgb(var(--signal-rgb) / 0.35);
 }

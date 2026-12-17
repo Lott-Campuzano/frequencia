@@ -14,7 +14,6 @@ export function SiteFooter() {
         <p className="inline-flex items-center gap-2">
           <img src="/favicon.svg" alt="" width={16} height={16} className="h-4 w-4" />
           <span className="font-display text-sm font-bold text-paper">{SITE.name}</span>
-          <span>· {SITE.frequency}</span>
           {!HIDE_AUTHOR_IN_PROD_UI ? <span>· código abierto MIT</span> : null}
         </p>
 

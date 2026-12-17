@@ -60,6 +60,22 @@ const NOSTALGIA_20 = [
   { id: "teletext-crt", label: "Teletext / CRT Broadcast", mode: "dark", fonts: "VT323 + Press Start 2P", fullShot: "v3.1-nostalgia-teletext-crt.png" },
 ];
 
+/**
+ * Lee de src/design-system/tokens.ts los valores NATIVOS de cada preset, igual que
+ * applyPreset() en la app. (por que: antes se forzaban valores distintos y las capturas
+ * no coincidian con lo que ve el usuario. cuando: v3.1.1)
+ */
+function realPresetDefaults(id) {
+  const src = fs.readFileSync(path.join(ROOT, "src/design-system/tokens.ts"), "utf8");
+  const start = src.indexOf(`id: "${id}",`);
+  const chunk = src.slice(start, start + 2500);
+  const t = chunk.match(/defaultTransparency:\s*(\d+)/);
+  const b = chunk.match(/defaultBackground:\s*"([^"]+)"/);
+  const r = chunk.match(/defaultRadius:\s*"([^"]+)"/);
+  if (start < 0 || !t || !b || !r) throw new Error(`Preset sin defaults: ${id}`);
+  return { transparency: Number(t[1]), backgroundStyle: b[1], radiusScale: r[1] };
+}
+
 async function settle(page, extraMs = 550) {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.evaluate(async () => {
@@ -351,9 +367,7 @@ async function captureV31(browser) {
     const presetCfg = baseConfig({
       themePref: p.mode,
       preset: p.id,
-      transparency: ["ios-27", "macos-x-aqua", "windows-aero"].includes(p.id) ? 38 : 0,
-      backgroundStyle: ["ios-27", "macos-x-aqua", "windows-aero", "coloros-14"].includes(p.id) ? "warm-glow" : "solid",
-      radiusScale: ["ios-27", "android-16", "coloros-14", "webos"].includes(p.id) ? "pill" : "compact",
+      ...realPresetDefaults(p.id),
     });
 
     await setLocalStorageAndGoto(page, `${V31_URL}/`, V31_KEY, presetCfg, { width: 1280, height: 900 });
