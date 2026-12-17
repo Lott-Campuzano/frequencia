@@ -1428,6 +1428,26 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [...RADIO_PRESETS, ...NOSTAL
 /** Alias de compatibilidad hacia atrás. */
 export const UI_PRESETS: ThemePresetMeta[] = ALL_THEME_PRESETS;
 
+/**
+ * Presets cuyo aspecto "de fabrica" es oscuro. (por que: las capturas de docs los
+ * muestran asi, y antes al elegirlos se conservaba tu modo anterior, por lo que
+ * se veian distintos a las capturas. cuando: v3.1.1)
+ */
+export const DARK_SHOWCASE_PRESETS: readonly string[] = [
+  "nothing-os",
+  "catppuccin-gnome",
+  "opencode-tui",
+  "webos",
+  "windows-phone-metro",
+  "arch-kde",
+  "teletext-crt",
+];
+
+/** Modo (claro/oscuro) con el que cada preset luce como en sus capturas oficiales. */
+export function presetShowcaseMode(id: string): "light" | "dark" {
+  return DARK_SHOWCASE_PRESETS.includes(id) ? "dark" : "light";
+}
+
 export function findThemePreset(id: string | null | undefined): ThemePresetMeta {
   if (!id) return RADIO_PRESETS[0];
   // Migración automática de presets anteriores v3.0.0

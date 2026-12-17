@@ -18,6 +18,7 @@ import {
   CUSTOMIZATION_STORAGE_KEY,
   DEFAULT_CUSTOMIZATION,
   findThemePreset,
+  presetShowcaseMode,
   FONT_PAIRINGS,
   hexToRgbTuple,
   LEGACY_STORAGE_KEY,
@@ -212,6 +213,9 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
       const next: UiCustomization = {
         ...prev,
         preset: meta.id,
+        // v3.1.1: el preset se aplica con su modo original para verse como en las capturas.
+        // Puedes cambiarlo despues con Auto/Claro/Oscuro.
+        themePref: presetShowcaseMode(meta.id),
         accentHex: null, // adopta el acento nativo autentico del tema
         transparency: meta.defaultTransparency,
         backgroundStyle: meta.defaultBackground,

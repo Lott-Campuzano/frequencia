@@ -8,6 +8,18 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [3.1.1] — 2026-12-16
+
+### Corregido
+- **Temas distintos a las capturas:** al elegir un preset ahora se aplica con su modo original (oscuro para Nothing OS, GNOME Catppuccin, OpenCode TUI, webOS, Windows Phone Metro, Arch + KDE y Teletext; claro para el resto). Antes se conservaba el modo previo (Auto/Claro/Oscuro) y por eso se veían distintos. Puedes cambiarlo después con Auto/Claro/Oscuro.
+- El script de capturas usa ahora los valores nativos reales de cada preset (transparencia, fondo, radio), así las capturas coinciden con la app.
+
+### Pruebas nuevas (compuerta de CI)
+- 17: transiciones sin perder frames con pausa negativa y `trimStartMs` respetando el *bit reservoir*.
+- 18: las voces terminan completas (crossfade solo en canciones).
+- 19: guiones sin groserías y con temas por locutor.
+- 20: modo original de cada preset.
+
 ## [3.1.0] — 2026-12-17
 
 ### Programación 24/7, intervenciones cada 6 canciones, sesiones activas y reciclaje en Cloudflare R2

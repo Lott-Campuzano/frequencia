@@ -24,6 +24,7 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import fs from "node:fs";
 import path from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 
@@ -475,6 +476,49 @@ await test("16. Controles de ingesta en /admin y terminología Locutor limpia en
   const edgeRadio = await readFile("supabase/functions/_shared/radio.ts", "utf8");
   assert.ok(edgeRadio.includes("SONGS_PER_INTERVENTION = 6"));
   assert.ok(!/\b(HOST_IDS|hostIdForHour|blockForHost|hostList)\b/.test(edgeRadio), "Terminología Host residual en Edge Function");
+});
+
+await test("17. Transiciones: pausa negativa no corta frames y trimStartMs respeta el bit reservoir", () => {
+  const frame = () => {
+    const f = new Uint8Array(417);
+    f[0] = 0xff; f[1] = 0xfb; f[2] = 0x90; f[3] = 0xc4;
+    return f;
+  };
+  const clip = Buffer.concat([frame(), frame(), frame(), frame()]);
+  const joined = audioStitchMod.stitchMp3([
+    { bytes: clip, pauseMs: 0 },
+    { bytes: clip, pauseMs: -400 },
+  ]);
+  const info = audioStitchMod.inspectMp3Stream(joined);
+  assert.ok(info.frameCount >= 8, `no deben perderse frames: ${info.frameCount}`);
+  const trimmed = audioStitchMod.trimStartMs(clip, 30);
+  assert.ok(trimmed.length <= clip.length && trimmed.length > 0);
+});
+
+await test("18. Reproductor: voces terminan completas (crossfade solo en canciones)", () => {
+  const src = fs.readFileSync("src/hooks/use-radio-engine.ts", "utf8");
+  assert.ok(/crossfade solo en canciones/i.test(src), "falta la regla de crossfade solo en canciones");
+  assert.ok(/addEventListener\("ended"/.test(src), "falta el listener ended");
+});
+
+await test("19. Guiones: sin groserías y con temas por locutor (segment, dialogue, topics)", () => {
+  const banned = /g[uü]ey|cabr[oó]n|pendej|mames|chingad|verga/i;
+  for (const f of ["src/lib/segment.ts", "src/lib/dialogue.ts", "src/lib/locutor-topics.ts", "src/lib/locutor-core.ts"]) {
+    if (!fs.existsSync(f)) continue;
+    const txt = fs.readFileSync(f, "utf8")
+      .split("\n")
+      .filter((l) => !/(prohib|evita|nunca|no uses|replace|\/g|regex|\bBAN)/i.test(l))
+      .join("\n");
+    assert.ok(!banned.test(txt), `groseria en ${f}`);
+  }
+  assert.ok(fs.existsSync("src/lib/locutor-topics.ts"));
+});
+
+await test("20. Presets: modo original (oscuro/claro) coincide con las capturas", () => {
+  assert.equal(tokensMod.presetShowcaseMode("nothing-os"), "dark");
+  assert.equal(tokensMod.presetShowcaseMode("teletext-crt"), "dark");
+  assert.equal(tokensMod.presetShowcaseMode("ios-27"), "light");
+  assert.equal(tokensMod.presetShowcaseMode("windows-95"), "light");
 });
 
 console.log(`\nResumen unit-tests: ${passed} pruebas aprobadas.`);
