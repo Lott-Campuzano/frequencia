@@ -1,0 +1,9 @@
+Capturas reales v3.0.0 y v3.1.0 (Nostalgia UI, 20 presets, personalización y panel /admin):
+
+Por qué: la documentación pública (README.md, docs/PERSONALIZACION-UI.md y GitHub Releases v3.0.0 y v3.1.0) necesitaba evidencia visual real de todas las novedades de diseño, personalización y operación introducidas desde v3.0.0 hasta v3.1.0.
+
+Cómo: se incorporó un generador reproducible con Playwright Chromium y Google Fonts reales (scripts/capture-screenshots.mjs + scripts/build-preset-mosaic.py + .github/workflows/capture-screenshots.yml) que compila el tag exacto v3.0.0 en un worktree aislado y la versión v3.1.0 actual, generando 30 capturas optimizadas (incluyendo el mosaico HD 4x5 de los 20 presets obligatorios de Nostalgia UI).
+
+Hallazgos corregidos durante la inspección visual:
+1. Se creó GET /api/media/covers/[assetId]/[file] (con allowlist estricta y defensa contra path traversal) para servir portadas WebP locales en despliegues autoalojados (next start / Docker) sin requerir reinicio.
+2. Se ajustó la tabla de procesamiento en /admin -> Canciones para evitar el recorte horizontal de la etiqueta 'listo para radio' en pantallas de 1280px y se actualizó la cabecera a Consola v3.1.0.
