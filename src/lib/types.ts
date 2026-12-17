@@ -180,7 +180,7 @@ export type VoiceSegment = {
 export type ListeningSession = {
   session_id: string;
   last_heartbeat: string;
-  state: "playing" | "paused" | "idle";
+  state: "playing" | "paused" | "idle" | "ended";
   city: string | null;
   current_block: string | null;
   current_artist: string | null;

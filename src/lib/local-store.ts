@@ -156,6 +156,7 @@ function normalize(db: Partial<LocalDB>): LocalDB {
     submissions: db.submissions ?? [],
     messages: db.messages ?? [],
     locutor_topics: db.locutor_topics ?? [],
+    voice_clip_pool: db.voice_clip_pool ?? [],
   };
 }
 

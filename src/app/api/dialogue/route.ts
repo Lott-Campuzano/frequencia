@@ -34,6 +34,8 @@ export async function POST(request: Request) {
         session_id: parsed.data.sessionId,
         city: "San José Tenería",
         state: "playing",
+        current_block: null,
+        current_artist: null,
         last_heartbeat: new Date().toISOString(),
       }).catch(() => undefined);
     }
