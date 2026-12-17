@@ -1,0 +1,7 @@
+Release v3.1.0 (promovida desde rama test tras 100 % verde en CI Gate: 0 CVE, typecheck, build, 16 pruebas unitarias, 13 dominios ISO 25010/27001 y benchmark real ffmpeg <800 ms):
+
+- Programación 24/7 continua en 4 bloques exactos de 6 h CDMX e intervenciones ampliadas a cada 6 canciones.
+- Puerta estricta de sesiones activas (sin oyentes activos se pausa la generación de voz IA) con sendBeacon y pg_cron para eliminar sesiones fantasma.
+- Pool de clips reciclables en Cloudflare R2 (tope 3 GB + TTL 30 días reutilizables / 24 horas noticias) firmado con AWS SigV4 sin dependencias externas.
+- Evolución a Nostalgia UI (https://github.com/Lott-Campuzano/nostalgia-ui): 20 presets históricos OS/TUI + 6 estilos de radio (Nothing reemplaza a Apple Music), motor refractivo real liquid-glass.js, coreografía Awwwards en 3 capas y verificación algorítmica WCAG AA >= 4.5:1 en las 52 paletas.
+- Controles drag-and-drop de ingesta en /admin -> Canciones con estado 'listo para radio' y vista previa cover-200.webp.
