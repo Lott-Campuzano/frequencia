@@ -8,6 +8,27 @@ Registro público de todo lo que se ha construido y corregido en **La Freqüenci
 
 ---
 
+## [3.1.0] — 2026-12-17
+
+### Programación 24/7, intervenciones cada 6 canciones, sesiones activas y reciclaje en Cloudflare R2
+- **Cadencia musical extendida (de 3 a 6 canciones):** actualizado `SONGS_PER_INTERVENTION = 6` en [`src/lib/radio.ts`](src/lib/radio.ts), `/api/queue`, portada SSR y las Edge Functions de Supabase (`supabase/functions/_shared/radio.ts` y `get_queue`) para un ritmo más continuo y menor costo de síntesis.
+- **Bloques 24/7 sin huecos (4 turnos exactos de 6 h CDMX):** Xander (`00:00–06:00`), Sari (`06:00–12:00`), Bry (`12:00–18:00`) y Jai (`18:00–00:00`) sincronizados en código, semillas y migración [`0009_v31_r2_clips_sessions_247.sql`](supabase/migrations/0009_v31_r2_clips_sessions_247.sql).
+- **Puerta estricta de sesiones activas y prevención de sesiones fantasma ([`src/lib/active-sessions.ts`](src/lib/active-sessions.ts)):** cuando `activeListeners === 0`, la estación pausa automáticamente la generación de cortinas, transiciones e intervenciones de locutores hasta que alguien escuche activamente. Limpieza instantánea mediante `navigator.sendBeacon` (`event: "session_end"`) al cerrar pestaña/navegador + job `pg_cron` `cleanup-v31-ghost-sessions` (TTL de latido `45 s`).
+- **Pool de clips reciclables en Cloudflare R2 ([`src/lib/r2-clips.ts`](src/lib/r2-clips.ts), `/api/admin/r2-cleanup`):** cliente S3 con firma **AWS SigV4** sin dependencias externas (`0 CVE`) sobre el bucket público `https://pub-249b2bd4336b43ff90bfd35318520398.r2.dev`, reciclaje aleatorio de clips de audio y guiones de OpenAI entre oyentes, expiración **TTL de 30 días** para clips reutilizables y **24 horas** para noticias, y **tope máximo estricto de `3 GB`** con depuración automática (expirados primero y luego menos usados hasta bajar al 90 %).
+
+### Nostalgia UI (20 presets + Nothing), Coreografía Awwwards y Motor Real Liquid Glass
+- **Renombrado oficial del sistema de diseño a Nostalgia UI ([`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui)):** selector en vivo mediante `data-theme="[id-del-tema]"` + `data-mode="light" | "dark"` persistido en `localStorage`, con los **20 presets obligatorios** (`ios-27`, `android-16`, `nothing-os`, `ios-7`, `macos-x-aqua`, `coloros-14`, `emui-8`, `windows-xp`, `catppuccin-gnome`, `opencode-tui`, `mac-system-1`, `windows-95`, `beos`, `windows-aero`, `iphone-os-1`, `webos`, `windows-phone-metro`, `android-lollipop`, `arch-kde`, `teletext-crt`) y sus fuentes exactas de Google Fonts.
+- **Preset `Nothing` reemplaza por completo a `Apple Music`:** estética monocromática industrial OLED `#000000` / `#F5F5F5`, cero sombras, cero blur, cero gradientes y rojo `#D71921` solo como señal de alerta (`nothing-design-skill`), junto con **Material You Expressive** (`material-design-3-ui-skill`).
+- **Motor refractivo real `liquid-glass.js` ([`src/design-system/liquid-glass.js`](src/design-system/liquid-glass.js)):** integrado desde `gentpan/liquidglass` (SVG `feDisplacementMap` compatible con Chromium, Safari/WebKit y Firefox) para `liquid-glass`, `ios-27`, `macos-x-aqua` y `windows-aero`.
+- **Coreografía Awwwards en 3 capas ([`src/design-system/awwwards-motion.tsx`](src/design-system/awwwards-motion.tsx)):** atracción magnética en `rAF`, `StaggerReveal`, escenario 3D `SpatialArtworkStage`, atmósfera GPU `AmbientRadioStage`, cursor opcional `AwwwardsCursor` (`mix-blend-mode: difference`), seguridad espacial sin texto `position: absolute` en tarjetas y validación algorítmica **WCAG 2.1 AA (`>= 4.5:1`)** en las 52 paletas (26 temas × Claro/Oscuro).
+
+### Panel `/admin` de Ingesta, Monitor R2 y Suite QA Ampliada
+- **Ingesta drag-and-drop en `/admin → Canciones` ([`src/components/admin/admin-songs.tsx`](src/components/admin/admin-songs.tsx)):** zonas explícitas *"Arrastra tu audio o pega link de Drive / R2 / OneDrive / GitHub"* y *"Arrastra tu portada o pega link"*, lista en vivo de procesamiento (nombre, formato original, peso original → peso optimizado, tiempo de conversión y estado **`"listo para radio"`**) y vista previa directa del **`cover-200.webp`** generado.
+- **Monitor de cuota R2 (`3 GB`) y sesiones activas en `/admin → Emergencia`** con botón de depuración inmediata.
+- **Pruebas y calidad ISO/CVE:** ampliadas a **16 pruebas unitarias** + **13 dominios ISO/IEC 25010 & 27001** (incluyendo mock S3 SigV4, TTL 30d/24h, cuota 3 GB y contraste WCAG AA en 52 paletas), limpiada toda terminología residual en Edge Functions y sincronizado [`Lott-Campuzano/frequencia-security-qa`](https://github.com/Lott-Campuzano/frequencia-security-qa) a `v3.1.0`.
+
+---
+
 ## [3.0.0] — "Reno Ichikawa" — 2026-12-16
 
 *(Salto directo a versión mayor `3.0.0`, descartando `2.5.0` por el rediseño arquitectónico, visual, de seguridad y de streaming).*

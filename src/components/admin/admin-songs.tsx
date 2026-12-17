@@ -1,5 +1,16 @@
 "use client";
 
+/**
+ * Panel de ingesta ultrarrápida y catálogo musical de `/admin` (v3.1.0).
+ *
+ * Controles obligatorios de Sección 6:
+ * 1. Zona 1 (Audio): "arrastra tu audio o pega link de Drive / R2 / OneDrive / GitHub"
+ *    con drag-and-drop real, detección de duración y transcodificación segura OPUS/HLS.
+ * 2. Zona 2 (Portada): "arrastra tu portada o pega link" con sanitización WebP 800/200px
+ *    (SVG estrictamente prohibido) y vista previa inmediata del `cover-200.webp` generado.
+ * 3. Lista de procesamiento: nombre, formato original, peso original -> peso optimizado,
+ *    tiempo de conversión y estado `"listo para radio"`.
+ */
 import { useEffect, useRef, useState } from "react";
 import type { Artist, SongWithArtist } from "@/lib/types";
 import { PlusIcon, RefreshIcon, TrashIcon, UploadIcon } from "@/components/icons";
@@ -31,6 +42,19 @@ type SyncResponse = {
   failed: number;
 };
 
+type ProcessingJob = {
+  id: string;
+  kind: "audio" | "cover";
+  name: string;
+  originalFormat: string;
+  originalBytes: number;
+  optimizedBytes: number;
+  conversionMs: number;
+  status: "procesando" | "listo para radio" | "error";
+  preview200Url?: string | null;
+  error?: string | null;
+};
+
 const EMPTY: FormState = {
   artist_id: "",
   title: "",
@@ -46,6 +70,24 @@ function mmss(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+function formatBytes(bytes: number | null | undefined): string {
+  if (!bytes || bytes <= 0) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatDurationMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "—";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
+}
+
+function extFromNameOrUrl(input: string, fallback: string): string {
+  const clean = input.split("?")[0].split("#")[0];
+  const match = clean.match(/\.([a-z0-9]{2,5})$/i);
+  return match ? match[1].toUpperCase() : fallback;
+}
+
 export function AdminSongs({
   songs,
   artists,
@@ -59,8 +101,14 @@ export function AdminSongs({
   const [editing, setEditing] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [audioDragOver, setAudioDragOver] = useState(false);
+  const [coverDragOver, setCoverDragOver] = useState(false);
+  const [coverPreview200, setCoverPreview200] = useState<string | null>(null);
+  const [pipelineMeta, setPipelineMeta] = useState<Record<string, unknown>>({});
+  const [jobs, setJobs] = useState<ProcessingJob[]>([]);
   const [busy, setBusy] = useState(false);
   const [probing, setProbing] = useState(false);
+  const [ingestingCover, setIngestingCover] = useState(false);
   const [probeInfo, setProbeInfo] = useState<{ ok: boolean; text: string } | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +126,8 @@ export function AdminSongs({
     setEditing(null);
     setFile(null);
     setCoverFile(null);
+    setCoverPreview200(null);
+    setPipelineMeta({});
     setProbeInfo(null);
     setError(null);
     lastProbedUrlRef.current = "";
@@ -92,6 +142,8 @@ export function AdminSongs({
     setProbeInfo(null);
     setFile(null);
     setCoverFile(null);
+    setCoverPreview200(song.cover_200_url ?? song.cover_800_url ?? song.cover_url ?? null);
+    setPipelineMeta({});
     lastProbedUrlRef.current = song.file_url;
     setForm({
       artist_id: song.artist_id,
@@ -145,17 +197,39 @@ export function AdminSongs({
     setFile(selected);
     setProbeInfo(null);
     if (!selected) return;
+    if (!form.title) {
+      update("title", selected.name.replace(/\.[^.]+$/, "").slice(0, 140));
+    }
     try {
       const url = URL.createObjectURL(selected);
       void probeBrowserDuration(url).then((dur) => {
         if (dur) {
           update("duration_sec", String(dur));
-          setProbeInfo({ ok: true, text: `Duración detectada del archivo: ${mmss(dur)}` });
+          setProbeInfo({
+            ok: true,
+            text: `Audio listo para transcodificar (${extFromNameOrUrl(selected.name, "AUDIO")} · ${formatBytes(selected.size)} · ${mmss(dur)})`,
+          });
         }
         URL.revokeObjectURL(url);
       });
     } catch {
       /* duración manual */
+    }
+  }
+
+  function pickCoverFile(selected: File | null) {
+    if (selected && /\.svg$/i.test(selected.name)) {
+      setError("Formato .svg estrictamente prohibido en portadas por seguridad anti-XSS.");
+      return;
+    }
+    setCoverFile(selected);
+    if (!selected) return;
+    setError(null);
+    try {
+      const preview = URL.createObjectURL(selected);
+      setCoverPreview200(preview);
+    } catch {
+      /* ignorar */
     }
   }
 
@@ -217,7 +291,6 @@ export function AdminSongs({
     }
   }
 
-  // Detecta automáticamente duración y normaliza enlaces al pegar una URL externa (R2, Drive, Dropbox, etc.)
   useEffect(() => {
     const trimmed = form.file_url.trim();
     if (!/^https?:\/\/.+\..+/i.test(trimmed)) return;
@@ -228,6 +301,168 @@ export function AdminSongs({
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.file_url]);
+
+  async function ingestExternalToOpus() {
+    const raw = form.file_url.trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+    setProbing(true);
+    setError(null);
+    setProbeInfo(null);
+
+    const jobId = `job-audio-${Date.now()}`;
+    const started = performance.now();
+    const label = form.title.trim() || raw.split("/").pop()?.split("?")[0] || "Audio externo";
+    const fmt = extFromNameOrUrl(raw, "URL");
+    setJobs((prev) => [
+      {
+        id: jobId,
+        kind: "audio",
+        name: label,
+        originalFormat: fmt,
+        originalBytes: 0,
+        optimizedBytes: 0,
+        conversionMs: 0,
+        status: "procesando",
+      },
+      ...prev,
+    ]);
+
+    try {
+      const res = await adminFetch<{
+        ok: boolean;
+        opus128Url?: string;
+        opus96Url?: string | null;
+        hlsUrl?: string | null;
+        waveformUrl?: string | null;
+        masterPath?: string | null;
+        durationSec?: number;
+        originalBytes?: number;
+        servedBytes?: number;
+        sha256?: string;
+      }>("/api/admin/ingest", {
+        method: "POST",
+        body: JSON.stringify({ url: raw, kind: "audio" }),
+      });
+      const elapsed = Math.round(performance.now() - started);
+      if (res.opus128Url) {
+        lastProbedUrlRef.current = res.opus128Url;
+        update("file_url", res.opus128Url);
+      }
+      if (res.durationSec) {
+        update("duration_sec", String(res.durationSec));
+      }
+      setPipelineMeta((prev) => ({
+        ...prev,
+        opus_128_url: res.opus128Url ?? null,
+        opus_96_url: res.opus96Url ?? null,
+        hls_url: res.hlsUrl ?? null,
+        waveform_url: res.waveformUrl ?? null,
+        master_storage_path: res.masterPath ?? null,
+        original_bytes: res.originalBytes ?? null,
+        served_bytes: res.servedBytes ?? null,
+        media_sha256: res.sha256 ?? null,
+        transcode_status: "ready",
+      }));
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === jobId
+            ? {
+                ...j,
+                originalBytes: res.originalBytes ?? 0,
+                optimizedBytes: res.servedBytes ?? 0,
+                conversionMs: elapsed,
+                status: "listo para radio",
+              }
+            : j,
+        ),
+      );
+      setProbeInfo({
+        ok: true,
+        text: `Listo para radio: ${formatBytes(res.originalBytes)} -> ${formatBytes(res.servedBytes)} en ${formatDurationMs(elapsed)}`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "No se pudo procesar el enlace externo.";
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: "error", error: msg } : j)),
+      );
+      setProbeInfo({ ok: false, text: msg });
+    } finally {
+      setProbing(false);
+    }
+  }
+
+  async function ingestExternalCover() {
+    const raw = form.cover_url.trim();
+    if (!/^https?:\/\//i.test(raw)) return;
+    if (/\.svg(\?|$)/i.test(raw)) {
+      setError("Las portadas en formato .svg están prohibidas.");
+      return;
+    }
+    setIngestingCover(true);
+    setError(null);
+
+    const jobId = `job-cover-${Date.now()}`;
+    const started = performance.now();
+    const label = raw.split("/").pop()?.split("?")[0] || "Portada externa";
+    setJobs((prev) => [
+      {
+        id: jobId,
+        kind: "cover",
+        name: label,
+        originalFormat: extFromNameOrUrl(raw, "IMG"),
+        originalBytes: 0,
+        optimizedBytes: 0,
+        conversionMs: 0,
+        status: "procesando",
+      },
+      ...prev,
+    ]);
+
+    try {
+      const res = await adminFetch<{
+        ok: boolean;
+        cover800Url?: string;
+        cover200Url?: string;
+        originalBytes?: number;
+        servedBytes?: number;
+      }>("/api/admin/ingest", {
+        method: "POST",
+        body: JSON.stringify({ url: raw, kind: "cover" }),
+      });
+      const elapsed = Math.round(performance.now() - started);
+      const url800 = res.cover800Url ?? raw;
+      const url200 = res.cover200Url ?? url800;
+      update("cover_url", url800);
+      setCoverPreview200(url200);
+      setPipelineMeta((prev) => ({
+        ...prev,
+        cover_800_url: url800,
+        cover_200_url: url200,
+      }));
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === jobId
+            ? {
+                ...j,
+                originalBytes: res.originalBytes ?? 0,
+                optimizedBytes: res.servedBytes ?? 0,
+                conversionMs: elapsed,
+                preview200Url: url200,
+                status: "listo para radio",
+              }
+            : j,
+        ),
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "No se pudo convertir la portada a WebP.";
+      setJobs((prev) =>
+        prev.map((j) => (j.id === jobId ? { ...j, status: "error", error: msg } : j)),
+      );
+      setError(msg);
+    } finally {
+      setIngestingCover(false);
+    }
+  }
 
   async function syncAllDurations() {
     if (syncingAll) return;
@@ -259,9 +494,25 @@ export function AdminSongs({
     try {
       let fileUrl = form.file_url.trim();
       let coverUrl = form.cover_url.trim();
-      let extraPipeline: Record<string, unknown> = {};
+      let extraPipeline: Record<string, unknown> = { ...pipelineMeta };
 
       if (file) {
+        const jobId = `up-audio-${Date.now()}`;
+        const started = performance.now();
+        setJobs((prev) => [
+          {
+            id: jobId,
+            kind: "audio",
+            name: form.title.trim() || file.name,
+            originalFormat: extFromNameOrUrl(file.name, "AUDIO"),
+            originalBytes: file.size,
+            optimizedBytes: 0,
+            conversionMs: 0,
+            status: "procesando",
+          },
+          ...prev,
+        ]);
+
         const body = new FormData();
         body.append("file", file);
         const uploaded = await adminFetch<{
@@ -280,6 +531,7 @@ export function AdminSongs({
           method: "POST",
           body,
         });
+        const elapsed = Math.round(performance.now() - started);
         fileUrl = uploaded.url;
         extraPipeline = {
           ...extraPipeline,
@@ -288,7 +540,7 @@ export function AdminSongs({
           hls_url: uploaded.hlsUrl ?? null,
           waveform_url: uploaded.waveformUrl ?? null,
           master_storage_path: uploaded.masterPath ?? null,
-          original_bytes: uploaded.originalBytes ?? null,
+          original_bytes: uploaded.originalBytes ?? file.size,
           served_bytes: uploaded.servedBytes ?? null,
           media_sha256: uploaded.sha256 ?? null,
           transcode_status: uploaded.transcoded ? "ready" : "queued",
@@ -296,9 +548,38 @@ export function AdminSongs({
         if (uploaded.durationSec && (!form.duration_sec || Number(form.duration_sec) < 1)) {
           extraPipeline.duration_sec = uploaded.durationSec;
         }
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.id === jobId
+              ? {
+                  ...j,
+                  originalBytes: uploaded.originalBytes ?? file.size,
+                  optimizedBytes: uploaded.servedBytes ?? 0,
+                  conversionMs: elapsed,
+                  status: "listo para radio",
+                }
+              : j,
+          ),
+        );
       }
 
       if (coverFile) {
+        const jobId = `up-cover-${Date.now()}`;
+        const started = performance.now();
+        setJobs((prev) => [
+          {
+            id: jobId,
+            kind: "cover",
+            name: coverFile.name,
+            originalFormat: extFromNameOrUrl(coverFile.name, "IMG"),
+            originalBytes: coverFile.size,
+            optimizedBytes: 0,
+            conversionMs: 0,
+            status: "procesando",
+          },
+          ...prev,
+        ]);
+
         const imgBody = new FormData();
         imgBody.append("file", coverFile);
         imgBody.append("folder", "covers");
@@ -306,26 +587,44 @@ export function AdminSongs({
           url: string;
           cover800Url?: string | null;
           cover200Url?: string | null;
+          originalBytes?: number;
+          servedBytes?: number;
         }>("/api/admin/upload-image", {
           method: "POST",
           body: imgBody,
         });
+        const elapsed = Math.round(performance.now() - started);
         coverUrl = uploadedImg.url;
+        const preview200 = uploadedImg.cover200Url ?? uploadedImg.url;
+        setCoverPreview200(preview200);
         extraPipeline = {
           ...extraPipeline,
           cover_800_url: uploadedImg.cover800Url ?? uploadedImg.url,
-          cover_200_url: uploadedImg.cover200Url ?? uploadedImg.url,
+          cover_200_url: preview200,
         };
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.id === jobId
+              ? {
+                  ...j,
+                  originalBytes: uploadedImg.originalBytes ?? coverFile.size,
+                  optimizedBytes: uploadedImg.servedBytes ?? 0,
+                  conversionMs: elapsed,
+                  preview200Url: preview200,
+                  status: "listo para radio",
+                }
+              : j,
+          ),
+        );
       }
 
-      if (!fileUrl) throw new Error("Sube un archivo de audio o pega una URL.");
+      if (!fileUrl) throw new Error("Arrastra un archivo de audio o pega una URL pública.");
 
       const parsedDuration = Number(form.duration_sec);
       const payload = {
         artist_id: form.artist_id,
         title: form.title,
         genre: form.genre,
-        // Si se deja vacío (0), el backend detecta la duración real automáticamente desde el enlace.
         duration_sec:
           Number.isFinite(parsedDuration) && parsedDuration > 0
             ? Math.round(parsedDuration)
@@ -348,7 +647,7 @@ export function AdminSongs({
           method: "POST",
           body: JSON.stringify(payload),
         });
-        setOk(`Canción creada: ${form.title}.`);
+        setOk(`Canción lista para radio: ${form.title}.`);
       }
 
       reset();
@@ -357,44 +656,6 @@ export function AdminSongs({
       setError(err instanceof Error ? err.message : "No se pudo guardar la canción.");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function ingestExternalToOpus() {
-    const raw = form.file_url.trim();
-    if (!/^https?:\/\//i.test(raw)) return;
-    setProbing(true);
-    setError(null);
-    setProbeInfo(null);
-    try {
-      const res = await adminFetch<{
-        ok: boolean;
-        opus128Url?: string;
-        durationSec?: number;
-        originalBytes?: number;
-        servedBytes?: number;
-      }>("/api/admin/ingest", {
-        method: "POST",
-        body: JSON.stringify({ url: raw, kind: "audio" }),
-      });
-      if (res.opus128Url) {
-        lastProbedUrlRef.current = res.opus128Url;
-        update("file_url", res.opus128Url);
-      }
-      if (res.durationSec) {
-        update("duration_sec", String(res.durationSec));
-      }
-      setProbeInfo({
-        ok: true,
-        text: `Ingesta OPUS/HLS lista (${Math.round((res.originalBytes ?? 0) / 1024)} KB -> ${Math.round((res.servedBytes ?? 0) / 1024)} KB).`,
-      });
-    } catch (err) {
-      setProbeInfo({
-        ok: false,
-        text: err instanceof Error ? err.message : "No se pudo procesar el enlace externo.",
-      });
-    } finally {
-      setProbing(false);
     }
   }
 
@@ -414,8 +675,8 @@ export function AdminSongs({
   return (
     <div className="space-y-4">
       <AdminSection
-        title={editing ? "Editar canción" : "Subir canción"}
-        description="Subida directa permitida únicamente en MP3, WAV, OGG o FLAC (máx. 200 MB, validado por Magic Bytes y transcodificado a OPUS/HLS) o enlaces públicos de Cloudflare R2, Google Drive, OneDrive, GitHub o URL directa de audio."
+        title={editing ? "Editar canción" : "Ingesta ultrarrápida (<800 ms)"}
+        description="Cuarentena aislada, validación Magic Bytes, anti-SSRF y transcodificación automática a OPUS 128k/96k + HLS + WebP 800/200 px. Nunca se sirve el archivo original."
       >
         <form onSubmit={submit} className="space-y-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -457,7 +718,7 @@ export function AdminSongs({
             </Field>
             <Field
               label="Duración (segundos)"
-              hint="Se detecta automáticamente al elegir archivo o pegar URL."
+              hint="Detección automática por archivo o enlace."
             >
               <input
                 type="number"
@@ -471,18 +732,43 @@ export function AdminSongs({
             </Field>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Field
-              label={editing ? "Reemplazar audio (opcional)" : "Archivo de audio (.mp3, .wav, .ogg, .flac)"}
-              hint={
-                editing
-                  ? "Si no eliges archivo, se conserva el audio actual y solo se actualizan los metadatos."
-                  : "Otros formatos (.mp4, .webm, .exe, .zip) se rechazan automáticamente."
-              }
+          {/* Dos zonas obligatorias de ingesta (Sección 6) */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Zona 1: Audio */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setAudioDragOver(true);
+              }}
+              onDragLeave={() => setAudioDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setAudioDragOver(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) pickFile(dropped);
+              }}
+              className={`space-y-3 rounded-xl border-2 border-dashed p-4 transition-colors ${
+                audioDragOver
+                  ? "border-signal bg-signal/10"
+                  : "border-line-strong bg-surface-2/40"
+              }`}
             >
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-4 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
-                <UploadIcon className="h-4 w-4 text-signal" />
-                <span className="truncate">{file ? file.name : "Elegir archivo de audio…"}</span>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-paper">
+                    Arrastra tu audio o pega link de Drive / R2 / OneDrive / GitHub
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    Permitidos: .mp3, .wav, .ogg, .flac (máx. 200 MB · normalizado -14 LUFS)
+                  </p>
+                </div>
+                <UploadIcon className="h-5 w-5 shrink-0 text-signal" />
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs font-medium text-paper transition-colors hover:border-signal">
+                <span className="truncate">
+                  {file ? `Archivo seleccionado: ${file.name} (${formatBytes(file.size)})` : "Seleccionar archivo de audio…"}
+                </span>
                 <input
                   ref={fileRef}
                   type="file"
@@ -491,26 +777,20 @@ export function AdminSongs({
                   onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
                 />
               </label>
-            </Field>
 
-            <Field
-              label="O URL directa / compartida del audio"
-              hint="Cloudflare R2, Google Drive (público), OneDrive (público), GitHub (público) o enlace directo audio/*."
-            >
               <div className="flex flex-wrap gap-2">
                 <input
-                  className="field min-w-[200px] flex-1"
+                  className="field min-w-[180px] flex-1"
                   value={form.file_url}
                   onChange={(e) => update("file_url", e.target.value)}
-                  placeholder="https://…r2.dev/rola.mp3 o enlace público de Drive/OneDrive/GitHub"
+                  placeholder="Pega link de Drive / R2 / OneDrive / GitHub"
                   maxLength={1000}
                 />
                 <button
                   type="button"
                   onClick={() => void probeExternalUrl()}
                   disabled={probing || !/^https?:\/\//i.test(form.file_url.trim())}
-                  className="btn btn-ghost shrink-0 px-3 text-xs"
-                  title="Normalizar enlace y detectar duración"
+                  className="btn btn-ghost shrink-0 px-2.5 text-xs"
                 >
                   {probing ? "Leyendo…" : "Detectar"}
                 </button>
@@ -518,60 +798,106 @@ export function AdminSongs({
                   type="button"
                   onClick={() => void ingestExternalToOpus()}
                   disabled={probing || !/^https?:\/\//i.test(form.file_url.trim())}
-                  className="btn btn-ghost shrink-0 px-3 text-xs"
-                  title="Descargar en worker aislado, validar Magic Bytes y convertir a OPUS/HLS"
+                  className="btn btn-signal shrink-0 px-2.5 text-xs"
+                  title="Resolver enlace, validar Magic Bytes y convertir a OPUS/HLS"
                 >
-                  OPUS/HLS
+                  Convertir OPUS/HLS
                 </button>
               </div>
+
               {probeInfo ? (
-                <p
-                  className={`mt-1.5 font-mono text-[11px] ${
-                    probeInfo.ok ? "text-acid" : "text-live"
-                  }`}
-                >
+                <p className={`font-mono text-[11px] ${probeInfo.ok ? "text-signal" : "text-live"}`}>
                   {probeInfo.ok ? "✓ " : "✗ "}
                   {probeInfo.text}
                 </p>
               ) : null}
-            </Field>
-          </div>
+            </div>
 
-          <div className="grid gap-3 lg:grid-cols-2">
-            <Field
-              label="Carátula opcional (JPG, PNG o WebP, máx. 10 MB — SVG prohibido)"
-              hint="Se sanitiza sin EXIF y se convierte automáticamente a WebP 800×800 y 200×200."
+            {/* Zona 2: Portada + Vista previa WebP 200px */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setCoverDragOver(true);
+              }}
+              onDragLeave={() => setCoverDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setCoverDragOver(false);
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) pickCoverFile(dropped);
+              }}
+              className={`space-y-3 rounded-xl border-2 border-dashed p-4 transition-colors ${
+                coverDragOver
+                  ? "border-signal bg-signal/10"
+                  : "border-line-strong bg-surface-2/40"
+              }`}
             >
-              <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted transition-colors hover:border-signal hover:text-paper">
-                <UploadIcon className="h-4 w-4 text-acid" />
-                <span className="truncate">
-                  {coverFile ? coverFile.name : "Subir imagen de carátula…"}
-                </span>
-                <input
-                  ref={coverRef}
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            </Field>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-paper">
+                    Arrastra tu portada o pega link
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    JPG, PNG o WebP (máx. 10 MB · SVG prohibido · salida cover-800.webp y cover-200.webp)
+                  </p>
+                </div>
+                <UploadIcon className="h-5 w-5 shrink-0 text-signal" />
+              </div>
 
-            <Field label="O URL directa de carátula (JPG/PNG/WebP — SVG bloqueado)">
-              <input
-                className="field"
-                value={form.cover_url}
-                onChange={(e) => update("cover_url", e.target.value)}
-                placeholder="https://…/portada.webp"
-                maxLength={1000}
-              />
-            </Field>
+              <div className="flex items-center gap-3">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-line bg-surface">
+                  {coverPreview200 ? (
+                    <img
+                      src={coverPreview200}
+                      alt="Vista previa portada WebP 200px"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center font-mono text-[10px] text-muted">
+                      200px
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-2">
+                  <label className="flex cursor-pointer items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-medium text-paper transition-colors hover:border-signal">
+                    <span className="truncate">
+                      {coverFile ? coverFile.name : "Seleccionar portada (JPG/PNG/WebP)…"}
+                    </span>
+                    <input
+                      ref={coverRef}
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      onChange={(e) => pickCoverFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      className="field min-w-0 flex-1"
+                      value={form.cover_url}
+                      onChange={(e) => update("cover_url", e.target.value)}
+                      placeholder="Pega link de portada (Drive / R2 / GitHub / URL)"
+                      maxLength={1000}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void ingestExternalCover()}
+                      disabled={ingestingCover || !/^https?:\/\//i.test(form.cover_url.trim())}
+                      className="btn btn-ghost shrink-0 px-2.5 text-xs"
+                    >
+                      {ingestingCover ? "WebP…" : "Sanitizar WebP"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn btn-signal" disabled={busy}>
               <PlusIcon className="h-4 w-4" />
-              {busy ? "Guardando…" : editing ? "Guardar cambios" : "Agregar canción"}
+              {busy ? "Procesando y guardando…" : editing ? "Guardar cambios" : "Agregar a la radio"}
             </button>
             {editing ? (
               <button type="button" className="btn btn-ghost" onClick={reset}>
@@ -582,9 +908,72 @@ export function AdminSongs({
         </form>
       </AdminSection>
 
+      {/* Lista en vivo de procesamiento (nombre, formato original, peso original -> optimizado, tiempo, listo para radio) */}
+      {jobs.length > 0 ? (
+        <AdminSection
+          title="Lista de procesamiento de medios"
+          description="Seguimiento en vivo de conversión OPUS/HLS y sanitización WebP."
+        >
+          <div className="overflow-x-auto">
+            <table className="admin-table min-w-[680px]">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Formato original</th>
+                  <th>Peso original → optimizado</th>
+                  <th>Tiempo de conversión</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((job) => (
+                  <tr key={job.id}>
+                    <td className="font-medium text-paper">
+                      <div className="flex items-center gap-2">
+                        {job.preview200Url ? (
+                          <img
+                            src={job.preview200Url}
+                            alt={`Miniatura ${job.name}`}
+                            className="h-8 w-8 rounded border border-line object-cover"
+                          />
+                        ) : null}
+                        <span>{job.name}</span>
+                      </div>
+                    </td>
+                    <td className="font-mono text-xs text-muted">{job.originalFormat}</td>
+                    <td className="font-mono text-xs text-paper">
+                      {formatBytes(job.originalBytes)} → {formatBytes(job.optimizedBytes)}
+                    </td>
+                    <td className="font-mono text-xs text-muted">
+                      {formatDurationMs(job.conversionMs)}
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
+                          job.status === "listo para radio"
+                            ? "bg-signal/15 text-signal"
+                            : job.status === "error"
+                              ? "bg-live/15 text-live"
+                              : "bg-surface-2 text-muted"
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                      {job.error ? (
+                        <p className="mt-1 text-[11px] text-live">{job.error}</p>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </AdminSection>
+      ) : null}
+
       <AdminSection
         title={`Canciones (${songs.length})`}
-        description="Cada play se cuenta al iniciar la canción (candado de 3 minutos por sesión)."
+        description="Edita metadatos sin resubir el audio. Las miniaturas muestran el WebP 200px generado."
         actions={
           <button
             type="button"
@@ -598,12 +987,13 @@ export function AdminSongs({
         }
       >
         <div className="overflow-x-auto">
-          <table className="admin-table min-w-[720px]">
+          <table className="admin-table min-w-[760px]">
             <thead>
               <tr>
+                <th>Portada</th>
                 <th>Título</th>
                 <th>Artista</th>
-                <th>Género</th>
+                <th>Optimización</th>
                 <th>Duración</th>
                 <th>Plays</th>
                 <th className="text-right">Acciones</th>
@@ -612,36 +1002,70 @@ export function AdminSongs({
             <tbody>
               {sorted.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-muted">
+                  <td colSpan={7} className="text-muted">
                     Sin canciones todavía.
                   </td>
                 </tr>
               ) : (
-                sorted.map((song) => (
-                  <tr key={song.id}>
-                    <td className="font-medium text-paper">{song.title}</td>
-                    <td className="text-muted">{song.artist?.name ?? "—"}</td>
-                    <td className="font-mono text-xs text-signal">{song.genre}</td>
-                    <td className="font-mono text-xs text-muted">{mmss(song.duration_sec)}</td>
-                    <td className="font-mono text-xs text-paper">
-                      {song.plays_count.toLocaleString("es-MX")}
-                    </td>
-                    <td>
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          className="btn btn-ghost min-h-8 px-2.5 py-1 text-xs"
-                          onClick={() => startEdit(song)}
+                sorted.map((song) => {
+                  const thumb = song.cover_200_url || song.cover_800_url || song.cover_url;
+                  const optimized = Boolean(song.opus_128_url || song.hls_url);
+                  return (
+                    <tr key={song.id}>
+                      <td>
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={`Portada ${song.title}`}
+                            loading="lazy"
+                            className="h-9 w-9 rounded border border-line object-cover"
+                          />
+                        ) : (
+                          <span className="inline-grid h-9 w-9 place-items-center rounded border border-line bg-surface-2 font-mono text-[10px] text-muted">
+                            —
+                          </span>
+                        )}
+                      </td>
+                      <td className="font-medium text-paper">
+                        <div>{song.title}</div>
+                        <div className="font-mono text-[10px] text-signal">{song.genre}</div>
+                      </td>
+                      <td className="text-muted">{song.artist?.name ?? "—"}</td>
+                      <td className="font-mono text-[11px]">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 ${
+                            optimized ? "bg-signal/15 text-signal" : "bg-surface-2 text-muted"
+                          }`}
                         >
-                          Editar
-                        </button>
-                        <ConfirmButton onConfirm={() => remove(song.id)}>
-                          <TrashIcon className="h-3.5 w-3.5" />
-                        </ConfirmButton>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                          {optimized ? "listo para radio" : "enlace directo"}
+                        </span>
+                        {song.original_bytes && song.served_bytes ? (
+                          <div className="mt-0.5 text-[10px] text-muted">
+                            {formatBytes(song.original_bytes)} → {formatBytes(song.served_bytes)}
+                          </div>
+                        ) : null}
+                      </td>
+                      <td className="font-mono text-xs text-muted">{mmss(song.duration_sec)}</td>
+                      <td className="font-mono text-xs text-paper">
+                        {song.plays_count.toLocaleString("es-MX")}
+                      </td>
+                      <td>
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            className="btn btn-ghost min-h-8 px-2.5 py-1 text-xs"
+                            onClick={() => startEdit(song)}
+                          >
+                            Editar
+                          </button>
+                          <ConfirmButton onConfirm={() => remove(song.id)}>
+                            <TrashIcon className="h-3.5 w-3.5" />
+                          </ConfirmButton>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

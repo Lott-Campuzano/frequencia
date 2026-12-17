@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { StaggerItem, StaggerReveal } from "@/design-system/awwwards-motion";
 import { LocutorSealBadge } from "@/design-system/primitives";
 import { listLocutores } from "@/lib/repo";
 import { HIDE_AUTHOR_IN_PROD_UI, SITE } from "@/lib/site";
@@ -25,7 +26,7 @@ export default async function HistoriaPage() {
     <div className="shell space-y-10 py-6 sm:py-10">
       <header className="space-y-4 border-b border-line pb-6">
         <p className="font-mono text-xs uppercase tracking-widest text-signal">
-          Sin cabina física · En llamada desde casa
+          Sin cabina física · En llamada desde casa · 24/7
         </p>
         <h1 className="text-3xl font-bold text-paper sm:text-5xl">
           Cuatro amigos, una llamada y música independiente
@@ -38,7 +39,7 @@ export default async function HistoriaPage() {
         </p>
       </header>
 
-      <section aria-label="Historias de los locutores" className="space-y-8">
+      <StaggerReveal className="space-y-8" staggerSec={0.09}>
         {locutores.map((loc) => {
           const displayName =
             loc.full_name && loc.full_name.toLowerCase() !== loc.name.toLowerCase()
@@ -47,48 +48,47 @@ export default async function HistoriaPage() {
           const mainPhoto = verticalPortrait(loc.id, loc.photo_url, loc.gallery_urls);
 
           return (
-            <article
-              key={loc.id}
-              className="panel overflow-hidden"
-            >
-              <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-12">
-                <div className="space-y-3 md:col-span-4">
-                  <div className="relative overflow-hidden rounded-2xl border border-line bg-surface-2">
-                    <img
-                      src={mainPhoto}
-                      alt={`Fotografía de ${displayName}`}
-                      loading="lazy"
-                      className="aspect-[3/4] w-full object-cover object-top"
-                    />
-                    <div className="absolute bottom-3 left-3">
-                      <LocutorSealBadge
-                        symbol={loc.badge_symbol}
-                        color={loc.badge_color}
-                        name={loc.name}
-                        active
-                        isPermanent={loc.is_permanent}
+            <StaggerItem key={loc.id}>
+              <article className="panel overflow-hidden">
+                <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-12">
+                  <div className="space-y-3 md:col-span-4">
+                    <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface-2">
+                      <img
+                        src={mainPhoto}
+                        alt={`Fotografía de ${displayName}`}
+                        loading="lazy"
+                        className="aspect-[3/4] w-full object-cover object-top"
                       />
-                    </div>
-                  </div>
-
-                  {loc.gallery_urls && loc.gallery_urls.length > 1 ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      {loc.gallery_urls.slice(0, 3).map((imgUrl, idx) => (
-                        <img
-                          key={`${loc.id}-gal-${idx}`}
-                          src={imgUrl}
-                          alt={`Momento de ${displayName} ${idx + 1}`}
-                          loading="lazy"
-                          className="aspect-square w-full rounded-lg border border-line object-cover object-top"
+                      <div className="flex items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2.5">
+                        <LocutorSealBadge
+                          symbol={loc.badge_symbol}
+                          color={loc.badge_color}
+                          name={loc.name}
+                          active
+                          isPermanent={loc.is_permanent}
                         />
-                      ))}
+                        <span className="font-mono text-[11px] text-muted">{loc.block_hours}</span>
+                      </div>
                     </div>
-                  ) : null}
 
-                  <blockquote className="rounded-xl border border-line bg-surface-2/70 p-3 text-xs italic leading-relaxed text-paper-dim">
-                    “{loc.catchphrase}”
-                  </blockquote>
-                </div>
+                    {loc.gallery_urls && loc.gallery_urls.length > 1 ? (
+                      <div className="grid grid-cols-3 gap-2">
+                        {loc.gallery_urls.slice(0, 3).map((imgUrl, idx) => (
+                          <img
+                            key={`${loc.id}-gal-${idx}`}
+                            src={imgUrl}
+                            alt={`Momento de ${displayName} ${idx + 1}`}
+                            loading="lazy"
+                            className="aspect-square w-full rounded-lg border border-line object-cover object-top"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <blockquote className="rounded-xl border border-line bg-surface-2/70 p-4 text-xs italic leading-relaxed text-paper-dim">
+                      “{loc.catchphrase}”
+                    </blockquote>
+                  </div>
 
                 <div className="space-y-5 md:col-span-8">
                   <div className="border-b border-line pb-4">
@@ -176,11 +176,12 @@ export default async function HistoriaPage() {
                     </details>
                   ) : null}
                 </div>
-              </div>
-            </article>
+                </div>
+              </article>
+            </StaggerItem>
           );
         })}
-      </section>
+      </StaggerReveal>
 
       <section className="panel flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>

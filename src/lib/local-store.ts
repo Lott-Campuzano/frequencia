@@ -27,6 +27,7 @@ import type {
   Song,
   Sponsor,
   Submission,
+  VoiceClipPoolEntry,
   VoiceSegment,
 } from "./types";
 import {
@@ -65,6 +66,7 @@ export type LocalDB = {
   rewind_events: LocalRewindEvent[];
   emergency_state: EmergencyState;
   voice_segments: VoiceSegment[];
+  voice_clip_pool: VoiceClipPoolEntry[];
   listening_sessions: ListeningSession[];
   artist_stats: ArtistStat[];
   admin_audit: AdminAudit[];
@@ -93,6 +95,7 @@ function seedDB(): LocalDB {
     rewind_events: [],
     emergency_state: { ...SEED_EMERGENCY_STATE },
     voice_segments: [],
+    voice_clip_pool: [],
     listening_sessions: [],
     artist_stats: [],
     admin_audit: [],

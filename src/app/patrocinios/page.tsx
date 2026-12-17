@@ -27,10 +27,10 @@ export default function PatrociniosPage() {
           <p className="font-medium text-paper">Horarios disponibles</p>
           <dl className="divide-y divide-line">
             {[
-              ["Sari", "08:00 – 12:00"],
-              ["Bry", "12:00 – 16:00"],
-              ["Jai", "16:00 – 20:00"],
-              ["Xander", "20:00 – 08:00"],
+              ["Sari", "06:00 – 12:00"],
+              ["Bry", "12:00 – 18:00"],
+              ["Jai", "18:00 – 00:00"],
+              ["Xander", "00:00 – 06:00"],
             ].map(([name, hours]) => (
               <div key={name} className="flex justify-between py-2">
                 <dt className="text-paper-dim">{name}</dt>

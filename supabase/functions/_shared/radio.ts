@@ -10,7 +10,8 @@
 
 export type LocutorId = "xander" | "sari" | "jai" | "bry";
 
-export const HOST_IDS: LocutorId[] = ["xander", "sari", "jai", "bry"];
+export const LOCUTOR_IDS: LocutorId[] = ["xander", "sari", "jai", "bry"];
+export const SONGS_PER_INTERVENTION = 6;
 const TZ = "America/Mexico_City";
 
 export type Locutor = {
@@ -104,26 +105,26 @@ export function mexicoDate(now = new Date()): string {
   }).format(now);
 }
 
-export function hostIdForHour(hour: number): LocutorId {
-  if (hour >= 8 && hour < 12) return "sari";
-  if (hour >= 12 && hour < 16) return "bry";
-  if (hour >= 16 && hour < 20) return "jai";
+export function locutorIdForHour(hour: number): LocutorId {
+  if (hour >= 6 && hour < 12) return "sari";
+  if (hour >= 12 && hour < 18) return "bry";
+  if (hour >= 18 && hour < 24) return "jai";
   return "xander";
 }
 
 const BLOCK_META: Record<LocutorId, Omit<Block, "locutorId">> = {
-  sari: { key: "manana", label: "Mañana Folk", starts: "08:00", ends: "12:00" },
-  bry: { key: "tarde", label: "Tarde Urbana", starts: "12:00", ends: "16:00" },
-  jai: { key: "atardecer", label: "Atardecer Rock", starts: "16:00", ends: "20:00" },
-  xander: { key: "noche", label: "Noche EDM", starts: "20:00", ends: "08:00" },
+  sari: { key: "manana", label: "Mañana Folk 24/7", starts: "06:00", ends: "12:00" },
+  bry: { key: "tarde", label: "Tarde Urbana 24/7", starts: "12:00", ends: "18:00" },
+  jai: { key: "atardecer", label: "Atardecer Rock 24/7", starts: "18:00", ends: "00:00" },
+  xander: { key: "noche", label: "Madrugada EDM 24/7", starts: "00:00", ends: "06:00" },
 };
 
-export function blockForHost(locutorId: LocutorId): Block {
+export function blockForLocutor(locutorId: LocutorId): Block {
   return { ...BLOCK_META[locutorId], locutorId };
 }
 
 export function currentBlock(now = new Date()): Block {
-  return blockForHost(hostIdForHour(mexicoHour(now)));
+  return blockForLocutor(locutorIdForHour(mexicoHour(now)));
 }
 
 export function sponsorBlockLabel(block: Block): string {
@@ -213,11 +214,12 @@ export function seedFor(songId: string, salt = 0): number {
   return hash(`${songId}:${salt}`);
 }
 
-/** Elige canciones evitando repetir artista y marca la voz tras cada 3. */
+/** Elige canciones evitando repetir artista y marca la intervención de locutor tras cada 6 canciones. */
 export function buildQueue(songs: Song[], locutorId: LocutorId, seed: number, blocks = 2) {
-  const wanted = Math.max(3, blocks * 3);
+  const perBlock = SONGS_PER_INTERVENTION;
+  const wanted = Math.max(perBlock, blocks * perBlock);
   const valid = songs.filter((song) => song.artist && song.artist.bio_short?.trim());
-  const pool = valid.length >= 6 ? valid : songs.filter((song) => song.artist);
+  const pool = valid.length >= perBlock ? valid : songs.filter((song) => song.artist);
   if (!pool.length) return [];
 
   const ordered = [...pool].sort(
@@ -238,9 +240,9 @@ export function buildQueue(songs: Song[], locutorId: LocutorId, seed: number, bl
 
   const items: Record<string, unknown>[] = [];
   for (let block = 0; block < blocks; block += 1) {
-    const trio = picked.slice(block * 3, block * 3 + 3);
-    if (!trio.length) break;
-    for (const song of trio) {
+    const group = picked.slice(block * perBlock, block * perBlock + perBlock);
+    if (!group.length) break;
+    for (const song of group) {
       items.push({
         type: "song",
         id: `song-${song.id}-${block}`,
@@ -257,10 +259,10 @@ export function buildQueue(songs: Song[], locutorId: LocutorId, seed: number, bl
     }
     items.push({
       type: "voice",
-      id: `voice-${block}-${trio[trio.length - 1].id}`,
+      id: `voice-${block}-${group[group.length - 1].id}`,
       locutorId,
-      nextSongId: trio[trio.length - 1].id,
-      previousSongId: (trio[trio.length - 2] ?? trio[0]).id,
+      nextSongId: group[group.length - 1].id,
+      previousSongId: (group[group.length - 2] ?? group[0]).id,
     });
   }
   return items;

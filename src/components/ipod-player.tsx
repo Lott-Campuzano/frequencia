@@ -1,7 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AWWWARDS_EASE,
+  SpatialArtworkStage,
+  useLiquidGlass,
+} from "@/design-system/awwwards-motion";
+import { useThemeCustomizer } from "@/design-system/customizer";
 import {
   LocutorSealBadge,
   SOFT_SPRING,
@@ -34,12 +40,15 @@ function locutorPhotoSrc(locutorId: string | undefined, photoUrl?: string | null
 }
 
 /**
- * Reproductor principal táctil estilo consola / iPod Classic (v3.0.0):
- * - Mantiene estrictamente la estructura izquierda (información + espectrograma + controles)
- *   y derecha (carátula WebP optimizada o retrato del locutor en llamada).
- * - Incorpora físicas elásticas con Framer Motion, nuevo distintivo `LocutorSealBadge`,
- *   indicador de bitrate adaptativo (<800ms) y botón de mini ventana externa PiP cuando el
- *   navegador lo soporta.
+ * Reproductor principal táctil de La Freqüencia (v3.1.0 — Nostalgia UI + Awwwards Motion):
+ * - Mantiene fielmente la estructura: izquierda (información + espectrograma + controles
+ *   táctiles magnéticos) y derecha (carátula WebP 800px en escenario espacial 3D o retrato
+ *   del locutor en llamada).
+ * - Sin texto con `position: absolute` sobre contenedores de altura fija (cumple la
+ *   auditoría espacial Awwwards).
+ * - Integra el motor real `liquid-glass.js` cuando el tema activo es cristalino
+ *   (`liquid-glass`, `ios-27`, `macos-x-aqua`, `windows-aero`).
+ * - Muestra telemetría 24/7, cadencia de voz cada 6 canciones y oyentes activos.
  */
 export function IpodPlayer() {
   const {
@@ -58,12 +67,25 @@ export function IpodPlayer() {
     locutor,
     networkQuality,
     startupMs,
+    activeListeners,
+    songsPerIntervention,
     emergencyBanner,
     warning,
     dataMode,
   } = useRadio();
 
+  const { activePreset } = useThemeCustomizer();
   const [imgError, setImgError] = useState(false);
+  const chassisRef = useRef<HTMLElement | null>(null);
+
+  useLiquidGlass(chassisRef, Boolean(activePreset.refractiveGlass), {
+    refraction: 20,
+    bezel: 0.25,
+    curvature: 4,
+    chroma: 0.12,
+    specular: 0.48,
+    mode: "backdrop",
+  });
 
   const isVoice = current?.type === "voice";
   const song = current?.type === "song" ? current.song : null;
@@ -82,10 +104,10 @@ export function IpodPlayer() {
     : (song?.title ?? "La Freqüencia");
 
   const subtitle = isVoice
-    ? `${locutor?.block_hours || "Al aire"} · desde casa`
+    ? `${locutor?.block_hours || "24/7"} · conectados desde casa`
     : artist
       ? `${artist.name} · ${artist.city}`
-      : "Dale play para sintonizar";
+      : "Dale play para sintonizar 24/7";
 
   const duration = progress.duration || song?.duration_sec || 0;
   const currentSec = Math.min(progress.current, duration || progress.current);
@@ -95,7 +117,7 @@ export function IpodPlayer() {
     status === "playing"
       ? isVoice
         ? "Locutor en llamada"
-        : "Sonando"
+        : "Sonando 24/7"
       : status === "loading"
         ? "Conectando…"
         : status === "paused"
@@ -104,24 +126,27 @@ export function IpodPlayer() {
             ? "Sin señal"
             : "Listo";
 
+  const trackKey = isVoice ? `voice-${locutor?.id}` : `song-${song?.id ?? "idle"}`;
+
   return (
     <motion.section
-      initial={{ opacity: 0, y: 10 }}
+      ref={chassisRef}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={SOFT_SPRING}
+      transition={{ duration: 0.5, ease: AWWWARDS_EASE }}
       aria-label="Reproductor principal de La Freqüencia"
-      className="ipod-chassis p-4 sm:p-6"
+      className="ipod-chassis p-5 sm:p-6"
     >
       {emergencyBanner ? (
         <div
           role="alert"
-          className="mb-4 rounded-xl border border-signal/50 bg-signal/10 px-3.5 py-2 text-xs font-medium text-paper"
+          className="mb-4 rounded-xl border border-signal/50 bg-signal/10 px-4 py-2.5 text-xs font-medium text-paper"
         >
           {emergencyBanner}
         </div>
       ) : null}
 
-      {/* Barra superior con estado en llamada, distintivo del locutor y controles rápidos */}
+      {/* Barra superior con estado 24/7, distintivo del locutor y telemetría de streaming */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-xs">
         <div className="flex flex-wrap items-center gap-2">
           <span
@@ -141,16 +166,25 @@ export function IpodPlayer() {
               compact
             />
           ) : null}
+          {activeListeners > 0 ? (
+            <span
+              className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px] text-muted"
+              title="Oyentes conectados ahora en sesiones activas"
+            >
+              {activeListeners} {activeListeners === 1 ? "oyente" : "oyentes"}
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           {song?.genre && !isVoice ? <span>{song.genre}</span> : null}
           <span
             className="rounded-full border border-line px-2 py-0.5 font-mono text-[10px]"
-            title="Bitrate adaptativo según calidad de conexión"
+            title={`Intervenciones de locutor cada ${songsPerIntervention} canciones · bitrate adaptativo`}
           >
             {networkQuality === "low" ? "96k" : "128k"}
             {startupMs !== null ? ` · ${startupMs}ms` : ""}
+            {` · c/${songsPerIntervention}`}
           </span>
           {dataMode === "local" ? (
             <span className="rounded-full border border-line px-2 py-0.5 text-[10px]">Demo</span>
@@ -159,14 +193,24 @@ export function IpodPlayer() {
         </div>
       </div>
 
-      {/* Estructura fiel: Izquierda (datos, onda, controles táctiles) · Derecha (carátula o retrato) */}
+      {/* Estructura fiel: Izquierda (datos cinéticos, onda, controles) · Derecha (escenario 3D) */}
       <div className="grid items-center gap-6 md:grid-cols-12">
         <div className="flex flex-col gap-4 md:col-span-7">
-          <div className="min-w-0">
-            <h1 className="truncate text-3xl font-bold leading-tight text-paper sm:text-4xl">
-              {title}
-            </h1>
-            <p className="mt-1 truncate text-sm text-muted">{subtitle}</p>
+          <div className="min-w-0 overflow-hidden">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={trackKey}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.28, ease: AWWWARDS_EASE }}
+              >
+                <h1 className="truncate text-3xl font-bold leading-tight text-paper sm:text-4xl">
+                  {title}
+                </h1>
+                <p className="mt-1 truncate text-sm text-muted">{subtitle}</p>
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           <Spectrogram isVoice={isVoice} />
@@ -197,6 +241,7 @@ export function IpodPlayer() {
               <TactileButton
                 variant="hardware"
                 size="icon"
+                magnetic
                 onClick={previous}
                 className="rounded-full"
                 aria-label="Canción anterior"
@@ -206,12 +251,17 @@ export function IpodPlayer() {
 
               <motion.button
                 type="button"
+                data-magnetic="true"
                 whileHover={{ scale: 1.07, y: -1 }}
                 whileTap={{ scale: 0.91, y: 1.5 }}
                 transition={TACTILE_SPRING}
                 onClick={toggle}
                 className="grid h-12 w-12 place-items-center rounded-full bg-signal text-[var(--on-signal)] shadow-lg"
-                style={{ boxShadow: "0 6px 20px rgb(var(--signal-rgb) / 0.36)" }}
+                style={{
+                  boxShadow: activePreset.flatHardware
+                    ? "none"
+                    : "0 6px 20px rgb(var(--signal-rgb) / 0.36)",
+                }}
                 aria-label={status === "playing" ? "Pausar radio" : "Reproducir radio"}
               >
                 {status === "playing" ? (
@@ -224,6 +274,7 @@ export function IpodPlayer() {
               <TactileButton
                 variant="hardware"
                 size="icon"
+                magnetic
                 onClick={skip}
                 className="rounded-full"
                 aria-label="Siguiente canción"
@@ -257,9 +308,10 @@ export function IpodPlayer() {
 
           {isVoice && voiceText ? (
             <motion.p
-              initial={{ opacity: 0, y: 4 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-line bg-surface-2/70 px-3.5 py-2.5 text-xs leading-relaxed text-paper-dim"
+              transition={SOFT_SPRING}
+              className="rounded-xl border border-line bg-surface-2/80 px-4 py-3 text-xs leading-relaxed text-paper-dim"
             >
               <MicIcon className="mr-1.5 inline h-3.5 w-3.5 text-signal" />
               {voiceText}
@@ -274,41 +326,47 @@ export function IpodPlayer() {
         </div>
 
         <div className="md:col-span-5">
-          <motion.div
-            whileHover={{ scale: 1.015 }}
-            transition={SOFT_SPRING}
-            className="relative mx-auto aspect-square w-full max-w-[268px] overflow-hidden rounded-2xl border border-line bg-surface-2 shadow-md"
+          <SpatialArtworkStage
+            refractive={Boolean(activePreset.refractiveGlass)}
+            disabled={Boolean(activePreset.flatHardware)}
+            className="mx-auto flex w-full max-w-[272px] flex-col overflow-hidden rounded-2xl border border-line bg-surface-2"
           >
-            {isVoice ? (
-              <>
+            <div className="aspect-square w-full overflow-hidden bg-surface-2">
+              {isVoice ? (
                 <img
                   src={imgError ? `/locutores/${locutor?.id || "xander"}-square.jpg` : locutorPhoto}
                   alt={`Foto de ${locutor?.name ?? "locutor"}`}
                   onError={() => setImgError(true)}
                   className="h-full w-full object-cover object-top"
                 />
-                <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-medium text-paper backdrop-blur">
-                  <MicIcon className="h-3 w-3 text-signal" />
-                  {locutor?.name ?? "Locutor"} en llamada
+              ) : songCoverUrl && !imgError ? (
+                <img
+                  src={songCoverUrl}
+                  alt={`Carátula de ${song?.title ?? "canción"}`}
+                  loading="eager"
+                  fetchPriority="high"
+                  onError={() => setImgError(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <CoverArt
+                  name={`${song?.title ?? "La Freqüencia"} ${artist?.name ?? ""}`}
+                  title={`Carátula de ${song?.title ?? "La Freqüencia"}`}
+                  className="h-full w-full"
+                />
+              )}
+            </div>
+
+            {isVoice ? (
+              <div className="flex items-center justify-between gap-2 border-t border-line bg-surface px-3.5 py-2 text-[11px] font-medium text-paper">
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <MicIcon className="h-3.5 w-3.5 shrink-0 text-signal" />
+                  <span className="truncate">{locutor?.name ?? "Locutor"} en llamada</span>
                 </span>
-              </>
-            ) : songCoverUrl && !imgError ? (
-              <img
-                src={songCoverUrl}
-                alt={`Carátula de ${song?.title ?? "canción"}`}
-                loading="eager"
-                fetchPriority="high"
-                onError={() => setImgError(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <CoverArt
-                name={`${song?.title ?? "La Freqüencia"} ${artist?.name ?? ""}`}
-                title={`Carátula de ${song?.title ?? "La Freqüencia"}`}
-                className="h-full w-full"
-              />
-            )}
-          </motion.div>
+                <span className="shrink-0 font-mono text-[10px] text-muted">EN VIVO</span>
+              </div>
+            ) : null}
+          </SpatialArtworkStage>
         </div>
       </div>
     </motion.section>

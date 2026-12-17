@@ -80,10 +80,10 @@ export const viewport: Viewport = {
 
 /**
  * Bootstrap síncrono en `<head>` antes del primer pintado:
- * restaura tema claro/oscuro/auto, preset, transparencia y textura de fondo
+ * restaura `data-theme="[id-del-tema]"` (Nostalgia UI) y `data-mode="light" | "dark"`
  * desde `localStorage` sin FOUC y sin forzar paleta global por locutor.
  */
-const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var raw=localStorage.getItem('fq_ui_custom_v3');var c=raw?JSON.parse(raw):{};var pref=c.themePref||'auto';var h=new Date().getHours();var t=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');d.dataset.theme=t;d.dataset.themePref=pref;d.dataset.preset=c.preset||'editorial';d.dataset.bgStyle=c.backgroundStyle||'editorial-grain';d.dataset.radius=c.radiusScale||'balanced';}catch(e){var d=document.documentElement;d.dataset.theme='light';d.dataset.preset='editorial';}})();`;
+const INIT_SCRIPT = `(function(){try{var d=document.documentElement;var raw=localStorage.getItem('nostalgia_ui_theme_v31')||localStorage.getItem('fq_ui_custom_v3');var c=raw?JSON.parse(raw):{};var pref=c.themePref||'auto';var h=new Date().getHours();var mode=pref==='light'||pref==='dark'?pref:(h>=7&&h<19?'light':'dark');var preset=c.preset||'editorial';if(preset==='apple-music')preset='nothing';if(preset==='material-you')preset='material-you-expressive';d.dataset.theme=preset;d.dataset.preset=preset;d.dataset.mode=mode;d.dataset.themePref=pref;d.dataset.bgStyle=c.backgroundStyle||'editorial-grain';d.dataset.radius=c.radiusScale||'balanced';}catch(e){var d=document.documentElement;d.dataset.theme='editorial';d.dataset.preset='editorial';d.dataset.mode='light';}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

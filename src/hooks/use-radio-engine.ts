@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { shouldPreferAudioProxy } from "@/lib/audio-meta";
 import { playDomesticSfxInBrowser } from "@/lib/client-sfx";
 import type {
+  ActiveSessionStatus,
   DialogueResult,
   DomesticSfxKind,
   LocalContext,
@@ -49,6 +50,8 @@ export type QueueResponse = {
     dedications_enabled: boolean;
     submissions_enabled: boolean;
   };
+  songsPerIntervention?: number;
+  sessionStatus?: ActiveSessionStatus;
   mode: "supabase" | "local";
 };
 
@@ -80,6 +83,8 @@ export type RadioEngine = {
   startupMs: number | null;
   waveformPeaks: number[] | null;
   warning: string | null;
+  activeListeners: number;
+  songsPerIntervention: number;
   dataMode: "supabase" | "local";
   toggle: () => void;
   skip: () => void;
@@ -186,6 +191,12 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   const [startupMs, setStartupMs] = useState<number | null>(null);
   const [waveformPeaks, setWaveformPeaks] = useState<number[] | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [activeListeners, setActiveListeners] = useState<number>(
+    initial?.sessionStatus?.activeListeners ?? 0,
+  );
+  const [songsPerIntervention, setSongsPerIntervention] = useState<number>(
+    initial?.songsPerIntervention ?? 6,
+  );
   const [dataMode, setDataMode] = useState<"supabase" | "local">(initial?.mode ?? "local");
 
   const audioARef = useRef<HTMLAudioElement | null>(null);
@@ -352,6 +363,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     if (prefetchingRef.current.has(item.id)) return undefined;
 
     prefetchingRef.current.add(item.id);
+    const sid = sessionId();
     try {
       try {
         const dialogueRes = await fetch("/api/dialogue", {
@@ -362,10 +374,16 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
             locutorId: item.locutorId,
             nextSongId: item.nextSongId,
             previousSongId: item.previousSongId,
+            sessionId: sid,
           }),
         });
         if (dialogueRes.ok) {
           const dialogue = (await dialogueRes.json()) as DialogueResult;
+          if (dialogue.pausedIdle) {
+            const entry: SegmentEntry = { skip: true, error: "" };
+            segmentsRef.current.set(item.id, entry);
+            return entry;
+          }
           if (dialogue.audioUrl && dialogue.mode === "live") {
             const entry: SegmentResult = {
               id: dialogue.id,
@@ -376,6 +394,9 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
               mode: "live",
               sponsor: null,
               ambientEffect: dialogue.ambientEffects?.[0] ?? null,
+              recycled: dialogue.recycled,
+              clipId: dialogue.clipId,
+              storageBackend: dialogue.storageBackend,
             };
             segmentsRef.current.set(item.id, entry);
             if (dialogue.notice) setWarning(dialogue.notice);
@@ -393,9 +414,15 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           locutorId: item.locutorId,
           nextSongId: item.nextSongId,
           previousSongId: item.previousSongId,
+          sessionId: sid,
         }),
       });
       const data = (await res.json()) as SegmentResult & { error?: string };
+      if (data.pausedIdle) {
+        const entry: SegmentEntry = { skip: true, error: "" };
+        segmentsRef.current.set(item.id, entry);
+        return entry;
+      }
       if (!res.ok) {
         const entry: SegmentEntry = {
           skip: true,
@@ -420,9 +447,10 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     (at: number) => {
       const list = itemsRef.current;
       if (!list.length) return;
+      const isActivelyListening = statusRef.current === "playing" || statusRef.current === "loading";
       for (let offset = 1; offset <= Math.min(4, list.length - 1); offset += 1) {
         const candidate = list[(at + offset) % list.length];
-        if (candidate.type === "voice") void fetchSegment(candidate);
+        if (candidate.type === "voice" && isActivelyListening) void fetchSegment(candidate);
         if (offset === 1 && candidate.type === "song") preloadFirstChunk(candidate.song);
       }
     },
@@ -430,31 +458,50 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
   );
 
   const sendHeartbeat = useCallback(
-    (event: "heartbeat" | "song_start" | "pause", songId?: string, durationDeltaSec = 0) => {
+    (event: "heartbeat" | "song_start" | "pause" | "session_end", songId?: string, durationDeltaSec = 0) => {
       if (typeof window === "undefined") return;
       const currentItem = itemsRef.current[indexRef.current];
       const artist = currentItem?.type === "song" ? currentItem.song.artist?.name : undefined;
       const genre = currentItem?.type === "song" ? currentItem.song.genre : undefined;
       const activeLoc = blockRef.current?.locutor;
+      const payload = {
+        sessionId: sessionId(),
+        city: "San José Tenería",
+        currentBlock: blockRef.current?.label,
+        currentArtist: artist,
+        locutorId: activeLoc?.id,
+        locutorName: activeLoc?.name,
+        genre,
+        section: "radio",
+        durationDeltaSec,
+        state: event === "session_end" ? "ended" : statusRef.current === "paused" ? "paused" : "playing",
+        songId,
+        event,
+      };
+
+      if (event === "session_end" && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        try {
+          const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+          navigator.sendBeacon("/api/heartbeat", blob);
+          return;
+        } catch {
+          /* fallback fetch keepalive */
+        }
+      }
+
       void fetch("/api/heartbeat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         keepalive: true,
-        body: JSON.stringify({
-          sessionId: sessionId(),
-          city: "San José Tenería",
-          currentBlock: blockRef.current?.label,
-          currentArtist: artist,
-          locutorId: activeLoc?.id,
-          locutorName: activeLoc?.name,
-          genre,
-          section: "radio",
-          durationDeltaSec,
-          state: statusRef.current === "paused" ? "paused" : "playing",
-          songId,
-          event,
-        }),
-      }).catch(() => undefined);
+        body: JSON.stringify(payload),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { sessionStatus?: ActiveSessionStatus } | null) => {
+          if (typeof data?.sessionStatus?.activeListeners === "number") {
+            setActiveListeners(data.sessionStatus.activeListeners);
+          }
+        })
+        .catch(() => undefined);
     },
     [],
   );
@@ -756,19 +803,24 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       setContext(data.context);
       setSponsor(data.sponsor);
       setEmergencyBanner(data.emergency?.emergency_banner ?? null);
+      if (typeof data.songsPerIntervention === "number") {
+        setSongsPerIntervention(data.songsPerIntervention);
+      }
+      if (typeof data.sessionStatus?.activeListeners === "number") {
+        setActiveListeners(data.sessionStatus.activeListeners);
+      }
       setDataMode(data.mode);
       indexRef.current = 0;
       setIndex(0);
       setCurrent(data.items[0] ?? null);
       setEngineStatus("idle");
       if (data.items[0]?.type === "song") preloadFirstChunk(data.items[0].song);
-      if (data.items[0]?.type === "voice") void fetchSegment(data.items[0]);
       prefetchNeighbour(0);
     } catch (error) {
       setEngineStatus("error");
       setWarning(error instanceof Error ? error.message : "Error al cargar la radio.");
     }
-  }, [fetchSegment, prefetchNeighbour, preloadFirstChunk, setEngineStatus]);
+  }, [prefetchNeighbour, preloadFirstChunk, setEngineStatus]);
 
   const toggle = useCallback(() => {
     const el = elementFor(activeRef.current);
@@ -784,6 +836,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       void el.play().then(() => {
         setEngineStatus("playing");
         masterVolume();
+        sendHeartbeat("heartbeat", undefined, 0);
       });
       return;
     }
@@ -792,6 +845,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       return;
     }
     ensureGraph();
+    sendHeartbeat("heartbeat", undefined, 0);
     void playAt(indexRef.current, 0.55);
   }, [ensureGraph, load, masterVolume, playAt, sendHeartbeat, setEngineStatus]);
 
@@ -848,7 +902,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
 
   /**
    * Cambio manual de locutor (NO altera la paleta global del sitio; actualiza el
-   * distintivo del locutor y reproduce la transición de relevo por llamada).
+   * distintivo del locutor y reproduce la transición de relevo por llamada si hay
+   * una sesión activa escuchando).
    */
   const selectLocutor = useCallback(
     (locutorId: LocutorId) => {
@@ -866,20 +921,27 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       void (async () => {
         try {
           const mix = Date.now();
+          const hasActivePlayback = statusRef.current === "playing" || statusRef.current === "paused";
+          const queuePromise = fetch(`/api/queue?locutor=${encodeURIComponent(locutorId)}&mix=${mix}`, {
+            cache: "no-store",
+          });
+          const dialoguePromise = hasActivePlayback
+            ? fetch("/api/dialogue", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  mode: "interrupcion_cambio",
+                  locutorId,
+                  incoming: dialogueIdFor(locutorId),
+                  outgoing: dialogueIdFor(currentLocId),
+                  sessionId: sessionId(),
+                }),
+              })
+            : Promise.resolve(null);
+
           const [queueResult, dialogueResult] = await Promise.allSettled([
-            fetch(`/api/queue?locutor=${encodeURIComponent(locutorId)}&mix=${mix}`, {
-              cache: "no-store",
-            }),
-            fetch("/api/dialogue", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({
-                mode: "interrupcion_cambio",
-                locutorId,
-                incoming: dialogueIdFor(locutorId),
-                outgoing: dialogueIdFor(currentLocId),
-              }),
-            }),
+            queuePromise,
+            dialoguePromise,
           ]);
 
           if (queueResult.status !== "fulfilled" || !queueResult.value.ok) {
@@ -890,9 +952,9 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           const nextItems = [...data.items];
           let notice: string | null = null;
 
-          if (dialogueResult.status === "fulfilled" && dialogueResult.value.ok) {
+          if (dialogueResult.status === "fulfilled" && dialogueResult.value && dialogueResult.value.ok) {
             const dialogue = (await dialogueResult.value.json()) as DialogueResult;
-            if (dialogue.audioUrl && dialogue.mode === "live") {
+            if (!dialogue.pausedIdle && dialogue.audioUrl && dialogue.mode === "live") {
               const firstSong = nextItems.find((item) => item.type === "song");
               const transitionItem: QueueItem = {
                 type: "voice",
@@ -909,9 +971,12 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
                 mode: "live",
                 sponsor: null,
                 ambientEffect: dialogue.ambientEffects?.[0] ?? "signal_glitch",
+                recycled: dialogue.recycled,
+                clipId: dialogue.clipId,
+                storageBackend: dialogue.storageBackend,
               });
               nextItems.unshift(transitionItem);
-            } else if (dialogue.notice) {
+            } else if (!dialogue.pausedIdle && dialogue.notice) {
               notice = dialogue.notice;
             }
           }
@@ -923,9 +988,15 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
           setLocutores(data.locutores ?? []);
           setContext(data.context);
           setSponsor(data.sponsor);
+          if (typeof data.songsPerIntervention === "number") {
+            setSongsPerIntervention(data.songsPerIntervention);
+          }
+          if (typeof data.sessionStatus?.activeListeners === "number") {
+            setActiveListeners(data.sessionStatus.activeListeners);
+          }
           setWarning(notice);
 
-          if (statusRef.current === "playing" || statusRef.current === "paused") {
+          if (hasActivePlayback) {
             await playAt(0, 0.55);
           } else {
             indexRef.current = 0;
@@ -1030,15 +1101,20 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
       }
     };
 
-    // Solo libera al cerrar la aplicación/pestaña definitivamente
+    // Solo libera al cerrar definitivamente la pestaña o la app del navegador
+    // (nunca al bloquear pantalla o minimizar en móvil, evitando sesiones fantasma).
     const onPageHide = (event: PageTransitionEvent) => {
-      if (!event.persisted && statusRef.current === "playing") {
-        sendHeartbeat("pause");
+      if (!event.persisted) {
+        sendHeartbeat("session_end");
       }
+    };
+    const onBeforeUnload = () => {
+      sendHeartbeat("session_end");
     };
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onBeforeUnload);
 
     if ("mediaSession" in navigator) {
       const safeHandler = (action: MediaSessionAction, fn: MediaSessionActionHandler) => {
@@ -1064,6 +1140,7 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("beforeunload", onBeforeUnload);
     };
   }, [previous, seek, sendHeartbeat, skip, toggle]);
 
@@ -1122,6 +1199,8 @@ export function useRadioEngine(initial?: QueueResponse): RadioEngine {
     startupMs,
     waveformPeaks,
     warning,
+    activeListeners,
+    songsPerIntervention,
     dataMode,
     toggle,
     skip,

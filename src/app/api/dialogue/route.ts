@@ -1,3 +1,4 @@
+import { registerActiveSession } from "@/lib/active-sessions";
 import { bad, clientIp, json, readJson, tooMany } from "@/lib/api";
 import { sameOrigin } from "@/lib/auth";
 import { generateDialogue } from "@/lib/dialogue";
@@ -28,7 +29,15 @@ export async function POST(request: Request) {
   if (!parsed.success) return bad(zodMessage(parsed.error));
 
   try {
-    const result = await generateDialogue(parsed.data);
+    if (parsed.data.sessionId) {
+      await registerActiveSession({
+        session_id: parsed.data.sessionId,
+        city: "San José Tenería",
+        state: "playing",
+        last_heartbeat: new Date().toISOString(),
+      }).catch(() => undefined);
+    }
+    const result = await generateDialogue({ ...parsed.data, bypassSessionCheck: false });
     return json(result);
   } catch {
     return bad("No se pudo generar el diálogo en este momento.", 500);

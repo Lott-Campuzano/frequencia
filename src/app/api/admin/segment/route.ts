@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return bad(zodMessage(parsed.error));
 
   try {
-    const result = await generateSegment(parsed.data);
+    const result = await generateSegment({ ...parsed.data, bypassSessionCheck: true });
     await logAudit(request, "generate", "voice_segment", result.id, `${result.locutor} (${result.mode})`);
     return json(result);
   } catch (error) {

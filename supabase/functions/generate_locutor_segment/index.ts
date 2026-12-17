@@ -14,7 +14,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import {
   CORS_HEADERS,
   activeSponsor,
-  blockForHost,
+  blockForLocutor,
   buildPrompt,
   currentBlock,
   json,
@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
   });
 
-  const [{ data: hostRows }, { data: songRows }, { data: contextRow }, { data: sponsorRows }] =
+  const [{ data: locutorRows }, { data: songRows }, { data: contextRow }, { data: sponsorRows }] =
     await Promise.all([
       supabase.from("locutores").select("*"),
       supabase
@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
       supabase.from("sponsors").select("*").eq("is_active", true),
     ]);
 
-  const locutores = (hostRows ?? []) as Locutor[];
+  const locutores = (locutorRows ?? []) as Locutor[];
   const songs = (songRows ?? []) as unknown as Song[];
   const context = (contextRow ?? null) as LocalContext | null;
   const sponsors = (sponsorRows ?? []) as Sponsor[];
@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
   const explicit = locutores.find((locutor) => locutor.id === body.locutorId);
   const scheduled = currentBlock();
   const locutor = explicit ?? locutores.find((item) => item.id === scheduled.locutorId) ?? locutores[0];
-  const block = explicit ? blockForHost(locutor.id) : scheduled;
+  const block = explicit ? blockForLocutor(locutor.id) : scheduled;
   const sponsor = activeSponsor(sponsors, block);
 
   const withBio = songs.filter((song) => song.artist?.bio_short?.trim());

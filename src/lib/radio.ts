@@ -19,18 +19,30 @@ import type {
 } from "./types";
 import { DOMESTIC_SFX_CATALOG } from "./domestic-sfx";
 
+/**
+ * Cadencia oficial de intervenciones en v3.1.0:
+ * Cada 6 canciones entra una intervención o diálogo de locutores (antes cada 3),
+ * siempre condicionada a que exista al menos una sesión activa de oyentes.
+ */
+export const SONGS_PER_INTERVENTION = 6;
+
 type SlotRule = {
   locutorId: LocutorId;
   label: string;
   startsAtHour: number;
   endsAtHour: number;
+  hoursText: string;
 };
 
-const CORE_SLOTS: SlotRule[] = [
-  { locutorId: "sari", label: "Mañana", startsAtHour: 8, endsAtHour: 12 },
-  { locutorId: "bry", label: "Mediodía", startsAtHour: 12, endsAtHour: 16 },
-  { locutorId: "jai", label: "Tarde", startsAtHour: 16, endsAtHour: 20 },
-  { locutorId: "xander", label: "Noche", startsAtHour: 20, endsAtHour: 24 },
+/**
+ * Bloques continuos 24/7 (4 turnos exactos de 6 horas en horario de Ciudad de México)
+ * para garantizar música sin huecos las 24 horas del día.
+ */
+export const CORE_SLOTS: readonly SlotRule[] = [
+  { locutorId: "xander", label: "Madrugada", startsAtHour: 0, endsAtHour: 6, hoursText: "00:00 - 06:00" },
+  { locutorId: "sari", label: "Mañana", startsAtHour: 6, endsAtHour: 12, hoursText: "06:00 - 12:00" },
+  { locutorId: "bry", label: "Tarde", startsAtHour: 12, endsAtHour: 18, hoursText: "12:00 - 18:00" },
+  { locutorId: "jai", label: "Noche", startsAtHour: 18, endsAtHour: 24, hoursText: "18:00 - 00:00" },
 ];
 
 export function mexicoCityHour(date = new Date()): number {
@@ -80,7 +92,7 @@ export function publicBlock(block: BlockInfo): PublicBlock {
 }
 
 /**
- * Resuelve el bloque activo según la hora de Ciudad de México entre los locutores activos.
+ * Resuelve el bloque activo 24/7 según la hora de Ciudad de México entre los locutores activos.
  */
 export function resolveBlock(locutores: Locutor[], date = new Date()): BlockInfo {
   const active = locutores.filter((l) => l.is_active !== false);
@@ -88,17 +100,13 @@ export function resolveBlock(locutores: Locutor[], date = new Date()): BlockInfo
   const hour = mexicoCityHour(date);
 
   const slot =
-    CORE_SLOTS.find((s) =>
-      s.startsAtHour < s.endsAtHour
-        ? hour >= s.startsAtHour && hour < s.endsAtHour
-        : hour >= s.startsAtHour || hour < s.endsAtHour,
-    ) ?? CORE_SLOTS[3];
+    CORE_SLOTS.find((s) => hour >= s.startsAtHour && hour < s.endsAtHour) ?? CORE_SLOTS[0];
 
   const found = pool.find((l) => l.id === slot.locutorId) ?? pool[0];
   return {
     id: found.id,
     label: slot.label,
-    hours: found.block_hours,
+    hours: found.block_hours || slot.hoursText,
     locutor: found,
     startsAtHour: slot.startsAtHour,
     endsAtHour: slot.endsAtHour,
@@ -119,7 +127,7 @@ export function resolveBlockForLocutor(
   return {
     id: found.id,
     label: slot?.label ?? (found.is_permanent ? "Especial" : "Invitado"),
-    hours: found.block_hours,
+    hours: found.block_hours || slot?.hoursText || "24/7",
     locutor: found,
     startsAtHour: slot?.startsAtHour ?? 0,
     endsAtHour: slot?.endsAtHour ?? 24,
@@ -139,12 +147,12 @@ export function locutorRotationSeed(locutorId: LocutorId, salt = ""): number {
 /**
  * Ordena las canciones priorizando afinidad con `genreFocus` del locutor activo
  * y alternando artistas para evitar repeticiones seguidas, insertando un corte
- * de voz cada `songsPerBreak` canciones.
+ * de voz cada `songsPerBreak` canciones (por defecto 6 en v3.1.0).
  */
 export function buildQueue(
   songs: SongWithArtist[],
   locutorId: LocutorId,
-  songsPerBreak = 3,
+  songsPerBreak = SONGS_PER_INTERVENTION,
   seed = Date.now(),
   genreFocus = "",
 ): QueueItem[] {

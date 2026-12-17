@@ -1,14 +1,24 @@
 /**
- * Generación de intervención individual de locutor (v3.0.0) con resiliencia,
- * kill switch de emergencia, tono familiar en llamada desde casa y efectos domésticos.
+ * Generación de intervención individual de locutor (v3.1.0) con:
+ * - Puerta estricta de sesiones activas (`getActiveSessionStatus`): sin oyentes activos,
+ *   la generación de voz se pausa automáticamente para ahorrar recursos.
+ * - Reciclaje aleatorio de clips y guiones desde Cloudflare R2 (TTL 30 días reutilizables /
+ *   24 horas noticias / tope estricto de 3 GB).
+ * - Kill switch de emergencia, tono familiar en llamada desde casa y efectos domésticos.
  */
 import { randomUUID } from "node:crypto";
+import { getActiveSessionStatus } from "./active-sessions";
 import { generateMonologueText } from "./ai";
-import { stitchMp3 } from "./audio-stitch";
+import { mp3DurationSec, stitchMp3 } from "./audio-stitch";
 import { loadDomesticSfxMp3, pickDomesticSfxForBlock } from "./domestic-sfx";
 import { activeElevenLabsModel, requestElevenLabsMp3, sanitizeSpokenText } from "./elevenlabs";
 import { formatLocutorTopicForPrompt, getNextTopicForLocutor } from "./locutor-topics";
 import { isUsableVoiceId } from "./locutors";
+import {
+  pickRecycledClip,
+  pickRecycledScript,
+  storeRecyclableVoiceClip,
+} from "./r2-clips";
 import {
   activeSponsor,
   buildDemoMonologue,
@@ -27,8 +37,7 @@ import {
   saveVoiceSegment,
   updateMessageStatus,
 } from "./repo";
-import { storeVoiceAudioDetailed } from "./storage";
-import type { LocutorId, SegmentResult } from "./types";
+import type { LocutorId, SegmentResult, VoiceClipKind } from "./types";
 
 const DEMO_STING = "/audio/radio-demo.wav";
 
@@ -36,6 +45,9 @@ export async function generateSegment(options: {
   locutorId?: LocutorId;
   nextSongId?: string;
   previousSongId?: string;
+  sessionId?: string;
+  bypassSessionCheck?: boolean;
+  clipKind?: VoiceClipKind;
 }): Promise<SegmentResult> {
   const [emergency, locutores, songs, context, sponsors] = await Promise.all([
     getEmergencyState(),
@@ -52,6 +64,25 @@ export async function generateSegment(options: {
     ? resolveBlockForLocutor(locutores, options.locutorId)
     : resolveBlock(locutores);
   const locutor = block.locutor;
+
+  // Regla estricta v3.1.0: sin sesiones activas de oyentes, NO se generan intervenciones
+  if (!options.bypassSessionCheck) {
+    const sessionStatus = await getActiveSessionStatus();
+    if (!sessionStatus.hasActiveListeners) {
+      return {
+        id: randomUUID(),
+        locutor: locutor.id,
+        locutorName: locutor.name,
+        text: "",
+        audioUrl: null,
+        mode: "demo",
+        sponsor: null,
+        ambientEffect: null,
+        pausedIdle: true,
+        recycled: false,
+      };
+    }
+  }
 
   const seed = locutorRotationSeed(locutor.id, options.nextSongId ?? "seg");
   const nextSong =
@@ -75,6 +106,7 @@ export async function generateSegment(options: {
       mode: "demo",
       sponsor: sponsor?.name ?? null,
       ambientEffect,
+      recycled: false,
     };
   }
 
@@ -83,25 +115,65 @@ export async function generateSegment(options: {
     nextPendingMessage().catch(() => null),
   ]);
 
-  const { system, user } = buildMonologuePrompt({
-    locutor,
-    nextSong,
-    previousSong,
-    context,
-    sponsor,
-    topicPrompt: formatLocutorTopicForPrompt(topic, locutor.id),
-    listenerMessage: listenerMessage
-      ? { name: listenerMessage.name, message: listenerMessage.message }
-      : null,
-    ambientEffect,
-  });
+  const clipKind: VoiceClipKind =
+    options.clipKind ?? (context?.local_news && !listenerMessage ? "news" : "reusable");
 
-  const script = await generateMonologueText(system, user, fallbackText);
-  const spoken = sanitizeSpokenText(script.text);
+  // 1. Reciclaje aleatorio de clip completo en Cloudflare R2 (ahorro máximo de OpenAI + ElevenLabs)
+  if (!listenerMessage && !options.bypassSessionCheck) {
+    const recycled = await pickRecycledClip({
+      locutorId: locutor.id,
+      kind: clipKind,
+    }).catch(() => null);
+
+    if (recycled) {
+      return {
+        id: recycled.id,
+        locutor: locutor.id,
+        locutorName: locutor.name,
+        text: recycled.script_text,
+        audioUrl: recycled.public_url,
+        mode: "live",
+        sponsor: sponsor?.name ?? null,
+        ambientEffect: recycled.ambient_effect,
+        recycled: true,
+        clipId: recycled.id,
+        storageBackend: recycled.storage_backend,
+      };
+    }
+  }
+
+  // 2. Reciclaje aleatorio de guion OpenAI antes de consumir nuevos tokens
+  let spoken: string;
+  const recycledScript =
+    !listenerMessage && !options.bypassSessionCheck
+      ? await pickRecycledScript({ locutorId: locutor.id, kind: clipKind }).catch(() => null)
+      : null;
+
+  if (recycledScript) {
+    spoken = sanitizeSpokenText(recycledScript.text);
+  } else {
+    const { system, user } = buildMonologuePrompt({
+      locutor,
+      nextSong,
+      previousSong,
+      context,
+      sponsor,
+      topicPrompt: formatLocutorTopicForPrompt(topic, locutor.id),
+      listenerMessage: listenerMessage
+        ? { name: listenerMessage.name, message: listenerMessage.message }
+        : null,
+      ambientEffect,
+    });
+    const script = await generateMonologueText(system, user, fallbackText);
+    spoken = sanitizeSpokenText(script.text);
+  }
+
   const elevenKey = (process.env.ELEVENLABS_API_KEY ?? "").trim();
 
   let audioUrl: string | null = DEMO_STING;
   let mode: "live" | "demo" = "demo";
+  let clipId: string | null = null;
+  let storageBackend: "r2" | "supabase" | "local" | undefined;
 
   if (elevenKey && isUsableVoiceId(locutor.elevenlabs_voice_id)) {
     const tts = await requestElevenLabsMp3({
@@ -126,10 +198,21 @@ export async function generateSegment(options: {
         ]);
         if (merged.byteLength > 0) finalBytes = merged;
       }
-      const stored = await storeVoiceAudioDetailed(finalBytes);
+
+      const stored = await storeRecyclableVoiceClip({
+        bytes: finalBytes,
+        locutorId: locutor.id,
+        kind: clipKind,
+        scriptText: spoken,
+        ambientEffect,
+        durationSec: mp3DurationSec(finalBytes),
+      });
+
       if (stored.url) {
         audioUrl = stored.url;
         mode = "live";
+        clipId = stored.entry?.id ?? null;
+        storageBackend = stored.backend;
         if (listenerMessage) {
           await updateMessageStatus(listenerMessage.id, "read").catch(() => undefined);
         }
@@ -147,7 +230,7 @@ export async function generateSegment(options: {
   }).catch(() => null);
 
   return {
-    id: saved?.id ?? randomUUID(),
+    id: saved?.id ?? clipId ?? randomUUID(),
     locutor: locutor.id,
     locutorName: locutor.name,
     text: spoken,
@@ -155,5 +238,8 @@ export async function generateSegment(options: {
     mode,
     sponsor: sponsor?.name ?? null,
     ambientEffect,
+    recycled: false,
+    clipId,
+    storageBackend,
   };
 }

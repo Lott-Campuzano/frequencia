@@ -9,6 +9,7 @@
  *   `home_interruption`) en el guion y en el empalme MP3 seguro (`stitchMp3`).
  */
 import { randomUUID } from "node:crypto";
+import { getActiveSessionStatus } from "./active-sessions";
 import { mp3DurationSec, stitchMp3, type StitchClip } from "./audio-stitch";
 import {
   buildDialogueSystemPrompt,
@@ -35,6 +36,7 @@ import {
   locutorIdFromDialogueId,
   selectDialogueLocutors,
 } from "./locutors";
+import { pickRecycledClip, storeRecyclableVoiceClip } from "./r2-clips";
 import {
   activeSponsor,
   locutorRotationSeed,
@@ -52,7 +54,6 @@ import {
 } from "./repo";
 import { withResilience } from "./resilience";
 import { dialogueScriptSchema } from "./schemas";
-import { storeVoiceAudio, storeVoiceAudioDetailed } from "./storage";
 import type {
   DialogueLocutor,
   DialogueLocutorId,
@@ -63,6 +64,7 @@ import type {
   DomesticSfxKind,
   LocutorId,
   SongWithArtist,
+  VoiceClipKind,
 } from "./types";
 
 const DEMO_STING = "/audio/radio-demo.wav";
@@ -75,6 +77,9 @@ export type DialogueOptions = {
   nextSongId?: string;
   previousSongId?: string;
   topic?: string;
+  sessionId?: string;
+  bypassSessionCheck?: boolean;
+  clipKind?: VoiceClipKind;
 };
 
 async function callOpenAiDialogue(
@@ -236,11 +241,78 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
   const activeLocutors = selectDialogueLocutors([...new Set(dialogueIds)], locutores);
   const effectiveLocutors = activeLocutors.length ? activeLocutors : allDialogueLocutors.slice(0, 2);
 
+  // Regla estricta v3.1.0: sin sesiones activas de oyentes, se pausa la generación de voz
+  if (!options.bypassSessionCheck) {
+    const sessionStatus = await getActiveSessionStatus();
+    if (!sessionStatus.hasActiveListeners) {
+      return {
+        id: randomUUID(),
+        tipo_bloque: mode,
+        mode: "demo",
+        script_mode: "demo",
+        provider: "demo",
+        audioUrl: null,
+        duration_sec: 0,
+        text: "",
+        turns: [],
+        locutors: effectiveLocutors,
+        incoming: mode === "interrupcion_cambio" ? dialogueIds[1] ?? null : null,
+        outgoing: mode === "interrupcion_cambio" ? dialogueIds[0] ?? null : null,
+        ambientEffects: [],
+        pausedIdle: true,
+        recycled: false,
+        notice: "Estación en pausa de voz: sin sesiones activas de oyentes.",
+      };
+    }
+  }
+
   const seed = locutorRotationSeed(primaryLocutorId, options.nextSongId ?? "dialogue");
   const nextSong = pickSong(songs, options.nextSongId, seed);
   const previousSong = pickSong(songs, options.previousSongId, seed + 31, nextSong.id) ?? nextSong;
   const listenerMessage = mode === "rutina_libre" ? await nextPendingMessage() : null;
   const ambientEffect = pickDomesticSfxForBlock(mode, seed);
+
+  const clipKind: VoiceClipKind =
+    options.clipKind ??
+    (mode === "interrupcion_cambio"
+      ? "transition"
+      : context?.local_news && !listenerMessage
+        ? "news"
+        : "reusable");
+  const secondaryLocutorId = effectiveLocutors[1]
+    ? locutorIdFromDialogueId(effectiveLocutors[1].id)
+    : null;
+
+  // Reciclaje aleatorio de clips en Cloudflare R2 (ahorra créditos ElevenLabs y tokens OpenAI)
+  if (!listenerMessage && !options.topic && !options.bypassSessionCheck) {
+    const recycled = await pickRecycledClip({
+      locutorId: primaryLocutorId,
+      secondaryLocutorId,
+      kind: clipKind,
+    }).catch(() => null);
+
+    if (recycled) {
+      return {
+        id: recycled.id,
+        tipo_bloque: mode,
+        mode: "live",
+        script_mode: "live",
+        provider: "openai",
+        audioUrl: recycled.public_url,
+        duration_sec: recycled.duration_sec,
+        text: recycled.script_text,
+        turns: [],
+        locutors: effectiveLocutors,
+        incoming: mode === "interrupcion_cambio" ? dialogueIds[1] ?? null : null,
+        outgoing: mode === "interrupcion_cambio" ? dialogueIds[0] ?? null : null,
+        ambientEffects: recycled.ambient_effect ? [recycled.ambient_effect] : [],
+        recycled: true,
+        clipId: recycled.id,
+        storageBackend: recycled.storage_backend,
+        notice: null,
+      };
+    }
+  }
 
   const activeLocutorIds = [
     ...new Set(effectiveLocutors.map((l) => locutorIdFromDialogueId(l.id))),
@@ -294,6 +366,7 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
       incoming: promptInput.incoming,
       outgoing: promptInput.outgoing,
       ambientEffects: ambientEffect ? [ambientEffect] : [],
+      recycled: false,
       notice: "Modo contingencia activo: la síntesis IA de voz está pausada temporalmente.",
     };
   }
@@ -416,13 +489,23 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     };
   }
 
-  const stored = await storeVoiceAudioDetailed(stitched);
+  const durationSec = mp3DurationSec(stitched);
+  const stored = await storeRecyclableVoiceClip({
+    bytes: stitched,
+    locutorId: primaryLocutorId,
+    secondaryLocutorId,
+    kind: clipKind,
+    scriptText: text,
+    ambientEffect,
+    durationSec,
+  });
   if (!stored.url) {
     return {
       ...base,
       mode: "demo",
       audioUrl: DEMO_STING,
-      duration_sec: mp3DurationSec(stitched),
+      duration_sec: durationSec,
+      recycled: false,
       notice: stored.error ?? "No se pudo guardar el audio generado.",
     };
   }
@@ -435,7 +518,10 @@ export async function generateDialogue(options: DialogueOptions): Promise<Dialog
     ...base,
     mode: "live",
     audioUrl: stored.url,
-    duration_sec: mp3DurationSec(stitched),
+    duration_sec: durationSec,
+    recycled: false,
+    clipId: stored.entry?.id ?? null,
+    storageBackend: stored.backend,
     notice: llmAttempt.value.notice,
   };
 }
