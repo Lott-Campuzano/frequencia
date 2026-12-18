@@ -1,41 +1,37 @@
 "use client";
 
 /**
- * Nostalgia UI · Proveedor y selector en vivo de temas (`data-theme="[id-del-tema]"`)
- * persistido en `localStorage`, con los 20 presets obligatorios de Nostalgia UI +
- * 6 estilos de radio (Material You Expressive, Liquid Glass, Nothing, Spotify, SoundCloud, Editorial),
- * modo Claro/Oscuro reactivo, carga dinámica de Google Fonts y verificación WCAG AA (>= 4.5:1).
+ * Nostalgia UI · Proveedor global de temas, motores (Fractal, Bokeh, Pigmento),
+ * selector Serifa (`data-font-preset` independiente de `data-theme`) y controles
+ * globales (`--ui-opacity`, `--ui-radius`, `--ui-radius-media`) persistidos sin FOUC.
+ * El panel `CustomizerDrawer` implementa `role="dialog"` con cierre accesible por `Escape`.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { setAudazConfig } from "./audaz";
 import { AmbientRadioStage, AwwwardsCursor } from "./awwwards-motion";
-import { SOFT_SPRING, TactileButton, TactileSlider, TactileSwitch } from "./primitives";
+import { CustomizerDrawer } from "@/features/customization/CustomizerDrawer";
 import {
   adaptAccentForTheme,
-  ALL_THEME_PRESETS,
-  contrastRatio,
-  CURATED_ACCENTS,
   CUSTOMIZATION_STORAGE_KEY,
   DEFAULT_CUSTOMIZATION,
+  evaluateSurfaceSafety,
   findThemePreset,
-  presetShowcaseMode,
-  presetCornerRadius,
-  FONT_PAIRINGS,
+  getBokehModeSpec,
+  getFractalGlassSpec,
   hexToRgbTuple,
   LEGACY_STORAGE_KEY,
   migrateLegacyCustomization,
-  NOSTALGIA_PRESETS,
-  RADIO_PRESETS,
+  presetCornerRadius,
+  presetMediaRadius,
+  presetShowcaseMode,
   resolveThemeByClock,
   rgbTupleToString,
-  type BackgroundStyleId,
-  type FontPairingId,
+  SERIFA_KITS,
+  type CanonicalPresetId,
   type ResolvedMode,
-  type ThemeCategory,
   type ThemePref,
   type ThemePresetMeta,
   type UiCustomization,
-  type UiPresetId,
 } from "./tokens";
 
 type CustomizerContextValue = {
@@ -45,7 +41,8 @@ type CustomizerContextValue = {
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
   updateConfig: (patch: Partial<UiCustomization>) => void;
-  applyPreset: (presetId: UiPresetId) => void;
+  applyPreset: (presetId: CanonicalPresetId) => void;
+  resetTypography: () => void;
   cycleTheme: () => void;
   resetDefaults: () => void;
 };
@@ -69,8 +66,9 @@ function setColorVar(root: HTMLElement, name: string, hex: string) {
 }
 
 /**
- * Aplica al DOM `data-theme="[id-del-tema]"`, `data-mode="light" | "dark"`,
- * variables de paleta verificadas WCAG AA y Google Fonts dinámicas.
+ * Aplica al DOM `data-theme`, `data-font-preset` (independiente), `data-mode`,
+ * `--ui-opacity`, `--ui-radius`, `--ui-radius-media`, Fractal (24 cristales),
+ * Bokeh (7 modos) y validación Pigmento WCAG AA + APCA.
  */
 function applyCustomizationToDom(config: UiCustomization): {
   resolved: ResolvedMode;
@@ -81,7 +79,6 @@ function applyCustomizationToDom(config: UiCustomization): {
   const palette = resolved === "dark" ? preset.dark : preset.light;
   const root = document.documentElement;
 
-  // Atributo estándar de Nostalgia UI (Sección 7.2)
   root.dataset.theme = preset.id;
   root.dataset.preset = preset.id;
   root.dataset.mode = resolved;
@@ -90,7 +87,7 @@ function applyCustomizationToDom(config: UiCustomization): {
   root.dataset.radius = config.radiusScale;
   root.style.colorScheme = resolved;
 
-  // Inyección completa de paleta semántica
+  // Paleta semántica verificada por Pigmento (WCAG AA + APCA)
   setColorVar(root, "ink", palette.ink);
   setColorVar(root, "surface", palette.surface);
   setColorVar(root, "surface-2", palette.surface2);
@@ -106,7 +103,6 @@ function applyCustomizationToDom(config: UiCustomization): {
   root.style.setProperty("--ipod-screen", palette.ipodScreen);
   root.style.setProperty("--ipod-wheel", palette.ipodWheel);
 
-  // Color de acento: respeta el acento nativo del preset o el personalizado del usuario
   const baseAccent = config.accentHex ?? palette.signal;
   const adapted = adaptAccentForTheme(baseAccent, resolved, palette.surface);
   root.style.setProperty("--signal", adapted.hex);
@@ -116,33 +112,97 @@ function applyCustomizationToDom(config: UiCustomization): {
   root.style.setProperty("--on-signal", adapted.onAccent);
   root.style.setProperty("--on-acid", adapted.onAccent);
 
-  // Transparencia y blur reactivos (Nothing / flat hardware fuerza opaco sin blur)
+  // Transparencia global (--ui-opacity) + modo seguridad Pigmento
   const effectiveTrans = preset.flatHardware
     ? 0
     : Math.max(0, Math.min(100, Math.round(config.transparency)));
-  // 0 = opaco total; 100 = vidrio real (alpha 0.10 + desenfoque 40px + saturacion).
-  const surfaceAlpha = (1 - 0.9 * (effectiveTrans / 100)).toFixed(2);
-  const blurPx = preset.flatHardware || effectiveTrans < 6 ? 0 : Math.round((effectiveTrans / 100) * 40);
-  const corner = Math.max(0, Math.min(100, Math.round(config.cornerRadius)));
-  root.style.setProperty("--fq-radius", `${Math.round(corner * 0.28)}px`);
-  root.style.setProperty("--fq-radius-btn", corner >= 90 ? "999px" : `${Math.round(corner * 0.24)}px`);
-  root.style.setProperty("--fq-surface-alpha", surfaceAlpha);
-  root.style.setProperty("--fq-blur", `${blurPx}px`);
-  root.style.setProperty("--fq-sat", (1 + 0.8 * (effectiveTrans / 100)).toFixed(2));
+  const safety = evaluateSurfaceSafety({
+    palette,
+    accentHex: adapted.hex,
+    transparency: effectiveTrans,
+    autoSafeContrast: config.autoSafeContrast,
+  });
 
-  // Tipografía dinámica (del preset Nostalgia UI o elección manual de Google Fonts)
-  if (config.fontPairing === "preset-auto") {
+  const uiOpacity = safety.effectiveOpacity.toFixed(2);
+  const blurPx = preset.flatHardware || effectiveTrans < 6 ? 0 : Math.round((effectiveTrans / 100) * 36);
+  const sat = (1 + 0.75 * (effectiveTrans / 100)).toFixed(2);
+
+  const corner = Math.max(0, Math.min(100, Math.round(config.cornerRadius)));
+  const media = Math.max(0, Math.min(100, Math.round(config.mediaRadius)));
+  const radiusPx = `${Math.round(corner * 0.28)}px`;
+  const radiusBtn = corner >= 90 ? "999px" : `${Math.round(corner * 0.24)}px`;
+  const mediaRadiusPx = `${Math.round(media * 0.28)}px`;
+
+  // Tokens canónicos globales + puentes --fq-*
+  root.style.setProperty("--ui-opacity", uiOpacity);
+  root.style.setProperty("--fq-surface-alpha", uiOpacity);
+  root.style.setProperty("--ui-radius", radiusPx);
+  root.style.setProperty("--fq-radius", radiusPx);
+  root.style.setProperty("--ui-radius-btn", radiusBtn);
+  root.style.setProperty("--fq-radius-btn", radiusBtn);
+  root.style.setProperty("--ui-radius-media", mediaRadiusPx);
+  root.style.setProperty("--ui-blur", `${blurPx}px`);
+  root.style.setProperty("--fq-blur", `${blurPx}px`);
+  root.style.setProperty("--ui-sat", sat);
+  root.style.setProperty("--fq-sat", sat);
+  root.dataset.pigmentoSafe = safety.safeModeActive ? safety.severity : "ok";
+
+  // Motor Fractal (24 tipos de cristal)
+  const glassSpec = getFractalGlassSpec(config.fractalGlass);
+  const fractalActive = Boolean(config.fractalEnabled) && !preset.flatHardware;
+  root.dataset.fractal = fractalActive ? "on" : "off";
+  root.dataset.fractalGlass = glassSpec.id;
+  root.style.setProperty("--fractal-blur", `${Math.max(blurPx, glassSpec.blurPx)}px`);
+  root.style.setProperty("--fractal-chroma", (config.fractalChroma / 100).toFixed(2));
+  root.style.setProperty("--fractal-straw", (config.fractalStraw / 100).toFixed(2));
+  root.style.setProperty("--fractal-specular", glassSpec.specular.toFixed(2));
+
+  // Motor Bokeh (7 modos ópticos + bajo consumo + prefers-reduced-motion)
+  const bokehSpec = getBokehModeSpec(config.bokehMode);
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const bokehRadiusEff =
+    !config.bokehEnabled || (reducedMotion && bokehSpec.motionSensitive)
+      ? 0
+      : config.bokehLowPower || reducedMotion
+        ? Math.min(config.bokehRadius, bokehSpec.lowPowerCap)
+        : config.bokehRadius;
+  root.dataset.bokeh = config.bokehEnabled ? "on" : "off";
+  root.dataset.bokehMode = bokehSpec.id;
+  root.dataset.bokehLowPower = config.bokehLowPower || reducedMotion ? "true" : "false";
+  root.style.setProperty("--bokeh-radius", `${bokehRadiusEff}px`);
+
+  // Sincronización Audaz × Bokeh: Motion Blur direccional respeta bajo consumo y reduced-motion
+  setAudazConfig({
+    motionBlur: {
+      enabled: !reducedMotion,
+      lowPower: config.bokehLowPower,
+      maxBlurPx: Math.min(12, Math.max(6, Math.round(config.bokehRadius * 0.65))),
+    },
+  });
+
+  // Selector Serifa: `data-font-preset` independiente de `data-theme`
+  const kit = config.serifaKitId ? SERIFA_KITS.find((k) => k.id === config.serifaKitId) ?? null : null;
+  if (kit) {
+    root.dataset.fontPreset = kit.id;
+    root.style.setProperty("--font-display", kit.displayStack);
+    root.style.setProperty("--font-sans", kit.sansStack);
+    root.style.setProperty("--font-mono", kit.monoStack);
+    loadGoogleFontStylesheet(kit.id, kit.googleFontsHref);
+  } else if (config.fontPreset === "theme-default") {
+    root.dataset.fontPreset = "theme-default";
     root.style.setProperty("--font-display", preset.displayStack);
     root.style.setProperty("--font-sans", preset.sansStack);
     root.style.setProperty("--font-mono", preset.monoStack);
     loadGoogleFontStylesheet(preset.id, preset.googleFontsHref);
   } else {
-    const fontMeta =
-      FONT_PAIRINGS.find((f) => f.id === config.fontPairing) ?? FONT_PAIRINGS[1];
-    root.style.setProperty("--font-display", fontMeta.displayStack);
-    root.style.setProperty("--font-sans", fontMeta.sansStack);
-    root.style.setProperty("--font-mono", preset.monoStack);
-    loadGoogleFontStylesheet(fontMeta.id, fontMeta.googleFontsHref);
+    const fontPresetMeta = findThemePreset(config.fontPreset);
+    root.dataset.fontPreset = fontPresetMeta.id;
+    root.style.setProperty("--font-display", fontPresetMeta.displayStack);
+    root.style.setProperty("--font-sans", fontPresetMeta.sansStack);
+    root.style.setProperty("--font-mono", fontPresetMeta.monoStack);
+    loadGoogleFontStylesheet(`font-${fontPresetMeta.id}`, fontPresetMeta.googleFontsHref);
   }
 
   return { resolved, preset };
@@ -212,21 +272,22 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const applyPreset = useCallback((presetId: UiPresetId) => {
+  const applyPreset = useCallback((presetId: CanonicalPresetId) => {
     const meta = findThemePreset(presetId);
     setConfig((prev) => {
       const next: UiCustomization = {
         ...prev,
         preset: meta.id,
-        // v3.1.1: el preset se aplica con su modo original para verse como en las capturas.
-        // Puedes cambiarlo despues con Auto/Claro/Oscuro.
         themePref: presetShowcaseMode(meta.id),
-        accentHex: null, // adopta el acento nativo autentico del tema
+        accentHex: null,
         transparency: meta.defaultTransparency,
         backgroundStyle: meta.defaultBackground,
         radiusScale: meta.defaultRadius,
         cornerRadius: presetCornerRadius(meta.id),
-        fontPairing: "preset-auto",
+        mediaRadius: presetMediaRadius(meta.id),
+        fractalEnabled: Boolean(meta.refractiveGlass),
+        fractalGlass: meta.defaultFractalGlass,
+        bokehMode: meta.defaultBokehMode,
       };
       const { resolved } = applyCustomizationToDom(next);
       setResolvedTheme(resolved);
@@ -238,6 +299,10 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+
+  const resetTypography = useCallback(() => {
+    updateConfig({ fontPreset: "theme-default", serifaKitId: null });
+  }, [updateConfig]);
 
   const cycleTheme = useCallback(() => {
     setConfig((prev) => {
@@ -276,14 +341,26 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
         setDrawerOpen,
         updateConfig,
         applyPreset,
+        resetTypography,
         cycleTheme,
         resetDefaults,
       }}
     >
+      <div className="bokeh-backdrop-layer" aria-hidden="true" />
       <AmbientRadioStage active={!activePreset.flatHardware || Boolean(activePreset.crtScanlines)} />
       <AwwwardsCursor enabled={config.magneticCursor && !activePreset.flatHardware} />
       {children}
-      <ThemeCustomizerDrawer />
+      <CustomizerDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        config={config}
+        activePreset={activePreset}
+        resolvedTheme={resolvedTheme}
+        updateConfig={updateConfig}
+        applyPreset={applyPreset}
+        resetTypography={resetTypography}
+        resetDefaults={resetDefaults}
+      />
     </CustomizerContext.Provider>
   );
 }
@@ -292,373 +369,4 @@ export function useThemeCustomizer(): CustomizerContextValue {
   const ctx = useContext(CustomizerContext);
   if (!ctx) throw new Error("useThemeCustomizer debe usarse dentro de ThemeCustomizerProvider");
   return ctx;
-}
-
-const BACKGROUNDS: { id: BackgroundStyleId; label: string }[] = [
-  { id: "editorial-grain", label: "Grano editorial" },
-  { id: "solid", label: "Sólido limpio" },
-  { id: "tonal", label: "Lavado tonal" },
-  { id: "warm-glow", label: "Atmósfera difusa" },
-];
-
-type CategoryTab = "all" | ThemeCategory;
-
-const CATEGORY_TABS: { id: CategoryTab; label: string; count: number }[] = [
-  { id: "radio", label: "Radio", count: RADIO_PRESETS.length },
-  { id: "modern-os", label: "OS Modernos", count: NOSTALGIA_PRESETS.filter((p) => p.category === "modern-os").length },
-  { id: "mobile-classic", label: "Móvil Clásico", count: NOSTALGIA_PRESETS.filter((p) => p.category === "mobile-classic").length },
-  { id: "retro-os", label: "Retro OS", count: NOSTALGIA_PRESETS.filter((p) => p.category === "retro-os").length },
-  { id: "tui", label: "TUI / CRT", count: NOSTALGIA_PRESETS.filter((p) => p.category === "tui").length },
-  { id: "all", label: "Todos", count: ALL_THEME_PRESETS.length },
-];
-
-function ThemeCustomizerDrawer() {
-  const {
-    config,
-    activePreset,
-    resolvedTheme,
-    drawerOpen,
-    setDrawerOpen,
-    updateConfig,
-    applyPreset,
-    resetDefaults,
-  } = useThemeCustomizer();
-
-  const [tab, setTab] = useState<CategoryTab>("all");
-
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drawerOpen, setDrawerOpen]);
-
-  const visiblePresets = useMemo(
-    () => (tab === "all" ? ALL_THEME_PRESETS : ALL_THEME_PRESETS.filter((p) => p.category === tab)),
-    [tab],
-  );
-
-  const activePalette = resolvedTheme === "dark" ? activePreset.dark : activePreset.light;
-  const activeAccentHex = config.accentHex ?? activePalette.signal;
-  const adapted = adaptAccentForTheme(activeAccentHex, resolvedTheme, activePalette.surface);
-  const textRatio = contrastRatio(activePalette.paper, activePalette.surface);
-
-  return (
-    <AnimatePresence>
-      {drawerOpen ? (
-        <>
-          <motion.div
-            key="backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setDrawerOpen(false)}
-            className="fixed inset-0 z-[70] bg-black/50 backdrop-blur-sm"
-            aria-hidden="true"
-          />
-          <motion.aside
-            key="panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Selector de temas Nostalgia UI"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={SOFT_SPRING}
-            className="fixed right-0 top-0 z-[80] flex h-full w-full max-w-md flex-col border-l border-line bg-surface text-paper shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <div>
-                <h2 className="font-display text-xl font-bold text-paper">Nostalgia UI</h2>
-                <p className="text-xs text-muted">
-                  <code className="font-mono text-signal">data-theme=&quot;{activePreset.id}&quot;</code> ·{" "}
-                  {resolvedTheme === "dark" ? "Oscuro" : "Claro"} · AA {textRatio}:1
-                </p>
-              </div>
-              <TactileButton
-                size="sm"
-                variant="ghost"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Cerrar selector de temas"
-              >
-                Cerrar
-              </TactileButton>
-            </div>
-
-            <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
-              {/* 1. Modo Claro / Oscuro / Automático */}
-              <section className="space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Modo Claro / Oscuro (Reactivo)
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: "auto", label: "Auto (hora)" },
-                      { id: "light", label: "Claro" },
-                      { id: "dark", label: "Oscuro" },
-                    ] as const
-                  ).map((item) => {
-                    const active = config.themePref === item.id;
-                    return (
-                      <TactileButton
-                        key={item.id}
-                        size="sm"
-                        variant={active ? "signal" : "default"}
-                        onClick={() => updateConfig({ themePref: item.id })}
-                        aria-pressed={active}
-                      >
-                        {item.label}
-                      </TactileButton>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* 2. Selector en vivo de los 20 presets Nostalgia UI + 6 estilos de radio */}
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                    Estilos y 20 Presets Nostalgia UI
-                  </p>
-                  <span className="font-mono text-[10px] text-muted">
-                    {ALL_THEME_PRESETS.length} temas
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Categorías de temas">
-                  {CATEGORY_TABS.map((cat) => {
-                    const selected = tab === cat.id;
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => setTab(cat.id)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                          selected
-                            ? "border-signal bg-signal text-[var(--on-signal)]"
-                            : "border-line bg-surface-2 text-muted hover:text-paper"
-                        }`}
-                      >
-                        {cat.label} ({cat.count})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  {visiblePresets.map((preset) => {
-                    const active = config.preset === preset.id;
-                    const pal = resolvedTheme === "dark" ? preset.dark : preset.light;
-                    return (
-                      <motion.button
-                        key={preset.id}
-                        type="button"
-                        whileHover={{ y: -1 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => applyPreset(preset.id)}
-                        aria-pressed={active}
-                        className={`rounded-xl border p-3 text-left transition-colors ${
-                          active
-                            ? "border-signal bg-surface-2 ring-1 ring-signal"
-                            : "border-line bg-surface hover:border-line-strong"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-semibold text-paper">
-                            {preset.label}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-1" aria-hidden="true">
-                            <span
-                              className="h-3 w-3 rounded-full border border-black/15"
-                              style={{ backgroundColor: pal.ink }}
-                            />
-                            <span
-                              className="h-3 w-3 rounded-full"
-                              style={{ backgroundColor: pal.signal }}
-                            />
-                          </span>
-                        </div>
-                        <p className="mt-1 truncate font-mono text-[10px] text-muted">
-                          {preset.fontsLabel}
-                        </p>
-                      </motion.button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* 3. Color de acento con verificación WCAG AA */}
-              <section className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                      Color de acento
-                    </p>
-                    <p className="font-mono text-[10px] text-muted">
-                      Contraste AA verificado: {adapted.contrastOnSurface}:1
-                    </p>
-                  </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-muted">
-                    <span>Libre</span>
-                    <input
-                      type="color"
-                      value={activeAccentHex}
-                      onChange={(e) => updateConfig({ accentHex: e.target.value })}
-                      className="h-6 w-8 cursor-pointer rounded border border-line bg-transparent"
-                      aria-label="Elegir color de acento personalizado"
-                    />
-                  </label>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => updateConfig({ accentHex: null })}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                      config.accentHex === null
-                        ? "border-signal bg-signal text-[var(--on-signal)]"
-                        : "border-line bg-surface-2 text-muted hover:text-paper"
-                    }`}
-                  >
-                    Nativo
-                  </button>
-                  {CURATED_ACCENTS.map((item) => {
-                    const active =
-                      config.accentHex !== null &&
-                      config.accentHex.toLowerCase() === item.hex.toLowerCase();
-                    return (
-                      <motion.button
-                        key={item.hex}
-                        type="button"
-                        whileTap={{ scale: 0.9 }}
-                        onClick={() => updateConfig({ accentHex: item.hex })}
-                        title={item.name}
-                        aria-label={item.name}
-                        aria-pressed={active}
-                        className={`h-7 w-7 rounded-full border-2 transition-transform ${
-                          active ? "scale-110 border-paper" : "border-transparent"
-                        }`}
-                        style={{ backgroundColor: item.hex }}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* 4. Transparencia y desenfoque de paneles */}
-              <TactileSlider
-                id="fq-transparency"
-                label={
-                  activePreset.flatHardware
-                    ? "Transparencia (bloqueada en modo flat)"
-                    : "Transparencia de paneles"
-                }
-                value={activePreset.flatHardware ? 0 : config.transparency}
-                min={0}
-                max={100}
-                suffix="%"
-                onChange={(v) => updateConfig({ transparency: v })}
-              />
-
-              {/* 5. Fondo, geometría y cursor Awwwards */}
-              <section className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Textura de fondo
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {BACKGROUNDS.map((bg) => {
-                    const active = config.backgroundStyle === bg.id;
-                    return (
-                      <TactileButton
-                        key={bg.id}
-                        size="sm"
-                        variant={active ? "signal" : "default"}
-                        onClick={() => updateConfig({ backgroundStyle: bg.id })}
-                        aria-pressed={active}
-                      >
-                        {bg.label}
-                      </TactileButton>
-                    );
-                  })}
-                </div>
-
-                <TactileSlider
-                  id="fq-corner-radius"
-                  label="Redondeo de esquinas (0 recto · 100 Apple)"
-                  value={config.cornerRadius}
-                  min={0}
-                  max={100}
-                  suffix="%"
-                  onChange={(v) => updateConfig({ cornerRadius: v })}
-                />
-
-                <div className="border-t border-line pt-3">
-                  <TactileSwitch
-                    checked={config.magneticCursor}
-                    onChange={(next) => updateConfig({ magneticCursor: next })}
-                    label="Cursor de precisión (escritorio)"
-                    description="Cursor reactivo con mix-blend-mode en puntero fino."
-                  />
-                </div>
-              </section>
-
-              {/* 6. Tipografía Google Fonts (base Times New Roman + Inter o del preset) */}
-              <section className="space-y-2.5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  Tipografía (Google Fonts)
-                </p>
-                <div className="space-y-2">
-                  {FONT_PAIRINGS.map((pair) => {
-                    const active = config.fontPairing === pair.id;
-                    return (
-                      <button
-                        key={pair.id}
-                        type="button"
-                        onClick={() => updateConfig({ fontPairing: pair.id as FontPairingId })}
-                        aria-pressed={active}
-                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                          active
-                            ? "border-signal bg-surface-2"
-                            : "border-line bg-surface hover:border-line-strong"
-                        }`}
-                      >
-                        <div>
-                          <span className="block text-xs font-semibold text-paper">
-                            {pair.label}
-                          </span>
-                          <span className="block text-[11px] text-muted">
-                            {pair.id === "preset-auto"
-                              ? activePreset.fontsLabel
-                              : `${pair.displayLabel} + ${pair.sansLabel}`}
-                          </span>
-                        </div>
-                        {active ? (
-                          <span className="rounded-full bg-signal px-2 py-0.5 text-[10px] font-medium text-[var(--on-signal)]">
-                            Activa
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-line px-5 py-3.5">
-              <TactileButton size="sm" variant="ghost" onClick={resetDefaults}>
-                Restablecer base
-              </TactileButton>
-              <TactileButton size="sm" variant="signal" onClick={() => setDrawerOpen(false)}>
-                Listo
-              </TactileButton>
-            </div>
-          </motion.aside>
-        </>
-      ) : null}
-    </AnimatePresence>
-  );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "@/design-system/audaz";
 import { useThemeCustomizer } from "@/design-system/customizer";
 import { TACTILE_SPRING } from "@/design-system/primitives";
 import { MoonIcon, SunIcon } from "./icons";

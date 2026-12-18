@@ -15,7 +15,11 @@ export function ArtistCard({
   return (
     <article className="panel flex flex-col overflow-hidden">
       <div className="flex items-center gap-3 border-b border-line p-4">
-        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-line">
+        <div
+          data-ui-media="true"
+          className="fq-media h-12 w-12 shrink-0 border border-line"
+          style={{ borderRadius: "var(--ui-radius-media, 10px)" }}
+        >
           <CoverArt name={artist.name} className="h-full w-full" />
         </div>
         <div className="min-w-0">

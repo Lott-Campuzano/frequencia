@@ -49,10 +49,18 @@
   --muted-rgb: 92 92 85;
   --live-rgb: 211 47 47;
 
-  --fq-surface-alpha: 0.92;
-  --fq-blur: 0px;
-  --fq-radius: 14px;
-  --fq-radius-btn: 10px;
+  --ui-opacity: 0.92;
+  --ui-blur: 0px;
+  --ui-sat: 1;
+  --ui-radius: 14px;
+  --ui-radius-btn: 10px;
+  --ui-radius-media: 12px;
+
+  --fq-surface-alpha: var(--ui-opacity);
+  --fq-blur: var(--ui-blur);
+  --fq-sat: var(--ui-sat);
+  --fq-radius: var(--ui-radius);
+  --fq-radius-btn: var(--ui-radius-btn);
   --fq-shadow: 0 2px 10px rgba(18, 18, 16, 0.05), 0 1px 0 rgba(255, 255, 255, 0.7) inset;
   --fq-shadow-elevated: 0 14px 36px rgba(18, 18, 16, 0.08), 0 1px 0 rgba(255, 255, 255, 0.8) inset;
 
@@ -196,14 +204,28 @@ body {
     line-height: 1.08;
   }
 
-  /* Superficies reactivas a transparencia, preset y modo claro/oscuro */
+  /* Superficies globales reactivas a --ui-opacity, --ui-radius y --ui-radius-media */
+  .fq-navbar,
+  .fq-drawer {
+    background-color: rgb(var(--surface-rgb) / var(--ui-opacity, var(--fq-surface-alpha)));
+    backdrop-filter: blur(var(--ui-blur, var(--fq-blur))) saturate(var(--ui-sat, var(--fq-sat, 1)));
+    -webkit-backdrop-filter: blur(var(--ui-blur, var(--fq-blur))) saturate(var(--ui-sat, var(--fq-sat, 1)));
+    transition: background-color 200ms ease, border-color 200ms ease;
+  }
+
+  .fq-media,
+  [data-ui-media="true"] {
+    border-radius: var(--ui-radius-media, var(--ui-radius));
+    overflow: hidden;
+  }
+
   .fq-surface,
   .panel {
-    border-radius: var(--fq-radius);
+    border-radius: var(--ui-radius, var(--fq-radius));
     border: 1px solid rgb(var(--line-rgb) / 0.9);
-    background-color: rgb(var(--surface-rgb) / var(--fq-surface-alpha));
-    backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
-    -webkit-backdrop-filter: blur(var(--fq-blur)) saturate(var(--fq-sat, 1));
+    background-color: rgb(var(--surface-rgb) / var(--ui-opacity, var(--fq-surface-alpha)));
+    backdrop-filter: blur(var(--ui-blur, var(--fq-blur))) saturate(var(--ui-sat, var(--fq-sat, 1)));
+    -webkit-backdrop-filter: blur(var(--ui-blur, var(--fq-blur))) saturate(var(--ui-sat, var(--fq-sat, 1)));
     box-shadow: var(--fq-shadow);
     transition: background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
   }
@@ -425,6 +447,10 @@ body {
   }
 }
 
+[data-audaz-motion-blur="active"] {
+  will-change: transform, filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -433,6 +459,9 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+  [data-audaz-motion-blur] {
+    filter: none !important;
   }
 }
 

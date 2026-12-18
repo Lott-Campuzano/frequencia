@@ -2,7 +2,7 @@
 
 Ningún cambio llega a producción en **La Freqüencia** sin pasar el **100 %** de las pruebas automatizadas, los **13 dominios ISO/IEC 25010 & 27001**, la auditoría de **cero vulnerabilidades críticas/altas CVE** y el **benchmark real `<800 ms`** en la rama **`test`**.
 
-> **Repositorio independiente reutilizable:** este programa de pruebas y seguridad fue extraído y publicado en [`Lott-Campuzano/frequencia-security-qa`](https://github.com/Lott-Campuzano/frequencia-security-qa) para auditar y proteger otros proyectos de la comunidad.
+> **Repositorio independiente reutilizable:** este programa de pruebas y seguridad fue unificado y publicado en **Behemoth** ([`Lott-Campuzano/behemoth`](https://github.com/Lott-Campuzano/behemoth)) para auditar y proteger otros proyectos de la comunidad.
 
 ---
 

@@ -14,7 +14,7 @@
  * - `LocutorSealBadge`: distintivo editorial propio de cada locutor (sin cambiar la paleta global).
  */
 import { useEffect, useRef, type ReactNode } from "react";
-import { AnimatePresence, motion, type HTMLMotionProps } from "framer-motion";
+import { AnimatePresence, motion, type HTMLMotionProps } from "./audaz";
 import { useLiquidGlass, useMagneticPull } from "./awwwards-motion";
 
 export const TACTILE_SPRING = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "@/design-system/audaz";
 import { TACTILE_SPRING, TactileSurface } from "@/design-system/primitives";
 import { CoverArt } from "./cover-art";
 import { useRadio } from "./player-provider";
@@ -25,11 +25,17 @@ function SongThumb({
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <CoverArt
-        name={`${title} ${artist}`}
-        title={`Miniatura de ${title}`}
-        className="h-11 w-11 shrink-0 rounded-lg border border-line"
-      />
+      <div
+        data-ui-media="true"
+        className="fq-media h-11 w-11 shrink-0 border border-line"
+        style={{ borderRadius: "var(--ui-radius-media, 10px)" }}
+      >
+        <CoverArt
+          name={`${title} ${artist}`}
+          title={`Miniatura de ${title}`}
+          className="h-full w-full"
+        />
+      </div>
     );
   }
   return (
@@ -39,7 +45,9 @@ function SongThumb({
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
-      className="h-11 w-11 shrink-0 rounded-lg border border-line bg-surface-2 object-cover"
+      data-ui-media="true"
+      className="fq-media h-11 w-11 shrink-0 border border-line bg-surface-2 object-cover"
+      style={{ borderRadius: "var(--ui-radius-media, 10px)" }}
     />
   );
 }
