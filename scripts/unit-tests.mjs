@@ -537,6 +537,43 @@ await test("21. Transparencia 0-100 y redondeo 0-100 (0 recto, 100 Apple) con mi
   }
 });
 
+await test("22. Nostalgia Tailwind Engine reemplaza `tailwindcss` externo con créditos MIT y compila globals.css", async () => {
+  const pkg = JSON.parse(await readFile("package.json", "utf8"));
+  assert.equal(pkg.dependencies?.tailwindcss, undefined);
+  assert.equal(pkg.devDependencies?.tailwindcss, undefined);
+
+  const postcssCfg = await readFile("postcss.config.mjs", "utf8");
+  assert.ok(postcssCfg.includes("postcss-nostalgia-tailwind.cjs"));
+  assert.ok(!/^\s*tailwindcss\s*:/m.test(postcssCfg));
+
+  const twCfg = await readFile("tailwind.config.ts", "utf8");
+  assert.ok(!/from\s+["']tailwindcss["']/.test(twCfg));
+
+  const { createRequire } = await import("node:module");
+  const req = createRequire(import.meta.url);
+  const plugin = req("../postcss-nostalgia-tailwind.cjs");
+  assert.equal(plugin.postcss, true);
+  assert.equal(plugin.credits.basedOn.name, "Tailwind CSS");
+  assert.equal(plugin.credits.basedOn.license, "MIT");
+
+  const twRuntime = req("../src/design-system/tailwind-engine/runtime.cjs");
+  const globalsCss = await readFile("src/app/globals.css", "utf8");
+  const preflight = await readFile("src/design-system/tailwind-engine/preflight.css", "utf8");
+  assert.ok(!/helvetica/i.test(preflight), "Cero Helvetica en preflight.css");
+
+  const compiled = twRuntime.processCssDirectives(
+    globalsCss,
+    ["flex", "items-center", "bg-surface/95", "sm:grid-cols-3", "rounded-ui", "animate-pulse-live"],
+    {},
+    preflight,
+  );
+  assert.ok(!compiled.includes("@tailwind "), "globals.css no debe retener directivas @tailwind");
+  assert.ok(!compiled.includes("@apply "), "globals.css no debe retener directivas @apply");
+  assert.ok(compiled.includes(".fq-tactile-btn:disabled, .btn:disabled"));
+  assert.ok(compiled.includes(".bg-surface\\/95"));
+  assert.ok(compiled.includes("box-sizing: border-box"));
+});
+
 console.log(`\nResumen unit-tests: ${passed} pruebas aprobadas.`);
 if (process.exitCode && process.exitCode !== 0) {
   process.exit(process.exitCode);
