@@ -67,10 +67,15 @@ import {
   TACTILE_SPRING,
   transformValue,
   velocityValue,
+  computeBokehMotionBlur,
+  createBokehMotionBlur,
+  DEFAULT_MOTION_BLUR_OPTIONS,
   type AudazAnimationControls,
   type AudazDragConstraints,
   type AudazDragInfo,
   type AudazFactoryConfig,
+  type AudazMotionBlurMetrics,
+  type AudazMotionBlurOptions,
   type AudazMotionValue,
   type AudazReducedMotionPolicy,
   type AudazSpringConfig,
@@ -87,8 +92,11 @@ export {
   AUDAZ_CREDITS,
   AWWWARDS_EASE,
   BOUNCY_SPRING,
+  computeBokehMotionBlur,
   createAnimationControls,
+  createBokehMotionBlur,
   cubicBezier,
+  DEFAULT_MOTION_BLUR_OPTIONS,
   EASINGS,
   flipLayout,
   HERO_SPRING,
@@ -107,7 +115,17 @@ export {
 
 export type Transition = AudazTransition;
 export type Variants = AudazVariants;
-export type { AudazMotionValue, AudazSpringConfig, AudazStyleProps, AudazTarget, AudazTransition, AudazVariant, AudazVariants };
+export type {
+  AudazMotionBlurMetrics,
+  AudazMotionBlurOptions,
+  AudazMotionValue,
+  AudazSpringConfig,
+  AudazStyleProps,
+  AudazTarget,
+  AudazTransition,
+  AudazVariant,
+  AudazVariants,
+};
 
 const useIsomorphicLayoutEffect =
   typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -117,26 +135,43 @@ const useIsomorphicLayoutEffect =
 interface AudazConfigContextValue {
   reducedMotion: AudazReducedMotionPolicy;
   transition?: AudazTransition;
+  motionBlur?: boolean | AudazMotionBlurOptions;
 }
 
 const AudazConfigContext = createContext<AudazConfigContextValue>({
   reducedMotion: "user",
+  motionBlur: DEFAULT_MOTION_BLUR_OPTIONS,
 });
 
 export function AudazConfig({
   reducedMotion = "user",
   transition,
+  motionBlur,
   children,
 }: {
   reducedMotion?: AudazReducedMotionPolicy;
   transition?: AudazTransition;
+  motionBlur?: boolean | AudazMotionBlurOptions;
   children: ReactNode;
 }) {
   useEffect(() => {
-    setAudazConfig({ reducedMotion, ...(transition ? { transition } : {}) });
-  }, [reducedMotion, transition]);
+    const blurPatch =
+      motionBlur === undefined
+        ? undefined
+        : typeof motionBlur === "boolean"
+          ? { enabled: motionBlur }
+          : motionBlur;
+    setAudazConfig({
+      reducedMotion,
+      ...(transition ? { transition } : {}),
+      ...(blurPatch ? { motionBlur: blurPatch } : {}),
+    });
+  }, [reducedMotion, transition, motionBlur]);
 
-  const value = useMemo(() => ({ reducedMotion, transition }), [reducedMotion, transition]);
+  const value = useMemo(
+    () => ({ reducedMotion, transition, motionBlur }),
+    [reducedMotion, transition, motionBlur],
+  );
   return createElement(AudazConfigContext.Provider, { value }, children);
 }
 
@@ -341,6 +376,8 @@ export interface AudazElementOwnProps {
   layoutId?: string;
   magnetic?: boolean;
   spatial?: boolean;
+  /** Motion Blur direccional impulsado por Bokeh (`movimiento`). */
+  motionBlur?: boolean | AudazMotionBlurOptions;
   onAnimationComplete?: () => void;
 }
 
@@ -390,6 +427,42 @@ export function useAudaz(
     const ctrl = attachAudaz(el, cfgRef.current);
     return () => ctrl.destroy();
   }, [enabled, ref]);
+}
+
+/**
+ * Conecta Motion Blur direccional impulsado por Bokeh (`movimiento`) sobre cualquier `ref` de React.
+ * Devuelve un controlador con `setVelocity(vx, vy)`, `pulse(dx, dy, durationMs)` y `clear()`.
+ */
+export function useMotionBlur(
+  ref: RefObject<HTMLElement | null>,
+  options: boolean | AudazMotionBlurOptions = DEFAULT_MOTION_BLUR_OPTIONS,
+) {
+  const reduced = useReducedMotion();
+  const ctrlRef = useRef<ReturnType<typeof createBokehMotionBlur> | null>(null);
+  const optsRef = useRef(options);
+  optsRef.current = options;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ctrl = createBokehMotionBlur(el, optsRef.current);
+    ctrlRef.current = ctrl;
+    return () => {
+      ctrl.destroy();
+      ctrlRef.current = null;
+    };
+  }, [ref, reduced]);
+
+  return useMemo(
+    () => ({
+      setVelocity: (vx: number, vy: number) => ctrlRef.current?.setVelocity(vx, vy, reduced),
+      pulse: (dx: number, dy: number, durationMs: number) =>
+        ctrlRef.current?.pulse(dx, dy, durationMs, reduced),
+      clear: () => ctrlRef.current?.clear(),
+      getLastMetrics: () => ctrlRef.current?.getLastMetrics() ?? null,
+    }),
+    [reduced],
+  );
 }
 
 export function useMotionValue<T = number>(initial: T): AudazMotionValue<T> {
@@ -582,6 +655,7 @@ function createAudazComponent<Tag extends keyof JSX.IntrinsicElements>(tag: Tag)
       layoutId,
       magnetic,
       spatial,
+      motionBlur,
       onAnimationComplete,
       children,
       ...domProps
@@ -611,16 +685,21 @@ function createAudazComponent<Tag extends keyof JSX.IntrinsicElements>(tag: Tag)
         : parentVariants && parentVariants.inViewActive && parentVariants.whileInView
           ? parentVariants.whileInView
           : parentVariants?.animate;
+    const effectiveMotionBlur = motionBlur !== undefined ? motionBlur : configCtx.motionBlur;
     const effectiveTransition: AudazTransition = useMemo(() => {
       const base = transitionProp ?? configCtx.transition ?? SOFT_SPRING;
+      const withBlur =
+        effectiveMotionBlur !== undefined && base.motionBlur === undefined
+          ? { ...base, motionBlur: effectiveMotionBlur }
+          : base;
       if (parentVariants && (parentVariants.staggerChildren > 0 || parentVariants.delayChildren > 0)) {
         const idx = myStaggerIndexRef.current ?? 0;
         const extraDelay = parentVariants.delayChildren + idx * parentVariants.staggerChildren;
-        const existingDelay = typeof base.delay === "number" ? base.delay : 0;
-        return { ...base, delay: existingDelay + extraDelay };
+        const existingDelay = typeof withBlur.delay === "number" ? withBlur.delay : 0;
+        return { ...withBlur, delay: existingDelay + extraDelay };
       }
-      return base;
-    }, [configCtx.transition, parentVariants, transitionProp]);
+      return withBlur;
+    }, [configCtx.transition, effectiveMotionBlur, parentVariants, transitionProp]);
 
     // Registrar salida en AudazPresence si tiene `exit`
     useEffect(() => {
@@ -702,6 +781,7 @@ function createAudazComponent<Tag extends keyof JSX.IntrinsicElements>(tag: Tag)
         whileInView: reduced ? undefined : whileInView,
         transition: effectiveTransition,
         viewport,
+        motionBlur: effectiveMotionBlur,
       });
 
       return () => {
@@ -723,6 +803,7 @@ function createAudazComponent<Tag extends keyof JSX.IntrinsicElements>(tag: Tag)
         elastic: dragElastic ?? 0.35,
         snapToOrigin: dragSnapToOrigin ?? false,
         spring: effectiveTransition,
+        motionBlur: effectiveMotionBlur,
         onDragStart,
         onDrag,
         onDragEnd,

@@ -12,6 +12,11 @@ import {
   SPRING_PRESETS,
   springToCssLinear,
 } from "./spring";
+import {
+  createBokehMotionBlur,
+  DEFAULT_MOTION_BLUR_OPTIONS,
+  normalizeMotionBlurOptions,
+} from "./motion-blur";
 import type {
   AudazDelayResolver,
   AudazEasingName,
@@ -25,15 +30,22 @@ import type {
 let globalConfig: AudazMotionConfig = {
   reducedMotion: "user",
   transition: { duration: 0.36, ease: AWWWARDS_EASE },
+  motionBlur: { ...DEFAULT_MOTION_BLUR_OPTIONS },
 };
 
 export function setAudazConfig(patch: Partial<AudazMotionConfig> = {}): AudazMotionConfig {
-  globalConfig = { ...globalConfig, ...patch };
-  return { ...globalConfig };
+  globalConfig = {
+    ...globalConfig,
+    ...patch,
+    motionBlur: patch.motionBlur
+      ? { ...globalConfig.motionBlur, ...patch.motionBlur }
+      : globalConfig.motionBlur,
+  };
+  return { ...globalConfig, motionBlur: { ...globalConfig.motionBlur } };
 }
 
 export function getAudazConfig(): AudazMotionConfig {
-  return { ...globalConfig };
+  return { ...globalConfig, motionBlur: { ...globalConfig.motionBlur } };
 }
 
 export const setMotionConfig = setAudazConfig;
@@ -313,9 +325,30 @@ export function animate(
   // Forma DOM (elemento, lista o selector CSS)
   const elements = resolveElements(targetOrFrom);
   const animations: Animation[] = [];
+  const blurControllers: Array<ReturnType<typeof createBokehMotionBlur>> = [];
   const delayResolver = typeof transition.delay === "function" ? transition.delay : null;
   const rawFrames = expandKeyframes(keyframesOrTo as AudazStyleProps | AudazStyleProps[]);
   const finalFrame = rawFrames[rawFrames.length - 1] ?? {};
+
+  const parsePx = (raw: unknown, refSize: number): number => {
+    if (typeof raw === "number") return raw;
+    if (typeof raw !== "string") return 0;
+    const trimmed = raw.trim();
+    if (trimmed.endsWith("%")) return (parseFloat(trimmed) / 100) * refSize;
+    const n = parseFloat(trimmed);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const extractXY = (
+    frame: Record<string, string | number> | undefined,
+    w: number,
+    h: number,
+  ): { x: number; y: number } => {
+    if (!frame || typeof frame.transform !== "string") return { x: 0, y: 0 };
+    const m = frame.transform.match(/translate3d\(\s*([^,]+),\s*([^,]+),/);
+    if (!m) return { x: 0, y: 0 };
+    return { x: parsePx(m[1], w), y: parsePx(m[2], h) };
+  };
 
   elements.forEach((el, index) => {
     const perElTransition: AudazTransition = delayResolver
@@ -342,9 +375,27 @@ export function animate(
       fill: "forwards",
     });
 
+    // Motion Blur direccional impulsado por Bokeh cuando hay desplazamiento espacial apreciable
+    const blurOpts = normalizeMotionBlurOptions(perElTransition.motionBlur, globalConfig.motionBlur);
+    let blurCtrl: ReturnType<typeof createBokehMotionBlur> | null = null;
+    if (blurOpts.enabled && !isInfinite && !isReducedMotion()) {
+      const refW = el.offsetWidth || 320;
+      const refH = el.offsetHeight || 200;
+      const fromXY = extractXY(frames[0], refW, refH);
+      const toXY = extractXY(frames[frames.length - 1], refW, refH);
+      const dx = toXY.x - fromXY.x;
+      const dy = toXY.y - fromXY.y;
+      if (Math.hypot(dx, dy) >= 8) {
+        blurCtrl = createBokehMotionBlur(el, blurOpts);
+        blurCtrl.pulse(dx, dy, timing.duration, false);
+        blurControllers.push(blurCtrl);
+      }
+    }
+
     if (!isInfinite) {
       anim.finished
         .then(() => {
+          blurCtrl?.destroy();
           applyFinalStyles(el, finalFrame);
           try {
             anim.cancel();
@@ -353,7 +404,7 @@ export function animate(
           }
         })
         .catch(() => {
-          /* animación interrumpida */
+          blurCtrl?.destroy();
         });
     }
 
@@ -367,6 +418,7 @@ export function animate(
   });
 
   const stop = () => {
+    for (const b of blurControllers) b.destroy();
     for (const a of animations) {
       try {
         a.cancel();

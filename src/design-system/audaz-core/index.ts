@@ -9,6 +9,7 @@
 
 export * from "./types";
 export * from "./spring";
+export * from "./motion-blur";
 export * from "./animate";
 export * from "./gestures";
 export * from "./choreography";
@@ -28,13 +29,14 @@ export const AUDAZ_CREDITS: AudazCreditsInfo = {
     license: "MIT",
   },
   statement:
-    "Audaz es el motor de animaciones de Nostalgia UI que reemplaza a Framer Motion; basado en la arquitectura, física de resortes y API declarativa de Framer Motion / Motion (Framer B.V., licencia MIT).",
+    "Audaz es el motor de animaciones de Nostalgia UI con Motion Blur direccional impulsado por Bokeh; reemplaza a Framer Motion y se basa en la arquitectura, física de resortes y API declarativa de Framer Motion / Motion (Framer B.V., licencia MIT).",
 };
 
 /**
  * Fábrica unificada de Audaz sobre cualquier elemento DOM (`audaz(el, config)`).
  * Combina gestos (`initial`, `animate`, `variants`, `whileHover`, `whileTap`, `whileFocus`, `whileInView`),
- * arrastre físico (`drag`), atracción magnética (`magnetic`) e inclinación espacial 3D (`spatial`).
+ * Motion Blur direccional impulsado por Bokeh (`motionBlur`), arrastre físico (`drag`),
+ * atracción magnética (`magnetic`) e inclinación espacial 3D (`spatial`).
  */
 export function audaz(
   el: HTMLElement | null,
@@ -59,6 +61,7 @@ export function audaz(
     whileInView,
     transition,
     viewport,
+    motionBlur,
     drag = false,
     dragConstraints = null,
     dragElastic = 0.35,
@@ -82,6 +85,7 @@ export function audaz(
     whileInView,
     transition,
     viewport,
+    motionBlur,
   });
 
   const dragCtrl = drag
@@ -91,6 +95,7 @@ export function audaz(
         elastic: dragElastic,
         snapToOrigin: dragSnapToOrigin,
         spring: transition,
+        motionBlur,
         onDragStart,
         onDrag,
         onDragEnd,

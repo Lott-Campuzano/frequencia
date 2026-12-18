@@ -41,6 +41,35 @@ export interface AudazSpringConfig {
 
 export type AudazDelayResolver = (index: number, total: number) => number;
 
+export interface AudazMotionBlurOptions {
+  /** Activa o desactiva el Motion Blur direccional impulsado por Bokeh (`movimiento`). */
+  enabled?: boolean;
+  /** Factor de expresividad [0..1.5] (por defecto 0.65). */
+  intensity?: number;
+  /** Ángulo de obturador cinematográfico en grados [0..360] (por defecto 180°). */
+  shutterAngle?: number;
+  /** Apertura equivalente f-stop delegada a Bokeh [1.2..16] (por defecto 2.8). */
+  aperture?: number;
+  /** Radio máximo en píxeles [0..24], acotado por Bokeh en modo bajo consumo (por defecto 10). */
+  maxBlurPx?: number;
+  /** Umbral de velocidad mínima (px/s) por debajo del cual el elemento se mantiene 100% nítido. */
+  thresholdPxPerSec?: number;
+  /** Activa el tope de bajo consumo del motor Bokeh (`lowPowerRadiusCap`). */
+  lowPower?: boolean;
+  /** Estrategia de renderizado: SVG anisotrópico (`feGaussianBlur`), CSS `filter: blur()` o automático. */
+  renderMode?: "auto" | "svg" | "css";
+}
+
+export interface AudazMotionBlurMetrics {
+  blurX: number;
+  blurY: number;
+  magnitude: number;
+  angleDeg: number;
+  speed: number;
+  active: boolean;
+  bokehCapPx: number;
+}
+
 export interface AudazTransition extends AudazSpringConfig {
   type?: "spring" | "tween" | "inertia";
   spring?: AudazSpringPresetName;
@@ -51,6 +80,8 @@ export interface AudazTransition extends AudazSpringConfig {
   repeatType?: "loop" | "reverse" | "mirror";
   staggerChildren?: number;
   delayChildren?: number;
+  /** Motion Blur direccional impulsado por Bokeh durante la transición. */
+  motionBlur?: boolean | AudazMotionBlurOptions;
   onUpdate?: (latest: number) => void;
   onComplete?: () => void;
 }
@@ -120,6 +151,7 @@ export interface AudazDragOptions {
   elastic?: number;
   snapToOrigin?: boolean;
   spring?: AudazSpringConfig;
+  motionBlur?: boolean | AudazMotionBlurOptions;
   onDragStart?: (event: Event, info: AudazDragInfo) => void;
   onDrag?: (event: Event, info: AudazDragInfo) => void;
   onDragEnd?: (event: Event, info: AudazDragInfo) => void;
@@ -128,6 +160,7 @@ export interface AudazDragOptions {
 export interface AudazMotionConfig {
   reducedMotion: AudazReducedMotionPolicy;
   transition: AudazTransition;
+  motionBlur: AudazMotionBlurOptions;
 }
 
 export interface AudazMotionValue<T = number> {
@@ -167,6 +200,7 @@ export interface AudazGestureConfig {
   whileInView?: AudazTarget;
   transition?: AudazTransition;
   viewport?: AudazViewportOptions;
+  motionBlur?: boolean | AudazMotionBlurOptions;
 }
 
 export interface AudazFactoryConfig extends AudazGestureConfig {

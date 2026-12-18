@@ -447,6 +447,10 @@ body {
   }
 }
 
+[data-audaz-motion-blur="active"] {
+  will-change: transform, filter;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -455,6 +459,9 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+  [data-audaz-motion-blur] {
+    filter: none !important;
   }
 }
 

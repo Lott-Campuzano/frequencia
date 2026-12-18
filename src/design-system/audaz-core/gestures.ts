@@ -7,7 +7,8 @@
  * Basado en la arquitectura y API de Framer Motion / Motion (Framer B.V., licencia MIT).
  */
 
-import { animate, isReducedMotion, normalizeStyleProps } from "./animate";
+import { animate, getAudazConfig, isReducedMotion, normalizeStyleProps } from "./animate";
+import { createBokehMotionBlur, normalizeMotionBlurOptions } from "./motion-blur";
 import { createSpringRunner, motionValue, SOFT_SPRING, TACTILE_SPRING } from "./spring";
 import type {
   AudazAnimationControls,
@@ -223,6 +224,7 @@ export function attachGestures(
     whileInView = null,
     transition = TACTILE_SPRING,
     viewport = { once: true, amount: "some" },
+    motionBlur,
   }: AudazGestureConfig = {},
 ): AudazGestureController {
   const noopPlayback: AudazPlaybackControls = {
@@ -239,6 +241,9 @@ export function attachGestures(
       destroy: () => {},
     };
   }
+
+  const baseTransition: AudazTransition =
+    motionBlur !== undefined ? { ...transition, motionBlur } : transition;
 
   let currentAnim: AudazPlaybackControls | null = null;
   let hovered = false;
@@ -257,7 +262,7 @@ export function attachGestures(
     if (!resolved) return noopPlayback;
     const { styles, transition: mergedTransition } = splitVariantTransition(
       resolved,
-      overrideTransition ?? transition,
+      overrideTransition ?? baseTransition,
     );
     if (!styles || Object.keys(styles).length === 0) return noopPlayback;
     currentAnim?.stop();
@@ -401,6 +406,7 @@ export function enableDrag(
     elastic = 0.35,
     snapToOrigin = false,
     spring = TACTILE_SPRING,
+    motionBlur,
     onDragStart,
     onDrag,
     onDragEnd,
@@ -409,13 +415,24 @@ export function enableDrag(
   x: AudazMotionValue<number>;
   y: AudazMotionValue<number>;
   reset(immediate?: boolean): void;
+  getMotionBlurMetrics(): ReturnType<ReturnType<typeof createBokehMotionBlur>["getLastMetrics"]>;
   destroy(): void;
 } {
   const x = motionValue(0);
   const y = motionValue(0);
+  const blurCtrl = createBokehMotionBlur(
+    el,
+    normalizeMotionBlurOptions(motionBlur, getAudazConfig().motionBlur),
+  );
 
   if (!el) {
-    return { x, y, reset: () => {}, destroy: () => {} };
+    return {
+      x,
+      y,
+      reset: () => {},
+      getMotionBlurMetrics: () => blurCtrl.getLastMetrics(),
+      destroy: () => blurCtrl.destroy(),
+    };
   }
 
   const allowX = axis === true || axis === "x";
@@ -423,6 +440,13 @@ export function enableDrag(
 
   const applyTransform = () => {
     el.style.transform = `translate3d(${x.get().toFixed(2)}px, ${y.get().toFixed(2)}px, 0)`;
+  };
+
+  let dragging = false;
+
+  const syncRunnerBlur = () => {
+    if (dragging) return;
+    blurCtrl.setVelocity(runnerX.getVelocity(), runnerY.getVelocity(), isReducedMotion());
   };
 
   const runnerX = createSpringRunner({
@@ -433,6 +457,10 @@ export function enableDrag(
     onUpdate: (v) => {
       x.set(v);
       applyTransform();
+      syncRunnerBlur();
+    },
+    onComplete: () => {
+      if (Math.abs(runnerY.getVelocity()) < 1) blurCtrl.clear();
     },
   });
 
@@ -444,15 +472,21 @@ export function enableDrag(
     onUpdate: (v) => {
       y.set(v);
       applyTransform();
+      syncRunnerBlur();
+    },
+    onComplete: () => {
+      if (Math.abs(runnerX.getVelocity()) < 1) blurCtrl.clear();
     },
   });
 
-  let dragging = false;
   let pointerId: number | null = null;
   let startClientX = 0;
   let startClientY = 0;
   let originX = 0;
   let originY = 0;
+  let lastMoveX = 0;
+  let lastMoveY = 0;
+  let lastMoveTs = 0;
 
   if (el.style) {
     el.style.touchAction = allowX && !allowY ? "pan-y" : allowY && !allowX ? "pan-x" : "none";
@@ -466,10 +500,14 @@ export function enableDrag(
     pointerId = e.pointerId;
     runnerX.stop();
     runnerY.stop();
+    blurCtrl.clear();
     startClientX = e.clientX;
     startClientY = e.clientY;
     originX = x.get();
     originY = y.get();
+    lastMoveX = originX;
+    lastMoveY = originY;
+    lastMoveTs = typeof performance !== "undefined" ? performance.now() : Date.now();
     el.setPointerCapture?.(e.pointerId);
     el.dataset.dragging = "true";
     if (el.style) el.style.cursor = "grabbing";
@@ -483,9 +521,22 @@ export function enableDrag(
     const nextX = constraints ? clampWithElastic(rawX, constraints.left, constraints.right, elastic) : rawX;
     const nextY = constraints ? clampWithElastic(rawY, constraints.top, constraints.bottom, elastic) : rawY;
 
+    const nowTs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const dtSec = Math.max((nowTs - lastMoveTs) / 1000, 0.008);
+    const vx = (nextX - lastMoveX) / dtSec;
+    const vy = (nextY - lastMoveY) / dtSec;
+    lastMoveX = nextX;
+    lastMoveY = nextY;
+    lastMoveTs = nowTs;
+
     runnerX.jump(nextX);
     runnerY.jump(nextY);
-    onDrag?.(e, { point: { x: e.clientX, y: e.clientY }, offset: { x: nextX, y: nextY } });
+    blurCtrl.setVelocity(vx, vy, isReducedMotion());
+    onDrag?.(e, {
+      point: { x: e.clientX, y: e.clientY },
+      offset: { x: nextX, y: nextY },
+      velocity: { x: vx, y: vy },
+    });
   };
 
   const finishDrag = (e: PointerEvent) => {
@@ -514,8 +565,10 @@ export function enableDrag(
         ? clampStrict(y.get(), constraints.top, constraints.bottom)
         : y.get();
 
+    const willMove = targetX !== x.get() || targetY !== y.get();
     if (targetX !== x.get()) runnerX.set(targetX, immediate);
     if (targetY !== y.get()) runnerY.set(targetY, immediate);
+    if (!willMove || immediate) blurCtrl.clear();
 
     onDragEnd?.(e, {
       offset: { x: x.get(), y: y.get() },
@@ -534,10 +587,13 @@ export function enableDrag(
     reset(immediate = isReducedMotion()) {
       runnerX.set(0, immediate);
       runnerY.set(0, immediate);
+      if (immediate) blurCtrl.clear();
     },
+    getMotionBlurMetrics: () => blurCtrl.getLastMetrics(),
     destroy() {
       runnerX.stop();
       runnerY.stop();
+      blurCtrl.destroy();
       el.removeEventListener("pointerdown", onPointerDown);
       el.removeEventListener("pointermove", onPointerMove);
       el.removeEventListener("pointerup", finishDrag);

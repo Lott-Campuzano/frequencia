@@ -7,6 +7,7 @@
  * El panel `CustomizerDrawer` implementa `role="dialog"` con cierre accesible por `Escape`.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { setAudazConfig } from "./audaz";
 import { AmbientRadioStage, AwwwardsCursor } from "./awwwards-motion";
 import { CustomizerDrawer } from "@/features/customization/CustomizerDrawer";
 import {
@@ -171,6 +172,15 @@ function applyCustomizationToDom(config: UiCustomization): {
   root.dataset.bokehMode = bokehSpec.id;
   root.dataset.bokehLowPower = config.bokehLowPower || reducedMotion ? "true" : "false";
   root.style.setProperty("--bokeh-radius", `${bokehRadiusEff}px`);
+
+  // Sincronización Audaz × Bokeh: Motion Blur direccional respeta bajo consumo y reduced-motion
+  setAudazConfig({
+    motionBlur: {
+      enabled: !reducedMotion,
+      lowPower: config.bokehLowPower,
+      maxBlurPx: Math.min(12, Math.max(6, Math.round(config.bokehRadius * 0.65))),
+    },
+  });
 
   // Selector Serifa: `data-font-preset` independiente de `data-theme`
   const kit = config.serifaKitId ? SERIFA_KITS.find((k) => k.id === config.serifaKitId) ?? null : null;
