@@ -247,6 +247,31 @@ export function ThemeCustomizerProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!config.bokehEnabled || (config.bokehMode !== "selectivo" && config.bokehMode !== "radial")) return;
+    let rafId = 0;
+    let pending: { x: number; y: number } | null = null;
+    const onMove = (e: PointerEvent) => {
+      pending = { x: e.clientX, y: e.clientY };
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          if (!pending) return;
+          const fx = `${((pending.x / Math.max(1, window.innerWidth)) * 100).toFixed(1)}%`;
+          const fy = `${((pending.y / Math.max(1, window.innerHeight)) * 100).toFixed(1)}%`;
+          document.documentElement.style.setProperty("--bokeh-focal-x", fx);
+          document.documentElement.style.setProperty("--bokeh-focal-y", fy);
+        });
+      }
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [config.bokehEnabled, config.bokehMode]);
+
   const persist = useCallback((next: UiCustomization) => {
     setConfig(next);
     const { resolved } = applyCustomizationToDom(next);

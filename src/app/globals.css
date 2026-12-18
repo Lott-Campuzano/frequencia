@@ -469,9 +469,11 @@ body {
 /* ---------------- MODO OSCURO REFINADO (v3.1.1) ----------------
    Por que: en oscuro los paneles se perdian contra el fondo y el texto era blanco puro.
    Ahora hay borde y brillo interior sutiles, y el vidrio se tiñe un poco para dar profundidad. */
-[data-mode="dark"] .fq-surface,
-[data-mode="dark"] .panel {
-  border-color: rgb(255 255 255 / 0.09);
+@layer components {
+  [data-mode="dark"] .fq-surface,
+  [data-mode="dark"] .panel {
+    border-color: rgb(255 255 255 / 0.09);
+  }
 }
 [data-mode="dark"] {
   --fq-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset;

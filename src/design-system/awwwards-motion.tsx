@@ -78,7 +78,7 @@ export function useLiquidGlass(
         specular: 0.52,
         specularWidth: 2,
         mode: "backdrop",
-        fallback: true,
+        fallback: "blur(14px) saturate(1.45)",
         ...optsRef.current,
       });
     } catch {
