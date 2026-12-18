@@ -30,7 +30,7 @@ Los personajes, los locutores y la historia del sitio son **ficticios**: 4 amigo
 
 Para que la comunidad pueda reciclar la ingeniería de **La Freqüencia** en otros proyectos web, dos pilares clave viven en repositorios independientes y conectados con este proyecto:
 
-- **Nostalgia UI (Sistema de Diseño — Tailwind CSS + Framer Motion + Liquid Glass):** [`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui) — 20 presets históricos de OS/TUI + 6 estilos de radio (con **Nothing** reemplazando Apple Music), validación algorítmica WCAG 2.1 AA (`>= 4.5:1`), motor refractivo `liquid-glass.js`, coreografía Awwwards en 3 capas y **19 Agent Skills** listas en `.agent/skills/`.
+- **Nostalgia UI (Sistema de Diseño — Tailwind CSS + Motor Audaz + Fractal + Bokeh + Pigmento + Serifa):** [`Lott-Campuzano/nostalgia-ui`](https://github.com/Lott-Campuzano/nostalgia-ui) — 30 presets canónicos, validación algorítmica dual WCAG 2.1 AA (`>= 4.5:1`) + APCA (`|Lc| >= 60`), motor de animaciones propio **Audaz** *(reemplazo completo de Framer Motion, basado en [Framer Motion / Motion](https://github.com/motiondivision/motion) de Framer B.V. bajo licencia MIT)*, motor refractivo Fractal (24 cristales), Bokeh (7 modos), coreografía Awwwards en 3 capas y **19 Agent Skills** listas en `.agent/skills/`.
 - **Programa de Pruebas, Seguridad ISO y Anti-Malware:** [`Lott-Campuzano/frequencia-security-qa`](https://github.com/Lott-Campuzano/frequencia-security-qa) — 13 dominios ISO/IEC 25010 & 27001, escáner Magic Bytes / Anti-SSRF / Supply Chain (`fq-malware-scan`), benchmark multimedia `<800 ms`, plantillas CodeRabbit y compuerta CI en rama `test`.
 
 ---

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion } from "@/design-system/audaz";
 import { TACTILE_SPRING, TactileSurface } from "@/design-system/primitives";
 import { CoverArt } from "./cover-art";
 import { useRadio } from "./player-provider";

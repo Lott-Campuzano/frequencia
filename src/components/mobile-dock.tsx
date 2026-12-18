@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "@/design-system/audaz";
 import { TACTILE_SPRING } from "@/design-system/primitives";
 import { PauseIcon, PlayIcon, SkipIcon } from "./icons";
 import { useRadio } from "./player-provider";

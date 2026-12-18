@@ -11,7 +11,7 @@
  * - Controles de Bokeh (7 modos ópticos + modo bajo consumo)
  */
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "@/design-system/audaz";
 import { SOFT_SPRING, TactileButton, TactileSlider, TactileSwitch } from "@/design-system/primitives";
 import {
   adaptAccentForTheme,

@@ -25,7 +25,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "./audaz";
 import { createGlass, type LiquidGlassController, type LiquidGlassOptions } from "./liquid-glass.js";
 
 /** Curva de entrada espacial no lineal (cubic-bezier editorial). */

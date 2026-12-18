@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "@/design-system/audaz";
 import {
   SOFT_SPRING,
   TACTILE_SPRING,

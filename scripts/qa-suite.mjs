@@ -260,18 +260,20 @@ await runDomain(9, "ISO 25010 · Accessibility / WCAG", "Accesibilidad (a11y) y 
 });
 
 // 10. Usabilidad
-await runDomain(10, "ISO 25010 · Usability", "Usabilidad, Nostalgia UI y retroalimentación táctil", () => {
+await runDomain(10, "ISO 25010 · Usability", "Usabilidad, Nostalgia UI, motor Audaz y retroalimentación táctil", () => {
   const primitives = read("src/design-system/primitives.tsx");
-  assert.ok(primitives.includes("TACTILE_SPRING"), "Faltan físicas táctiles de Framer Motion");
+  assert.ok(primitives.includes("TACTILE_SPRING"), "Faltan físicas táctiles de Audaz");
   assert.ok(primitives.includes("LocutorSealBadge"), "Falta distintivo visual propio de locutores");
   assert.ok(primitives.includes("TuiPanel"), "Falta componente TuiPanel de Nostalgia UI");
+  const audazSrc = read("src/design-system/audaz.tsx");
+  assert.ok(audazSrc.includes("AUDAZ_CREDITS") && audazSrc.includes("Framer Motion"), "Audaz debe declarar créditos a Framer Motion");
   const customizer = read("src/design-system/customizer.tsx");
   const drawer = read("src/features/customization/CustomizerDrawer.tsx");
   assert.ok(drawer.includes("Escape") && customizer.includes("Escape"), "El cajón de personalización debe cerrarse con Escape");
   assert.ok(drawer.includes('role="dialog"') && customizer.includes('role="dialog"'), "El cajón debe declarar role=dialog");
   assert.ok(drawer.includes("Nostalgia UI") && customizer.includes("Nostalgia UI"), "Falta identidad Nostalgia UI en selector");
   assert.ok(customizer.includes("--ui-opacity") && customizer.includes("--ui-radius-media"), "Faltan controles globales --ui-opacity y --ui-radius-media");
-  return "Controles táctiles Motion, CustomizerDrawer (30 presets/Serifa/Fractal/Bokeh) y controles globales verificados";
+  return "Controles táctiles Audaz, CustomizerDrawer (30 presets/Serifa/Fractal/Bokeh) y controles globales verificados";
 });
 
 // 11. Arquitectura

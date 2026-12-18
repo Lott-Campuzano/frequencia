@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "@/design-system/audaz";
 import { LocutorSealBadge, TACTILE_SPRING, TactileSurface } from "@/design-system/primitives";
 import type { LocutorSummary } from "@/lib/types";
 import { useRadio } from "./player-provider";
