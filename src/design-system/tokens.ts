@@ -686,7 +686,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 1,
     id: "editorial-clasico",
-    label: "Editorial Clásico (Portales)",
+    label: "Portales",
     alias: "Portales",
     category: "editorial",
     inspiration: "La Freqüencia · Base editorial",
@@ -719,7 +719,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 2,
     id: "nintendo-wii",
-    label: "Nintendo Wii (Metepec)",
+    label: "Metepec",
     alias: "Metepec",
     category: "console",
     replacedLegacy: "Material You Expressive",
@@ -753,7 +753,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 3,
     id: "nintendo-gamecube",
-    label: "Nintendo GameCube (Ixtapan)",
+    label: "Ixtapan",
     alias: "Ixtapan",
     category: "console",
     replacedLegacy: "Liquid Glass",
@@ -788,7 +788,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 4,
     id: "xbox-original",
-    label: "Xbox Original (1ra Gen) (Toluca)",
+    label: "Toluca",
     alias: "Toluca",
     category: "console",
     replacedLegacy: "Nothing",
@@ -823,7 +823,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 5,
     id: "spotify",
-    label: "Spotify Style (Pedregal)",
+    label: "Pedregal",
     alias: "Pedregal",
     category: "streaming",
     inspiration: "Spotify · Catálogo de alto contraste",
@@ -856,7 +856,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 6,
     id: "soundcloud",
-    label: "SoundCloud Style (Matorrales)",
+    label: "Matorrales",
     alias: "Matorrales",
     category: "streaming",
     inspiration: "SoundCloud · Estudio independiente",
@@ -889,7 +889,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 7,
     id: "ios-27",
-    label: "iOS 27 (Tenancingo)",
+    label: "Tenancingo",
     alias: "Tenancingo",
     category: "modern-os",
     inspiration: "Vidrio espacial contemporáneo",
@@ -923,7 +923,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 8,
     id: "android-16",
-    label: "Android 16 (Bosques)",
+    label: "Bosques",
     alias: "Bosques",
     category: "modern-os",
     inspiration: "Material Expressive dinámico",
@@ -956,7 +956,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 9,
     id: "nothing-os",
-    label: "Nothing OS (Lerma)",
+    label: "Lerma",
     alias: "Lerma",
     category: "modern-os",
     inspiration: "Dot-matrix industrial",
@@ -990,7 +990,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 10,
     id: "ios-7",
-    label: "iOS 7 (Villa)",
+    label: "Villa",
     alias: "Villa",
     category: "mobile-classic",
     inspiration: "Flat translucency 2013",
@@ -1023,7 +1023,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 11,
     id: "macos-x-aqua",
-    label: "Mac OS X Aqua (Manantiales)",
+    label: "Manantiales",
     alias: "Manantiales",
     category: "retro-os",
     inspiration: "Pinstripe y cápsulas de cristal Aqua",
@@ -1057,7 +1057,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 12,
     id: "coloros-14",
-    label: "ColorOS 14 (Guerrero)",
+    label: "Guerrero",
     alias: "Guerrero",
     category: "modern-os",
     inspiration: "Aquamorphic fluido",
@@ -1090,7 +1090,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 13,
     id: "emui-8",
-    label: "EMUI 8 (Malinalco)",
+    label: "Malinalco",
     alias: "Malinalco",
     category: "mobile-classic",
     inspiration: "Ingeniería clara cerúlea",
@@ -1123,7 +1123,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 14,
     id: "windows-xp",
-    label: "Windows XP Luna (Teneria)",
+    label: "Teneria",
     alias: "Teneria",
     category: "retro-os",
     inspiration: "Escritorio Luna 2001",
@@ -1157,7 +1157,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 15,
     id: "catppuccin-gnome",
-    label: "GNOME / Catppuccin (Zitacuaro)",
+    label: "Zitacuaro",
     alias: "Zitacuaro",
     category: "modern-os",
     inspiration: "Catppuccin Latte & Mocha",
@@ -1190,7 +1190,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 16,
     id: "opencode-tui",
-    label: "OpenCode TUI (Cienega)",
+    label: "Cienega",
     alias: "Cienega",
     category: "tui",
     inspiration: "Terminal TUI moderna",
@@ -1225,7 +1225,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 17,
     id: "mac-system-1",
-    label: "Macintosh System 1 (Trinidad)",
+    label: "Trinidad",
     alias: "Trinidad",
     category: "retro-os",
     inspiration: "Macintosh 1984 · 1-bit",
@@ -1259,7 +1259,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 18,
     id: "windows-95",
-    label: "Windows 95 (Ixtapita)",
+    label: "Ixtapita",
     alias: "Ixtapita",
     category: "retro-os",
     inspiration: "Escritorio Win95 clásico",
@@ -1293,7 +1293,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 19,
     id: "beos",
-    label: "BeOS (Acapulco)",
+    label: "Acapulco",
     alias: "Acapulco",
     category: "retro-os",
     inspiration: "BeOS R5 · Acero industrial y pestaña amarilla",
@@ -1327,7 +1327,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 20,
     id: "windows-aero",
-    label: "Windows Vista / 7 (Tonatico)",
+    label: "Tonatico",
     alias: "Tonatico",
     category: "retro-os",
     inspiration: "Windows Aero Glass",
@@ -1361,7 +1361,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 21,
     id: "iphone-os-1",
-    label: "iPhone OS 1 (Coatepec)",
+    label: "Coatepec",
     alias: "Coatepec",
     category: "mobile-classic",
     inspiration: "Listas agrupadas 2007",
@@ -1394,7 +1394,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 22,
     id: "webos",
-    label: "webOS Palm (Madero)",
+    label: "Madero",
     alias: "Madero",
     category: "mobile-classic",
     inspiration: "Palm Pre webOS · Tarjetas flotantes",
@@ -1427,7 +1427,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 23,
     id: "windows-phone-metro",
-    label: "Windows Phone Frutiger Metro (Cerrito)",
+    label: "Cerrito",
     alias: "Cerrito",
     category: "mobile-classic",
     inspiration: "Live Tiles Metro · Tipografía monumental",
@@ -1461,7 +1461,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 24,
     id: "android-lollipop",
-    label: "Android 5.0 Lollipop (Quiroga)",
+    label: "Quiroga",
     alias: "Quiroga",
     category: "mobile-classic",
     inspiration: "Material Design 1.0",
@@ -1494,7 +1494,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 25,
     id: "arch-kde",
-    label: "Arch + KDE Plasma (Janitzio)",
+    label: "Janitzio",
     alias: "Janitzio",
     category: "modern-os",
     inspiration: "KDE Breeze + Arch #1793D1",
@@ -1527,7 +1527,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 26,
     id: "teletext-crt",
-    label: "Teletext / CRT (Reforma)",
+    label: "Reforma",
     alias: "Reforma",
     category: "tui",
     inspiration: "Monitor broadcast de fósforo",
@@ -1563,7 +1563,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 27,
     id: "deezer",
-    label: "Deezer Style (Tampico)",
+    label: "Tampico",
     alias: "Tampico",
     category: "streaming",
     inspiration: "Deezer · Púrpura eléctrico",
@@ -1596,7 +1596,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 28,
     id: "fl-studio",
-    label: "FL Studio (Altamira)",
+    label: "Altamira",
     alias: "Altamira",
     category: "studio",
     inspiration: "DAW FL Studio · Consola grafito",
@@ -1630,7 +1630,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 29,
     id: "framer",
-    label: "Framer (Chiapas)",
+    label: "Chiapas",
     alias: "Chiapas",
     category: "studio",
     inspiration: "Framer · Retícula interactiva",
@@ -1663,7 +1663,7 @@ export const ALL_THEME_PRESETS: ThemePresetMeta[] = [
   {
     order: 30,
     id: "apple-music",
-    label: "Apple Music style (Veracruz)",
+    label: "Veracruz",
     alias: "Veracruz",
     category: "streaming",
     inspiration: "Apple Music · Portadas protagonistas y acento carmesí",
