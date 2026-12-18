@@ -8,7 +8,7 @@
 **Radio musical automatizada 100% en línea, hecha por Lott Campuzano.**  
 Los personajes, los locutores y la historia del sitio son **ficticios**: 4 amigos conectados por videollamada o audiollamada desde sus casas hablando de música independiente y temas que les apasionan (sin cabina física).
 
-[![versión](https://img.shields.io/badge/versi%C3%B3n-3.1.0-e85d04?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v3.1.0)
+[![versión](https://img.shields.io/badge/versi%C3%B3n-3.1.1-e85d04?style=flat-square)](https://github.com/Lott-Campuzano/frequencia/releases/tag/v3.1.1)
 [![Next.js](https://img.shields.io/badge/Next.js-15-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![Nostalgia UI](https://img.shields.io/badge/Nostalgia%20UI-20%20Presets-0ea5e9?style=flat-square)](https://github.com/Lott-Campuzano/nostalgia-ui)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-1f6e3f?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
