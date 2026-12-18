@@ -135,7 +135,7 @@ export function CustomizerDrawer({
               <div className="min-w-0">
                 <h2 className="font-display text-xl font-bold text-paper">Nostalgia UI</h2>
                 <p className="truncate text-xs text-muted">
-                  <code className="font-mono text-signal">data-theme=&quot;{activePreset.id}&quot;</code> ·{" "}
+                  <strong className="font-semibold text-signal">{activePreset.label}</strong> ·{" "}
                   {resolvedTheme === "dark" ? "Oscuro" : "Claro"} · AA {safety.wcagRatio}:1 · APCA Lc{" "}
                   {safety.apcaAbs}
                 </p>
