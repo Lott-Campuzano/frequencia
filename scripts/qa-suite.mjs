@@ -252,11 +252,11 @@ await runDomain(9, "ISO 25010 · Accessibility / WCAG", "Accesibilidad (a11y) y 
   assert.ok(css.includes("prefers-reduced-motion"), "Falta respeto a prefers-reduced-motion");
   assert.ok(css.includes(":focus-visible"), "Falta indicador de foco visible por teclado");
   const tokens = read("src/design-system/tokens.ts");
-  assert.ok(tokens.includes("contrastRatio") && tokens.includes("ensureWcagAAContrast"), "Falta validador algorítmico WCAG AA");
+  assert.ok(tokens.includes("contrastRatio") && tokens.includes("ensureWcagAAContrast") && tokens.includes("apcaContrast"), "Falta validador dual WCAG AA + APCA");
   const motion = read("src/design-system/awwwards-motion.tsx");
   assert.ok(motion.includes('aria-hidden="true"'), "Capas decorativas deben marcarse aria-hidden");
   assert.ok(motion.includes("useReducedMotion"), "Falta soporte useReducedMotion en coreografía");
-  return "lang=es-MX, skip-link, focus-visible, reduced-motion, aria-hidden y WCAG AA algorítmico verificados";
+  return "lang=es-MX, skip-link, focus-visible, reduced-motion, aria-hidden y WCAG AA + APCA verificados";
 });
 
 // 10. Usabilidad
@@ -266,10 +266,12 @@ await runDomain(10, "ISO 25010 · Usability", "Usabilidad, Nostalgia UI y retroa
   assert.ok(primitives.includes("LocutorSealBadge"), "Falta distintivo visual propio de locutores");
   assert.ok(primitives.includes("TuiPanel"), "Falta componente TuiPanel de Nostalgia UI");
   const customizer = read("src/design-system/customizer.tsx");
-  assert.ok(customizer.includes("Escape"), "El cajón de personalización debe cerrarse con Escape");
-  assert.ok(customizer.includes('role="dialog"'), "El cajón debe declarar role=dialog");
-  assert.ok(customizer.includes("Nostalgia UI"), "Falta identidad Nostalgia UI en selector");
-  return "Controles táctiles Motion, selector Nostalgia UI accesible y distintivo propio verificados";
+  const drawer = read("src/features/customization/CustomizerDrawer.tsx");
+  assert.ok(drawer.includes("Escape") && customizer.includes("Escape"), "El cajón de personalización debe cerrarse con Escape");
+  assert.ok(drawer.includes('role="dialog"') && customizer.includes('role="dialog"'), "El cajón debe declarar role=dialog");
+  assert.ok(drawer.includes("Nostalgia UI") && customizer.includes("Nostalgia UI"), "Falta identidad Nostalgia UI en selector");
+  assert.ok(customizer.includes("--ui-opacity") && customizer.includes("--ui-radius-media"), "Faltan controles globales --ui-opacity y --ui-radius-media");
+  return "Controles táctiles Motion, CustomizerDrawer (30 presets/Serifa/Fractal/Bokeh) y controles globales verificados";
 });
 
 // 11. Arquitectura

@@ -62,8 +62,12 @@ export function LocutorList({ fallbackLocutores }: { fallbackLocutores: LocutorS
                     src={locutorPortrait(loc)}
                     alt={`Retrato de ${displayName}`}
                     loading="lazy"
-                    className="h-12 w-12 rounded-xl border object-cover object-top"
-                    style={{ borderColor: isCurrent ? loc.badge_color : "var(--line)" }}
+                    data-ui-media="true"
+                    className="fq-media h-12 w-12 border object-cover object-top"
+                    style={{
+                      borderColor: isCurrent ? loc.badge_color : "var(--line)",
+                      borderRadius: "var(--ui-radius-media, 10px)",
+                    }}
                   />
                   <span
                     className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-surface"

@@ -23,7 +23,7 @@ export function SiteHeader() {
   const { setDrawerOpen, activePreset } = useThemeCustomizer();
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-ink/85 backdrop-blur-md">
+    <header className="fq-navbar sticky top-0 z-50 border-b border-line">
       <div className="shell flex h-14 items-center justify-between gap-3">
         <Link
           href="/"
@@ -49,9 +49,10 @@ export function SiteHeader() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`relative rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
+                className={`relative px-2.5 py-1.5 text-sm transition-colors ${
                   active ? "font-semibold text-signal" : "text-muted hover:text-paper"
                 }`}
+                style={{ borderRadius: "var(--ui-radius-btn, 8px)" }}
                 aria-current={active ? "page" : undefined}
               >
                 {link.label}
@@ -74,7 +75,7 @@ export function SiteHeader() {
             magnetic
             onClick={() => setDrawerOpen(true)}
             aria-label={`Abrir selector Nostalgia UI (tema actual: ${activePreset.label})`}
-            title="Selector de temas Nostalgia UI (20 presets + estilos de radio)"
+            title="Selector de temas Nostalgia UI (30 presets, Fractal, Bokeh, Pigmento y Serifa)"
           >
             <svg className="h-3.5 w-3.5 text-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <circle cx="12" cy="12" r="3" />

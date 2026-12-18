@@ -74,15 +74,15 @@ export function IpodPlayer() {
     dataMode,
   } = useRadio();
 
-  const { activePreset } = useThemeCustomizer();
+  const { activePreset, config } = useThemeCustomizer();
   const [imgError, setImgError] = useState(false);
   const chassisRef = useRef<HTMLElement | null>(null);
 
-  useLiquidGlass(chassisRef, Boolean(activePreset.refractiveGlass), {
+  useLiquidGlass(chassisRef, Boolean((activePreset.refractiveGlass || config.fractalEnabled) && !activePreset.flatHardware), {
     refraction: 20,
     bezel: 0.25,
     curvature: 4,
-    chroma: 0.12,
+    chroma: Math.max(0.08, config.fractalChroma / 100),
     specular: 0.48,
     mode: "backdrop",
   });
@@ -327,11 +327,15 @@ export function IpodPlayer() {
 
         <div className="md:col-span-5">
           <SpatialArtworkStage
-            refractive={Boolean(activePreset.refractiveGlass)}
+            refractive={Boolean(activePreset.refractiveGlass || config.fractalEnabled)}
             disabled={Boolean(activePreset.flatHardware)}
-            className="mx-auto flex w-full max-w-[272px] flex-col overflow-hidden rounded-2xl border border-line bg-surface-2"
+            className="fq-media mx-auto flex w-full max-w-[272px] flex-col overflow-hidden border border-line bg-surface-2"
           >
-            <div className="aspect-square w-full overflow-hidden bg-surface-2">
+            <div
+              data-ui-media="true"
+              className="aspect-square w-full overflow-hidden bg-surface-2"
+              style={{ borderRadius: "var(--ui-radius-media, 12px)" }}
+            >
               {isVoice ? (
                 <img
                   src={imgError ? `/locutores/${locutor?.id || "xander"}-square.jpg` : locutorPhoto}
