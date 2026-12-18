@@ -1,4 +1,8 @@
-import type { Config } from "tailwindcss";
+/**
+ * Configuración del motor de utilidades Nostalgia Tailwind Engine para La Freqüencia.
+ * Basado en Tailwind CSS (Tailwind Labs Inc., licencia MIT — https://github.com/tailwindlabs/tailwindcss).
+ */
+import type { NostalgiaTailwindConfig as Config } from "./src/design-system/tailwind-engine/types";
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],

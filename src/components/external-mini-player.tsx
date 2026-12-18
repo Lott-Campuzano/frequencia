@@ -77,6 +77,7 @@ export function ExternalMiniPlayerTrigger() {
       win.document.title = "La Freqüencia · Mini reproductor";
       win.document.documentElement.dataset.theme = config.preset;
       win.document.documentElement.dataset.preset = config.preset;
+      win.document.documentElement.dataset.fontPreset = config.serifaKitId ?? config.fontPreset;
       win.document.documentElement.dataset.mode = resolvedTheme;
       win.document.documentElement.style.cssText = document.documentElement.style.cssText;
       win.addEventListener("pagehide", () => setPipWin(null), { once: true });
@@ -84,13 +85,14 @@ export function ExternalMiniPlayerTrigger() {
     } catch {
       setPipWin(null);
     }
-  }, [config.preset, pipWin, resolvedTheme]);
+  }, [config.fontPreset, config.preset, config.serifaKitId, pipWin, resolvedTheme]);
 
   // Sincroniza cambios de tema/personalización en tiempo real dentro de la ventana PiP
   useEffect(() => {
     if (!pipWin || pipWin.closed) return;
     pipWin.document.documentElement.dataset.theme = config.preset;
     pipWin.document.documentElement.dataset.preset = config.preset;
+    pipWin.document.documentElement.dataset.fontPreset = config.serifaKitId ?? config.fontPreset;
     pipWin.document.documentElement.dataset.mode = resolvedTheme;
     pipWin.document.documentElement.style.cssText = document.documentElement.style.cssText;
   }, [config, pipWin, resolvedTheme]);

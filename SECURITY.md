@@ -63,7 +63,7 @@ pnpm test:all                  # 10 pruebas unitarias + 13 dominios ISO 25010 & 
 pnpm audit --audit-level=high  # Auditoría CVE de dependencias
 ```
 
-El programa completo y reutilizable de auditoría también está disponible en [`Lott-Campuzano/frequencia-security-qa`](https://github.com/Lott-Campuzano/frequencia-security-qa).
+El programa completo y reutilizable de pruebas, auditoría ISO y E2E está disponible en **Behemoth**: [`Lott-Campuzano/behemoth`](https://github.com/Lott-Campuzano/behemoth).
 
 ---
 

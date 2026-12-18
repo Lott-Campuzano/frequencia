@@ -389,41 +389,40 @@ await test("13. Cloudflare R2 Pool: AWS SigV4 mock S3 PUT/DELETE, TTL 30d/24h y 
   }
 });
 
-await test("14. Nostalgia UI: 20 presets obligatorios, Nothing reemplaza Apple Music y contraste WCAG AA (>= 4.5:1) en 52 paletas", () => {
-  const required20 = [
-    "ios-27",
-    "android-16",
-    "nothing-os",
-    "ios-7",
-    "macos-x-aqua",
-    "coloros-14",
-    "emui-8",
-    "windows-xp",
-    "catppuccin-gnome",
-    "opencode-tui",
-    "mac-system-1",
-    "windows-95",
-    "beos",
-    "windows-aero",
-    "iphone-os-1",
-    "webos",
-    "windows-phone-metro",
-    "android-lollipop",
-    "arch-kde",
-    "teletext-crt",
-  ];
-  assert.equal(tokensMod.NOSTALGIA_PRESETS.length, 20, "Debe haber exactamente 20 presets de Nostalgia UI");
-  const ids = new Set(tokensMod.NOSTALGIA_PRESETS.map((p) => p.id));
-  for (const reqId of required20) {
-    assert.ok(ids.has(reqId), `Falta el preset obligatorio de Nostalgia UI: ${reqId}`);
+await test("14. Nostalgia UI: 30 presets canónicos, reemplazos Wii/GameCube/Xbox, desambiguaciones BeOS/webOS Palm, WCAG AA + APCA en 60 paletas, Fractal (24), Bokeh (7) y Serifa", () => {
+  assert.equal(tokensMod.ALL_THEME_PRESETS.length, 30, "Debe haber exactamente 30 presets canónicos");
+
+  // Reemplazos obligatorios y migración retrocompatible
+  assert.equal(tokensMod.findThemePreset("material-you-expressive").id, "nintendo-wii");
+  assert.equal(tokensMod.findThemePreset("liquid-glass").id, "nintendo-gamecube");
+  assert.equal(tokensMod.findThemePreset("nothing").id, "xbox-original");
+
+  const labels = new Set(tokensMod.ALL_THEME_PRESETS.map((p) => p.label));
+  for (const reqLabel of [
+    "Editorial Clásico (Portales)",
+    "Nintendo Wii (Metepec)",
+    "Nintendo GameCube (Ixtapan)",
+    "Xbox Original (1ra Gen) (Toluca)",
+    "BeOS (Acapulco)",
+    "webOS Palm (Madero)",
+    "Deezer Style (Tampico)",
+    "FL Studio (Altamira)",
+    "Framer (Chiapas)",
+    "Apple Music style (Veracruz)",
+  ]) {
+    assert.ok(labels.has(reqLabel), `Falta etiqueta canónica: ${reqLabel}`);
   }
 
-  // Nothing reemplaza completamente a Apple Music
-  assert.ok(!tokensMod.ALL_THEME_PRESETS.some((p) => p.id === "apple-music"), "apple-music debe haber sido eliminado");
-  assert.ok(tokensMod.RADIO_PRESETS.some((p) => p.id === "nothing"), "Falta el preset Nothing en estilos de radio");
-  assert.equal(tokensMod.findThemePreset("apple-music").id, "nothing", "Migración automática apple-music -> nothing");
+  // Motores Fractal (24), Bokeh (7) y Serifa (3 kits de 3 fuentes)
+  assert.equal(tokensMod.FRACTAL_GLASS_TYPES.length, 24, "Fractal debe tener exactamente 24 tipos de cristal");
+  assert.equal(tokensMod.BOKEH_MODES.length, 7, "Bokeh debe tener exactamente 7 modos");
+  const kits = tokensMod.generateSerifaKits("editorial");
+  assert.equal(kits.length, 3, "Serifa debe devolver 3 kits");
+  for (const kit of kits) {
+    assert.equal(kit.fonts.length, 3, "Cada kit Serifa debe tener 3 fuentes");
+  }
 
-  // Verificación algorítmica WCAG 2.1 AA >= 4.5:1 en TODOS los 26 temas × 2 modos (52 paletas) y cero Helvetica
+  // Verificación algorítmica dual WCAG 2.1 AA (>= 4.5:1) y APCA (|Lc| >= 60) en las 60 paletas y cero Helvetica
   for (const theme of tokensMod.ALL_THEME_PRESETS) {
     assert.ok(!/helvetica/i.test(theme.displayStack), `Helvetica en displayStack de ${theme.id}`);
     assert.ok(!/helvetica/i.test(theme.sansStack), `Helvetica en sansStack de ${theme.id}`);
@@ -442,6 +441,9 @@ await test("14. Nostalgia UI: 20 presets obligatorios, Nothing reemplaza Apple M
       assert.ok(mutedOnSurface >= 4.5, `${theme.id}.${mode} muted/surface=${mutedOnSurface} < 4.5`);
       assert.ok(signalOnSurface >= 4.5, `${theme.id}.${mode} signal/surface=${signalOnSurface} < 4.5`);
       assert.ok(onSignalRatio >= 4.5, `${theme.id}.${mode} onSignal/signal=${onSignalRatio} < 4.5`);
+
+      assert.ok(Math.abs(tokensMod.apcaContrast(pal.paper, pal.surface)) >= 75, `${theme.id}.${mode} paper APCA < 75`);
+      assert.ok(Math.abs(tokensMod.apcaContrast(pal.muted, pal.surface)) >= 60, `${theme.id}.${mode} muted APCA < 60`);
     }
   }
 });
@@ -533,6 +535,43 @@ await test("21. Transparencia 0-100 y redondeo 0-100 (0 recto, 100 Apple) con mi
     assert.equal(sane({ radiusScale: "pill" }).cornerRadius, 72);
     assert.equal(sane({ cornerRadius: -5 }).cornerRadius, 0);
   }
+});
+
+await test("22. Nostalgia Tailwind Engine reemplaza `tailwindcss` externo con créditos MIT y compila globals.css", async () => {
+  const pkg = JSON.parse(await readFile("package.json", "utf8"));
+  assert.equal(pkg.dependencies?.tailwindcss, undefined);
+  assert.equal(pkg.devDependencies?.tailwindcss, undefined);
+
+  const postcssCfg = await readFile("postcss.config.mjs", "utf8");
+  assert.ok(postcssCfg.includes("postcss-nostalgia-tailwind.cjs"));
+  assert.ok(!/^\s*tailwindcss\s*:/m.test(postcssCfg));
+
+  const twCfg = await readFile("tailwind.config.ts", "utf8");
+  assert.ok(!/from\s+["']tailwindcss["']/.test(twCfg));
+
+  const { createRequire } = await import("node:module");
+  const req = createRequire(import.meta.url);
+  const plugin = req("../postcss-nostalgia-tailwind.cjs");
+  assert.equal(plugin.postcss, true);
+  assert.equal(plugin.credits.basedOn.name, "Tailwind CSS");
+  assert.equal(plugin.credits.basedOn.license, "MIT");
+
+  const twRuntime = req("../src/design-system/tailwind-engine/runtime.cjs");
+  const globalsCss = await readFile("src/app/globals.css", "utf8");
+  const preflight = await readFile("src/design-system/tailwind-engine/preflight.css", "utf8");
+  assert.ok(!/helvetica/i.test(preflight), "Cero Helvetica en preflight.css");
+
+  const compiled = twRuntime.processCssDirectives(
+    globalsCss,
+    ["flex", "items-center", "bg-surface/95", "sm:grid-cols-3", "rounded-ui", "animate-pulse-live"],
+    {},
+    preflight,
+  );
+  assert.ok(!compiled.includes("@tailwind "), "globals.css no debe retener directivas @tailwind");
+  assert.ok(!compiled.includes("@apply "), "globals.css no debe retener directivas @apply");
+  assert.ok(compiled.includes(".fq-tactile-btn:disabled, .btn:disabled"));
+  assert.ok(compiled.includes(".bg-surface\\/95"));
+  assert.ok(compiled.includes("box-sizing: border-box"));
 });
 
 console.log(`\nResumen unit-tests: ${passed} pruebas aprobadas.`);

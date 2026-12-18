@@ -22,14 +22,17 @@ export interface LiquidGlassOptions {
   mapScale?: number;
   fit?: boolean;
   clip?: boolean;
-  mode?: "filter" | "backdrop";
-  fallback?: boolean;
+  mode?: "content" | "filter" | "backdrop";
+  fallback?: string | boolean;
   sync?: boolean;
   hidden?: boolean;
 }
 
 export interface LiquidGlassController {
   update(patch?: Partial<LiquidGlassOptions>): void;
+  flush(): void;
+  readonly params: LiquidGlassOptions;
+  readonly filterId: string;
   destroy(): void;
 }
 
@@ -40,9 +43,9 @@ export interface LiquidSpringOptions {
 }
 
 export interface LiquidSpringController {
-  set(target: number): void;
-  jump(value: number): void;
+  set(target: number, options?: { immediate?: boolean }): void;
   readonly value: number;
+  readonly target: number;
   stop(): void;
 }
 
@@ -67,7 +70,7 @@ export declare const DEFAULTS: Readonly<Required<Pick<
 >>>;
 
 export declare const engine: "blink" | "gecko" | "webkit" | "unknown";
-export declare const reducedMotion: boolean;
+export declare const reducedMotion: MediaQueryList | { matches: boolean };
 
 export declare function renderLensMap(
   options?: LiquidGlassOptions,
@@ -81,6 +84,6 @@ export declare function createGlass(
 
 export declare function createSpring(
   initial: number,
-  onUpdate: (value: number) => void,
+  onUpdate: (value: number, velocity: number) => void,
   options?: LiquidSpringOptions,
 ): LiquidSpringController;
